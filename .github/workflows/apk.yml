@@ -21,9 +21,34 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
-      - run: chmod +x gradlew && ./gradlew assembleDebug
+
+      # Mit hinterlegtem Schlüssel (Secrets) wird die APK signiert, sonst entsteht eine Debug-APK.
+      - name: Schlüssel bereitstellen
+        id: keys
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nodra-release.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "NODRA_KEYSTORE_FILE=$RUNNER_TEMP/nodra-release.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: APK bauen (signiert)
+        if: steps.keys.outputs.signed == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: chmod +x gradlew && ./gradlew assembleRelease
         working-directory: android
+
+      - name: APK bauen (Debug, ohne Schlüssel)
+        if: steps.keys.outputs.signed != 'true'
+        run: chmod +x gradlew && ./gradlew assembleDebug
+        working-directory: android
+
       - uses: actions/upload-artifact@v4
         with:
           name: nodra-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/*/*.apk

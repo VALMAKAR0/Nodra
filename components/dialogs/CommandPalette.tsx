@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Archive, FilePlus2, Search, Settings, Sparkles, Tag, Trash2, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
-import { pages } from "@/lib/sampleData";
+import { usePages, useWorkspaces } from "@/lib/hooks";
+import { newPageAndOpen } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
 import { KindIcon } from "@/components/kindIcon";
@@ -25,16 +26,27 @@ export function CommandPalette() {
   }, [setDialog]);
 
   const term = q.trim().toLowerCase();
+  const { active } = useWorkspaces();
+  const pages = usePages() ?? [];
   const found = pages.filter((p) => p.title.toLowerCase().includes(term));
+  const create = (title?: string) => {
+    if (!active) return;
+    void newPageAndOpen(active.id, "text", title);
+  };
   const all: Command[] = [
-    { label: "Neue Seite", icon: FilePlus2, feature: "newPage" },
+    { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Tag suchen", icon: Tag, feature: "tags" },
     { label: "Claude fragen", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
     { label: "Einstellungen", icon: Settings, run: () => setDialog("settings") },
     { label: "Papierkorb", icon: Trash2, run: () => { setDialog(null); setView("trash"); } },
     { label: "Archiv", icon: Archive, run: () => { setDialog(null); setView("archive"); } },
   ];
-  const commands = all.filter((c) => c.label.toLowerCase().includes(term));
+  const rawTerm = q.trim();
+  const exact = pages.some((p) => p.title.toLowerCase() === term);
+  const commands = [
+    ...(rawTerm && !exact ? [{ label: `Seite „${rawTerm}“ anlegen`, icon: FilePlus2, run: () => create(rawTerm) }] : []),
+    ...all.filter((c) => c.label.toLowerCase().includes(term)),
+  ];
 
   const row = "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm hover:bg-surface2";
 
@@ -49,7 +61,7 @@ export function CommandPalette() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && found[0]) openPage(found[0].id);
+              if (e.key === "Enter" && found[0]) openPage(found[0].id, found[0].kind);
             }}
             placeholder="Seite suchen oder Befehl eingeben"
             aria-label="Suchen oder Befehl"
@@ -64,7 +76,7 @@ export function CommandPalette() {
             <>
               <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Seiten</p>
               {found.map((p) => (
-                <button key={p.id} type="button" className={row} onClick={() => openPage(p.id)}>
+                <button key={p.id} type="button" className={row} onClick={() => openPage(p.id, p.kind)}>
                   <KindIcon kind={p.kind} className="text-accent" /> {p.title}
                 </button>
               ))}

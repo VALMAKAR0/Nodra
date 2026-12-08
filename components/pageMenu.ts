@@ -1,20 +1,44 @@
-import { Archive, Copy, FolderInput, Pencil, Star, Trash2 } from "lucide-react";
+import { useCallback } from "react";
+import { Archive, Copy, Download, FolderInput, History, Pencil, Star, StarOff, Trash2 } from "lucide-react";
 import type { MenuItem } from "@/components/ui/Menu";
+import type { Page, PageKind } from "@/lib/db";
+import { duplicatePage, toggleFavorite } from "@/lib/actions";
+import { trashAndLeave } from "@/lib/uiActions";
+import { useUi } from "@/store/ui";
 
-export const pageMenuItems: MenuItem[] = [
-  { label: "Umbenennen", icon: Pencil, feature: "pageRename" },
-  { label: "Duplizieren", icon: Copy, feature: "pageDuplicate" },
-  { label: "Zu Favoriten", icon: Star, feature: "pageFavorite" },
-  { label: "Verschieben", icon: FolderInput, feature: "pageMove" },
-  { label: "Archivieren", icon: Archive, feature: "pageArchive" },
-  { divider: true },
-  { label: "Löschen", icon: Trash2, feature: "pageDelete", danger: true },
-];
+export function usePageMenu() {
+  const setDialog = useUi((s) => s.setDialog);
+  const setPanel = useUi((s) => s.setPanel);
 
-export const kindLabel = {
+  return useCallback(
+    (page: Page, variant: "list" | "editor" = "list"): MenuItem[] => [
+      { label: "Umbenennen", icon: Pencil, onSelect: () => setDialog("rename", page.id) },
+      { label: "Duplizieren", icon: Copy, onSelect: () => void duplicatePage(page.id) },
+      {
+        label: page.favorite ? "Aus Favoriten entfernen" : "Zu Favoriten",
+        icon: page.favorite ? StarOff : Star,
+        onSelect: () => void toggleFavorite(page.id),
+      },
+      { label: "Verschieben", icon: FolderInput, onSelect: () => setDialog("move", page.id) },
+      ...(variant === "editor"
+        ? ([
+            { label: "Exportieren", icon: Download, onSelect: () => setDialog("export") },
+            { label: "Verlauf", icon: History, onSelect: () => setPanel("history") },
+          ] satisfies MenuItem[])
+        : []),
+      { label: "Archivieren", icon: Archive, feature: "pageArchive" },
+      { divider: true },
+      { label: "Löschen", icon: Trash2, onSelect: () => void trashAndLeave(page.id), danger: true },
+    ],
+    [setDialog, setPanel],
+  );
+}
+
+export const kindLabel: Record<PageKind, string> = {
   text: "Seite",
   freehand: "Freihand",
   drawing: "Zeichnung",
   mindmap: "Mindmap",
-  empty: "Seite",
-} as const;
+};
+
+export const thumbKind = (page: Page) => (page.demo ? page.kind : ("empty" as const));

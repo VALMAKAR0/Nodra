@@ -1,10 +1,11 @@
 "use client";
 
 import { SearchX, Search as SearchIcon } from "lucide-react";
-import { pages } from "@/lib/sampleData";
+import { formatWhen } from "@/lib/format";
+import { usePages } from "@/lib/hooks";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
-import { chip, tagPill } from "@/components/ui/styles";
+import { chip } from "@/components/ui/styles";
 import { KindIcon } from "@/components/kindIcon";
 import { kindLabel } from "@/components/pageMenu";
 
@@ -13,9 +14,8 @@ export function SearchView() {
   const setQuery = useUi((s) => s.setQuery);
   const open = useUi((s) => s.openPage);
   const q = query.trim().toLowerCase();
-  const results = q
-    ? pages.filter((p) => p.title.toLowerCase().includes(q) || p.tags.some((t) => t.toLowerCase().includes(q)))
-    : pages;
+  const pages = usePages() ?? [];
+  const results = q ? pages.filter((p) => p.title.toLowerCase().includes(q)) : pages;
 
   return (
     <div className="scroll-thin h-full overflow-y-auto">
@@ -27,7 +27,7 @@ export function SearchView() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Titel oder Tag suchen"
+            placeholder="Titel suchen"
             aria-label="Suchbegriff"
             className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
@@ -48,22 +48,17 @@ export function SearchView() {
           <div className="mt-10 rounded-xl border border-dashed border-line px-6 py-14 text-center">
             <SearchX size={28} className="mx-auto text-muted" />
             <p className="mt-3 font-medium">Keine Treffer für „{query}“</p>
-            <p className="mt-1 text-sm text-muted">Probiere einen anderen Begriff oder einen Tag.</p>
+            <p className="mt-1 text-sm text-muted">Probiere einen anderen Begriff.</p>
           </div>
         ) : (
           <ul className="mt-5 overflow-hidden rounded-xl border border-line bg-surface">
             {results.map((p) => (
               <li key={p.id} className="border-b border-line last:border-0">
-                <button type="button" onClick={() => open(p.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface2">
+                <button type="button" onClick={() => open(p.id, p.kind)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface2">
                   <KindIcon kind={p.kind} className="shrink-0 text-accent" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{p.title}</span>
-                    <span className="text-xs text-muted">{kindLabel[p.kind]} · {p.updated}</span>
-                  </span>
-                  <span className="hidden gap-1 sm:flex">
-                    {p.tags.map((t) => (
-                      <span key={t} className={tagPill}>{t}</span>
-                    ))}
+                    <span className="text-xs text-muted">{kindLabel[p.kind]} · {formatWhen(p.updated_at)}</span>
                   </span>
                 </button>
               </li>

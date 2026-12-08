@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.1, reine Design-Shell ohne Funktionen. Die Platzhalter erklären per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.2. Seiten, Workspaces, Favoriten, Papierkorb und Sortieren funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -17,10 +17,465 @@ Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.1, rein
 
 ## APK
 
-Die Web-App steckt in einer Capacitor-Hülle. Der Workflow `.github/workflows/apk.yml` baut bei jedem Push auf `main` eine Debug-APK. Sie liegt danach unter Actions beim jeweiligen Lauf als Artefakt `nodra-apk`.
+Die Web-App steckt in einer Capacitor-Hülle. Der Workflow `.github/workflows/apk.yml` baut bei jedem Push auf `main` eine APK. Sie liegt danach unter Actions beim jeweiligen Lauf als Artefakt `nodra-apk`.
+
+Signiert wird mit einem eigenen Nodra-Schlüssel (nicht der von Gravo, sonst würden sich die Apps überschreiben). Er kommt über vier GitHub-Secrets: `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Fehlen sie, entsteht stattdessen eine Debug-APK. Die Schlüsseldatei gehört nie ins Repo (`.gitignore` schließt sie aus). `versionCode` ist die Laufnummer des Workflows, damit sich jede neue APK über die alte installieren lässt.
 
 Lokal: `npm run android:sync`, danach `android/` in Android Studio öffnen.
 
 ## Icon tauschen
 
-Neue Symbolform in `assets/glyph.svg.txt` (und `public/icon.svg`, `components/ui/Logo.tsx`) eintragen, dann `node scripts/android-assets.mjs` ausführen. Das Skript braucht Playwright.
+Neue Symbolform in `assets/glyph.svg.txt` (und `public/icon.svg`, `components/ui/Logo.tsx`) eintragen, dann `node scripts/android-assets.mjs` (Android) und `node scripts/pwa-icons.mjs` (Web-App) ausführen. Beide Skripte brauchen Playwright.
+
+---
+
+## Nodra — Projektplan
+
+Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Projektordner behalten den alten Namen. Icon: vorerst drei verbundene Punkte, als Platzhalter.
+
+Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
+
+**Stand:** 08.12.2026. V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, Zustand siehe „Status V0.1" und „Status V0.2". Der erste Prototyp wurde verworfen.
+
+**Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
+
+**Produktbild:** Ein moderner Workspace als Mischung aus vier Vorbildern.
+- **Google Drive:** Bibliothek als Startseite, Karten- und Listenansicht mit Vorschau, Sortieren, Suchen, Dateiverwaltung
+- **Notion:** Seitenleiste, Block-Editor, Slash-Menü, verknüpftes Wissen
+- **GoodNotes:** Notizbuch-Gefühl, Stift und Zeichnen, Miniaturen
+- **Google Docs:** eine Seite mit Werkzeug-Modi, die je ein eigenes Menü öffnen (Schreiben, Freihand, Zeichnen)
+
+Dazu kommt das **technische Zeichnen** als Alleinstellungsmerkmal: maßstabsgetreue Zeichnungen nach Normregeln direkt im Workspace. Das bietet keines der vier Vorbilder.
+
+---
+
+### Leitprinzipien
+
+1. **Plan zuerst.** Kein Code, bevor der Plan steht.
+2. **Design zuerst.** V0.1 ist eine Shell ohne Logik: alle Fenster, Tabs und Schaltflächen bis V1.0 sind da, damit das Design gefunden wird, bevor Funktionen gebaut werden.
+3. **Stabiler Core vor großen Features.** Große Features setzen später auf Editor, Datenmodell und Knowledge-Struktur auf.
+4. **Features sind kombinierbar.** Kein Nebeneinander von Notizen, Freihand, Zeichnen und KI, sondern Verknüpfung über Seiten, Links und Blöcke.
+5. **Kosten.** Nur Free-Tier-Dienste. Alles, was Geld kosten könnte, wird vorher besprochen.
+
+---
+
+### Phase 0 — Architektur & Fundament
+
+Ziel: eine Architektur, die später nicht weggeworfen werden muss.
+
+**Stack**
+- Next.js + React + TypeScript (strict), PWA
+- Editor: Tiptap
+- State: Zustand
+- Styling: eigenes Design-System auf Tailwind-Basis, alle Farben/Radien als CSS-Variablen
+- Freihand und Technisches Zeichnen: Engine offen (tldraw oder eigene Canvas-Basis), gemeinsame Entscheidung in V0.8
+- Persistenz: IndexedDB über Dexie.js. Kein Vorab-Benchmark. Wechsel zu SQLite-WASM nur, falls ab V0.5 eine reale Grenze auftritt (komplexe Queries, Volltextsuche über viele Seiten).
+- KI: ausschließlich Claude API, kein Multi-Provider-System
+- Repo/Hosting: GitHub (privat) + Vercel (Free) ab V0.1. Supabase erst, wenn Cloud-Sync ansteht (Ideensammlung V1.17).
+- Android-APK: die statisch exportierte Web-App in einer Capacitor-Hülle, gebaut per GitHub Actions. Das ist weiterhin die Web-App und kein React Native.
+
+**Ordnerstruktur**
+```
+app/
+├── ui/              (Shell, Komponenten, Design-System, FeaturePopover)
+├── editor/          (Tiptap, Blocks, Extensions)
+├── knowledge/       (Pages, Links, Backlinks, Tags)
+├── data/            (Persistence, Sync)
+├── freehand/        (Freihand)
+├── drawing/         (technisches Zeichnen)
+├── ai/              (Claude)
+lib/
+└── plannedFeatures  (zentrale Registry der Platzhalter, siehe V0.1)
+```
+UI, Editor und Datenmodell bleiben strikt getrennt.
+
+---
+
+### V0.1 — Design-Shell (keine Logik)
+
+**Ziel:** Eine klickbare Projektbasis, in der alle Bereiche, Fenster und Schaltflächen bis V1.0 vorhanden sind, aber nichts davon funktioniert. Damit wird das Design gefunden und man sieht, was später entsteht. Danach geht es nur noch um Funktionen.
+
+**Was in der Shell echt funktioniert:** Wechsel zwischen den Ansichten, Fenster/Dialoge öffnen und schließen, Hell/Dunkel-Umschalter, Beispieldaten im Arbeitsspeicher (nichts wird gespeichert).
+**Alles andere:** Platzhalter mit Popup (siehe Feature-Popover-System).
+**Nicht Teil der Shell:** Bereiche der Ideensammlung nach V1.0 (Tasks, Kalender, Templates usw.). Die bekommen ihre Shell, wenn sie an der Reihe sind.
+
+#### Bereiche und Fenster
+
+**Bibliothek (Startseite)**
+- Aufbau wie Google Drive: Zuletzt geöffnet, Favoriten, alle Seiten
+- Karten- und Listenansicht mit Vorschau-Miniaturen, Umschalter
+- Sortieren und Filtern nach Tag und Inhalt (enthält Freihand, Zeichnung, Mindmap)
+- „Neu"-Button: Seite, Freihand-Seite, Zeichnung, Mindmap, Import
+
+**Sidebar**
+- Startseite (Bibliothek)
+- Workspace-Wechsler im Kopf (Liste, neuer Workspace)
+- Favoriten
+- Seitenliste mit „+"-Button, Kontextmenü pro Seite (umbenennen, duplizieren, favorisieren, verschieben, löschen), Sortieren per Drag & Drop
+- Tags-Bereich mit Tag-Liste und Filter
+- Papierkorb, Archiv
+- Fußleiste: KI, Einstellungen
+
+**Topbar**
+- Breadcrumb
+- Seitenmenü (⋯): umbenennen, Favorit, Export, Verlauf, löschen
+- Suchen/Befehle (Strg+K)
+- KI, Teilen, Hell/Dunkel-Umschalter
+
+**Editor-Ansicht**
+- Seitenkopf mit Titel und Tags-Zeile
+- Modus-Leiste mit drei Menüs (siehe Werkzeug-Modi unten)
+- Block-Griff links (verschieben, Typ ändern, duplizieren, löschen)
+- Slash-Menü und „+ Block hinzufügen"
+- Beispielseite mit allen Blocktypen als Platzhalter: Text, Formel, Callout, Checkliste, Toggle, Tabelle, Code, Zitat, Freihand-Fläche, Mindmap-Block, Zeichnungs-Block
+- Fuß: Backlinks, Tags
+- Statusleiste: Wortzähler, Speicherstatus, Offline-Anzeige
+- Seitenverlauf als seitliches Panel
+
+**Werkzeug-Modi (wie bei Google Docs)**
+Über dem Seiteninhalt sitzt eine Leiste mit drei Modi: **Schreiben**, **Freihand**, **Zeichnen**. Ein Klick auf einen Modus öffnet dessen Menü mit allen Funktionen, in Gruppen sortiert, damit es übersichtlich bleibt. Es ist immer nur ein Menü offen.
+- **Schreiben (Tastatur):** Überschriften und Absatz, Fett, Kursiv, Unterstrichen, Durchgestrichen, Hervorhebung, Textfarbe, Code, Listen (Punkte, Nummern, Checkliste), Einfügen (Link, Bild, Datei, Tabelle, Formel, Zitat, Callout, Toggle, Trennlinie, Mindmap)
+- **Freihand:** Stift, Marker, Radierer, Farbe, Strichstärke, Auswahl (Lasso), Formen und Linien, Rückgängig/Wiederholen, Hintergrund der Fläche (leer, kariert, liniert, Punkte), Handschrift in Text (als „später" markiert)
+- **Zeichnen:** Blatt (Format, Maßstab, Schriftfeld), Hilfen (Raster, Fang, Ortho), Linienarten, Geometrie, Bearbeiten (Trimmen, Spiegeln, Drehen, Kopieren), Bemaßung, Ansichten und Schnitte mit Schraffur, Layer, Export
+- Beim Zeichnen zeigt die Statusleiste zusätzlich Koordinaten in mm und den Maßstab.
+
+**Freihand-Fläche und Zeichenblatt:** Beide erscheinen als Blöcke in der Seite (siehe Beispielseite).
+
+**Mindmap-Block (Bearbeitungsansicht):** Knoten hinzufügen, Knoten mit Seite verlinken, Layout wählen, Zoom. Erreichbar über Einfügen im Schreiben-Menü und über das Slash-Menü.
+
+**Weitere Fenster**
+- Command Palette
+- Suchergebnis-Ansicht mit Filtern und Sortierung
+- Papierkorb- und Archiv-Ansicht
+- Einstellungen mit Tabs: Erscheinung, Editor, KI, Daten & Sync, Über
+- KI-Panel mit Schnellaktionen und Eingabefeld
+- Export-Dialog (TXT, Markdown, HTML, PDF mit PDF-Optionen) und Import-Dialog
+- Teilen-Dialog (als „später" markiert)
+- „App installieren"-Hinweis (PWA)
+- Leerzustände: leere Seite, leerer Papierkorb, keine Suchergebnisse
+- Layout für schmale Fenster (Sidebar als ausklappbares Menü)
+
+**Optional (Idee):** Roadmap-Ansicht in den Einstellungen, die die Registry nach Version gruppiert zeigt.
+
+#### Feature-Popover-System
+
+An jeder Stelle, hinter der später eine Funktion steckt, öffnet ein Klick ein Popup mit Name der Funktion, Beschreibung der geplanten Funktion (ein bis zwei Sätze) und Zielversion als Badge.
+
+- Eine Komponente `FeaturePopover` umschließt das Element. Schließen per Klick daneben oder Esc, per Tastatur bedienbar.
+- Eine zentrale Registry (eine Datei) ordnet jedem Schlüssel Titel, Beschreibung und Version zu. Anhang A ist ein Abzug davon.
+- **Regel 1:** Jede Platzhalterstelle bekommt einen eigenen, passenden Eintrag. Im ersten Prototyp zeigten die Whiteboard-Werkzeuge fälschlich die Text-Format-Einträge („Fett", „Kursiv" …). Das darf im Neubau nicht wieder passieren.
+- **Regel 2:** Wird eine Funktion gebaut, ersetzt die echte Implementierung den Popover und der Registry-Eintrag wird gelöscht. Die Registry ist so immer die Restliste dessen, was noch offen ist.
+- **Regel 3:** Die Versionen in der Registry folgen diesem Plan. Ändert sich der Plan, wird die Registry an dieser einen Stelle angepasst.
+
+#### Design
+
+**Richtung:** modern, aufgeräumt, viel Weißraum, Hell und Dunkel von Anfang an. Orientierung an Google Drive (Bibliothek, Karten), Google Docs (Werkzeugleiste mit Menüs), Notion (Seitenleiste, Blöcke) und GoodNotes (Notizbuch, Miniaturen, Stift). Ein eigener Look pro Projekt ist keine Vorgabe mehr. Palette, Schrift und Rundungen werden in V0.1 festgelegt.
+
+**Umgesetzt in V0.1 (Entwurf 2, noch nicht abgenommen):** neutrale, helle Oberfläche mit violettem Akzent, passend zum Icon. Der warme Papier-Look aus Entwurf 1 ist verworfen.
+
+| Token | Hell | Dunkel |
+|---|---|---|
+| Hintergrund | #f6f6f9 | #0f0f14 |
+| Fläche | #ffffff | #17171e |
+| Fläche 2 (Hover) | #f0f0f5 | #1f1f28 |
+| Text | #17171c | #ececf2 |
+| Text gedämpft | #6b6b78 | #9a9aaa |
+| Linie | #e4e4ec | #2a2a35 |
+| Akzent | #6d28d9 | #a78bfa |
+| Akzent weich | #f0e9fe | #2a2142 |
+| Warnung | #dc2626 | #f87171 |
+
+Schrift: Inter (lokal eingebunden, damit die APK ohne Internet gut aussieht). Radien 8/12/16 px. Popup: Kante links in Akzentfarbe, Version als Badge in „Akzent weich", auf schmalen Bildschirmen als Fenster am unteren Rand.
+
+#### Technische Basis
+
+Next.js (App Router) mit statischem Export (`output: "export"`, nötig für die APK), TypeScript strict, Tailwind 4 mit CSS-Variablen als Tokens, Dark Mode per Klasse, Schrift über `@fontsource-variable/inter` (kein Internet beim Build nötig). Capacitor 8 für Android (das Capacitor-CLI 9 braucht Node 24). Beim Start immer die aktuelle gepatchte Version nehmen und `npm audit` prüfen. Vor Auslieferung laufen Typcheck, `check:registry` und Build.
+
+#### Status V0.1
+
+Gebaut am 08.12.2026: alle Bereiche und Fenster, die drei Werkzeug-Modi mit ihren Menüs, Beispielseite mit Freihand-Fläche, Mindmap und Zeichenblatt, 104 Registry-Einträge, Android-Projekt und Workflow für die APK. Noch offen: APK-Build auf GitHub bestätigen, Vercel-Deployment, Abnahme des Designs.
+
+Abweichungen vom ursprünglichen Plan: Der Seitenverlauf ist ein Panel mit Beispieleinträgen. Die Bibliothek mit Karten-/Listenumschalter und Vorschau-Miniaturen ist in der Shell schon echt (nur Beispieldaten). Der Papierkorb zeigt Beispielseiten, der leere Zustand ist im Archiv zu sehen.
+
+#### Fertig, wenn
+
+- Alle oben genannten Bereiche und Fenster sind erreichbar.
+- Keine Platzhalterstelle ohne Popup, keine Stelle mit falschem Popup-Inhalt.
+- Typcheck und Build laufen fehlerfrei.
+- Live auf Vercel, Repo privat auf GitHub.
+- Das Design ist von dir abgenommen.
+
+---
+
+### V0.2 — App Core
+
+- Datenmodell: jedes relevante Objekt (Workspace, Page, Block, Tag, Attachment, Link) bekommt `id: UUID`, `created_at`, `updated_at`, `deleted_at` (Soft Delete). Kein Auto-Increment, damit Sync später kein Umbau ist.
+- Persistenz über Dexie.js (IndexedDB)
+- Seiten erstellen, umbenennen, löschen, Favoriten, Papierkorb
+- Einstellungen: Hell/Dunkel/System, responsives Layout, PWA-Installation
+- Platzhalter dieser Funktionen werden in der Shell durch echte ersetzt
+
+#### Status V0.2
+
+Gebaut am 08.12.2026:
+- **Datenbank:** Dexie, Datenbank `nodra` mit den Tabellen `workspaces`, `pages`, `meta`. Felder in snake_case (`id` UUID, `created_at`, `updated_at`, `deleted_at`). Beim ersten Start entsteht ein Workspace mit einer Beispielseite (Feld `demo`, zeigt die Beispielblöcke).
+- **Seiten:** anlegen (Seitenleiste, „Neu“ in der Bibliothek, `Strg+K`), umbenennen (Titel direkt auf der Seite, wird automatisch gespeichert, oder per Menü), duplizieren, Favoriten, in anderen Workspace verschieben, löschen, Papierkorb mit Wiederherstellen und endgültigem Leeren (mit Rückfrage), Reihenfolge per Ziehen in der Seitenleiste (Maus; am Handy langes Drücken).
+- **Workspaces:** anlegen und wechseln, der aktive Workspace bleibt nach dem Neuladen erhalten.
+- **Einstellungen:** Reiter „Daten & Sync“ zeigt Speicherort, dauerhaften Speicher (anfordern), Belegung und Seitenzahl.
+- **PWA:** Manifest, Icons, Service Worker. Die App startet nach dem ersten Besuch auch ohne Netz (getestet). Der Installieren-Hinweis nutzt den Browser-Dialog (Chrome, Edge), am iPhone gibt es eine Anleitung.
+- **APK:** eigener Signierschlüssel über GitHub-Secrets (siehe Abschnitt APK).
+- 13 Registry-Einträge sind durch echte Funktionen ersetzt, übrig sind 90.
+
+Bewusst so gelöst, mit Folgen für später:
+- `updated_at` ändert sich bei Umbenennen, Favorit, Verschieben und Duplizieren, aber nicht beim Sortieren (sonst würfelt Ziehen die Bibliothek durcheinander). Für den Sync (V0.6) braucht die Reihenfolge eine eigene Änderungsmarke.
+- Endgültiges Löschen entfernt die Zeile ohne Löschvermerk. Vor dem Sync (V0.6) muss daraus ein Vermerk werden, sonst taucht Gelöschtes auf anderen Geräten wieder auf.
+- Der Papierkorb leert sich nicht von selbst.
+- Das Feld `demo` und die Beispielblöcke entfallen in V0.3, sobald der echte Editor Inhalt speichert.
+- Archivieren, Tags sowie Filter- und Sortier-Chips der Bibliothek sind weiter Platzhalter.
+
+Noch nicht geprüft: APK-Build und Signierung auf GitHub (die Sandbox erreicht Gradle nicht) und die Installation auf einem echten Handy.
+
+### V0.3 — Editor Core
+
+Eigener Editor auf Tiptap-Basis.
+Zuerst: Paragraph, Heading, Bold/Italic/Underline/Strike, Highlight, Textfarbe, Links, Bilder, horizontale Linie, Blockquote, Code/Codeblock, Listen, Checkbox, Tabellen.
+Danach: Toggle, Callout, Divider, Datei, Embed, Formeln. Statusleiste mit Wortzähler.
+Modus-Leiste mit dem Schreiben-Menü (Absatz, Stil, Listen, Einfügen). Freihand und Zeichnen bleiben bis V0.8 bzw. V0.10 Platzhalter mit Popup.
+
+**Yjs nur hier:** Der Tiptap-Inhalt wird an ein `Y.Doc` gebunden. Nicht wegen Multiplayer, sondern damit das Editor-Dokumentmodell später synchronisierbar ist, ohne den Editor umzubauen. Pages, Tags und Links brauchen kein Y.Doc, dort reichen UUID + `updated_at`/`deleted_at` (Last-Write-Wins). So zieht sich die CRDT-Komplexität nicht durchs ganze Datenmodell.
+
+### V0.4 — Block-System
+
+Seite = Sequenz von Blöcken (Heading, Paragraph, Todo, Toggle, Image, Table, Callout, Code, …), erweiterbar um `/freihand`, `/mindmap`, `/zeichnung`, `/database`, `/quiz`, `/flashcards`. Das Slash-Menü (`/`) öffnet eine durchsuchbare Blockliste.
+
+### V0.5 — Knowledge Core
+
+Interne Links (`[[Seite]]` oder `@Seite`), automatische Backlinks, Tags (`#schule`), Grundsuche (Titel, Text, Tags, Blöcke). Links werden explizit als `Page A → Page B` gespeichert (Basis für einen späteren Graph).
+
+> **Daily Driver — Meilenstein.** Ab hier ist die App für dich persönlich nutzbar: Editor, Links, Tags, Suche. Bewusster Zwischenstopp, bevor Freihand, Mindmap und Zeichnen (aufwendig, aber eher Zusatz) drankommen.
+
+### V0.6 — Yjs / Offline-First
+
+Die App funktioniert komplett ohne Internet. Y.Doc lokal, später an einen Sync-Server anbindbar.
+
+### V0.7 — Suche & Organisation
+
+Bibliothek als Startseite mit Karten- und Listenansicht und Vorschau-Miniaturen, globale Suche mit Filtern, Suche innerhalb einer Seite, Tag-Filter, zuletzt geöffnet/geändert, Sortierung, Archivieren, Seitenhistorie, Command Palette (`Strg+K`: neue Seite, Seite suchen, Einstellungen, zuletzt geöffnet, Tag suchen, KI fragen). Favoriten und Papierkorb gibt es seit V0.2.
+
+### V0.8 — Freihand
+
+Freihand-Modus mit eigenem Menü: Stift, Marker, Radierer, Farbe und Strichstärke, Auswahl (Lasso) zum Verschieben und Löschen, Formen und Linien (Linie, Pfeil, Rechteck, Kreis), Rückgängig/Wiederholen, Zoom/Pan innerhalb der Fläche, Hintergrund der Fläche (leer, kariert, liniert, Punkte). Bedienung mit Stift, Maus und Touch. Die Freihand-Fläche ist ein **Block** in einer Seite (Arbeitsannahme, siehe offene Entscheidung 1). Dazu Vorschau-Miniaturen für die Bibliothek. Handschrift in Text umwandeln bleibt in der Ideensammlung (V1.8).
+
+Das Whiteboard (unendliche Leinwand mit Sticky Notes, Ebenen und Gruppieren) ist gestrichen.
+
+**Engine-Entscheidung (hier, gemeinsam für Freihand und Zeichnen):** tldraw lohnte sich vor allem wegen der Whiteboard-Funktionen, die jetzt wegfallen. Zur Wahl stehen tldraw oder eine eigene Canvas-Basis (SVG/Canvas, Strichglättung zum Beispiel mit perfect-freehand), die V0.10 mitnutzt. Kriterien: Stiftdruck, Radieren, Performance, mm-genaue Koordinaten für das Zeichnen, Export.
+
+### V0.9 — Mindmaps
+
+Mindmap-Block, dessen Knoten direkt auf Seiten (`[[Formeln]]`) zeigen können. Die Mindmap ist mit dem Knowledge-System verbunden, nicht nur eine Zeichnung.
+
+### V0.10 — Technisches Zeichnen
+
+**Ziel:** Maßstabsgetreue 2D-Zeichnungen nach Normregeln direkt im Workspace, als Zeichenblatt-Block in einer Seite, bedient über den Modus **Zeichnen** mit eigenem Menü, zum Beispiel für die Berufsschule. Die Gruppen unten sind die Gruppen dieses Menüs. Freihand ist für freies Skizzieren, Zeichnen für präzise Zeichnungen.
+
+**Zeichenblatt**
+- Blattformate A4 bis A0, hoch und quer, Zeichenrand
+- Schriftfeld (Titel, Maßstab, Datum, Name, Blattnummer)
+
+**Maßstab und Koordinaten**
+- Maßstäbe wie 1:1, 1:2, 1:5, 1:10, 1:20, 1:50 sowie Vergrößerungen (2:1, 5:1)
+- Koordinatensystem in mm, Messen-Werkzeug
+
+**Raster und Fang**
+- Rasterweite einstellbar
+- Fang auf Raster, Endpunkte, Mittelpunkte, Schnittpunkte
+- Ortho-Modus und Winkelfang
+
+**Linienarten (nach DIN)**
+- Volllinie breit (Sichtkanten), Volllinie schmal (Maß- und Hilfslinien)
+- Strichlinie (verdeckte Kanten), Strichpunktlinie (Mittellinien)
+- Bruchlinie (Freihand)
+
+**Geometrie**
+- Linie, Polylinie, Rechteck, Kreis, Kreisbogen
+- Parallele, Senkrechte, Abrunden, Fase
+- Trimmen, Verlängern, Spiegeln, Drehen, Kopieren, Reihe
+
+**Bemaßung**
+- Längen, Durchmesser, Radien, Winkel
+- Maßhilfslinien und Maßpfeile, Maßzahl automatisch in mm, Normschrift
+
+**Ansichten und Schnitte**
+- Vorderansicht, Draufsicht, Seitenansicht (Dreitafelprojektion) mit Ausrichtung
+- Schnittdarstellung mit Schnittlinie, Beschriftung (A–A) und Schraffur
+- Schraffurmuster, darunter Holz längs und quer
+
+**Layer:** Sichtkanten, Maße, Schraffur, Hilfslinien einzeln ein- und ausblenden.
+
+**Text:** Beschriftung in Normschrift, optional Stückliste als Tabelle.
+
+**Knowledge-Verbindung:** Zeichnung als Block in jeder Seite, Zeichnungsteile mit `[[Seite]]` verlinkbar, Beschriftungen durchsuchbar, Vorschau-Miniatur für die Bibliothek.
+
+**Export:** SVG, PNG und PDF, das PDF maßstabsgetreu (1:1 druckbar). Undo/Redo, Zoom und Pan.
+
+**Nicht Ziel:** 3D, vollwertiges CAD, DXF/DWG-Import. DXF-Export wäre später denkbar.
+
+**Engine:** wird schon in V0.8 gemeinsam mit Freihand entschieden. Kriterien für das Zeichnen: präzise mm-Koordinaten, Fang, Bemaßung, maßstabstreuer Export.
+
+### V0.11 — Export / Import
+
+Export: TXT, Markdown, HTML, PDF (Titel, Seitenzahlen, Inhaltsverzeichnis, Bilder, Tabellen, Freihand-Flächen und Zeichnungen als Bild, Hintergrund, eigenes Layout). Import: TXT, Markdown, HTML, später ggf. PDF und Bilder.
+
+### V0.12 — Claude
+
+Erst jetzt KI-Integration, ausschließlich Claude, kein Provider-Abstraktionslayer auf Vorrat.
+- Text: verbessern, umformulieren, vereinfachen, verlängern, kürzen, übersetzen
+- Notizen: zusammenfassen, strukturieren, erklären, Fragen beantworten
+- Schule: Lernkarten, Quiz, Prüfungsfragen, Lernzusammenfassung
+- Knowledge: verwandte Seiten finden, Tags und Links vorschlagen
+- Notiz → Mindmap
+
+Standardmäßig geht nur der markierte Text an die KI. Ganze Seite oder ganzer Workspace nur auf ausdrückliche Einstellung.
+
+### V0.13 — Appearance / Customization
+
+Theme (Hell, Dunkel, System, Custom), frei wählbare Akzentfarbe mit Intensität und Sättigung, UI-Feinheiten (Rundungen, Schatten, Blur, Transparenz, Rahmen, Sidebar- und Editor-Breite, Dichte), Animationsstufen (aus, reduziert, normal, dynamisch), Editor-Typografie (Schriftart, -größe, Zeilenhöhe, maximale Breite, Absatzabstand, Code-Theme).
+
+### V1.0 — Web/PWA Release
+
+Notes, Rich Editor, Blocks, Links, Backlinks, Tags, Suche, Offline, Yjs-Grundlage, Freihand, Mindmaps, Technisches Zeichnen, Import/Export, Claude, PWA, Customization. Eine vollwertige Web-App, bevor Mobile überhaupt angefasst wird.
+
+---
+
+### Danach: Mobile
+
+Erst nach V1.0 entscheiden, ob React Native/Expo sich lohnt. Gemeinsamer Kern (Datenmodell) für Web und Mobile, aber die Engines für Freihand und Zeichnen werden nicht erzwungen. Freihand und Zeichnen bekommen auf Mobile ggf. eine eigene Implementierung (zum Beispiel React Native Skia).
+
+### Danach: Ideensammlung
+
+Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture, OCR, Lernmodus, Automation, Graph, Collaboration, Cloud-Sync, Plugins, API, Claude-Berechtigungsmodell u. a.) steht in [`docs/ideen-spaeter.md`](docs/ideen-spaeter.md). Das ist eine Ideensammlung, kein Arbeitsplan.
+
+---
+
+### Entscheidungen bisher
+
+- Web-first. Mobile (React Native/Expo) wird erst nach V1.0 entschieden.
+- Persistenz: IndexedDB mit Dexie. SQLite-WASM nur bei echter Grenze.
+- Yjs nur für den Editor-Inhalt, nicht fürs ganze Datenmodell.
+- KI: nur Claude, kein Multi-Provider.
+- Knowledge Core (Links, Backlinks, Tags, Suche) vor Freihand, Mindmap und Zeichnen. Danach der Meilenstein „Daily Driver".
+- Technisches Zeichnen ist als Zeichenblatt-Block mit eigenem Modus in V0.10 aufgenommen.
+- Das Whiteboard ist gestrichen. Stattdessen gibt es drei Werkzeug-Modi wie bei Google Docs: Schreiben (Tastatur), Freihand und Zeichnen. Ein Klick auf einen Modus öffnet dessen Menü mit allen Funktionen.
+- V0.1 ist eine reine Design-Shell mit Feature-Popovers. Echte Funktionen starten ab V0.2.
+- Jede App bekommt einen eigenen Signierschlüssel (Nodra, Gravo, Habits getrennt). Gleiche Schlüssel oder gleiche App-ID würden sich auf dem Handy gegenseitig überschreiben.
+- Design: modern, Mischung aus Google Drive, Google Docs, Notion und GoodNotes; Entwurf 2 (neutral, Violett, Inter) ist umgesetzt. Ein eigener Look pro Projekt ist keine Vorgabe mehr. Technisches Zeichnen ist das Alleinstellungsmerkmal.
+- Name: Nodra. Das Icon (drei verbundene Punkte) ist vorerst ein Platzhalter und mit einer Datei tauschbar.
+- APK schon für V0.1: Web-App in Capacitor-Hülle, Bau über GitHub Actions. Mobile als eigene App (React Native) bleibt eine Entscheidung nach V1.0.
+- Life Planner ist komplett beendet.
+
+### Offene Entscheidungen
+
+1. **Freihand als Block oder als Ebene über der Seite:** Arbeitsannahme ist ein Block, weil Handschrift über Fließtext nicht mitwandert, wenn der Text umbricht. Die Alternative wäre eine GoodNotes-artige Ebene über der ganzen Seite. Das beeinflusst Datenmodell und Editor, also vor V0.4 klären.
+2. **Design-Abnahme:** Entwurf 2 steht in der Shell. Palette, Schrift und Rundungen sind erst festgelegt, wenn du ihn abnimmst.
+3. **Engine für Freihand und Zeichnen** (tldraw oder eigene Canvas-Basis), wird gemeinsam in V0.8 entschieden. Mit dem Whiteboard fällt der Hauptgrund für tldraw weg.
+4. **Reihenfolge** Habits App vor oder nach dem Workspace.
+5. **Mobile als eigene App** (React Native) ja oder nein, fällt nach V1.0. Die APK-Hülle der Web-App gibt es schon ab V0.1.
+
+---
+
+### Anhang A — Feature-Registry (Stand V0.2)
+
+Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
+
+| Titel | Beschreibung | Version |
+|---|---|---|
+| Absatzstil | Zwischen Absatz und Überschriften (H1 bis H3) wechseln. | V0.3 |
+| Fett | Markierten Text fett formatieren. | V0.3 |
+| Kursiv | Markierten Text kursiv formatieren. | V0.3 |
+| Unterstrichen | Markierten Text unterstreichen. | V0.3 |
+| Durchgestrichen | Markierten Text durchstreichen. | V0.3 |
+| Hervorhebung | Textstellen farbig hervorheben. | V0.3 |
+| Textfarbe | Die Farbe von markiertem Text ändern. | V0.3 |
+| Code im Text | Kurze Codeschnipsel oder Fachbegriffe in Code-Schrift setzen. | V0.3 |
+| Aufzählung | Eine Liste mit Punkten anlegen. | V0.3 |
+| Nummerierte Liste | Eine Liste mit Nummern anlegen. | V0.3 |
+| Checkliste | Aufgaben mit Kästchen zum Abhaken in die Seite schreiben. | V0.3 |
+| Link einfügen | Einen externen Link oder einen Verweis auf eine andere Seite einfügen. | V0.3 |
+| Bild einfügen | Ein Bild in die Seite einfügen, per Auswahl oder Drag & Drop. | V0.3 |
+| Datei anhängen | PDFs oder andere Dateien an eine Seite anhängen. | V0.3 |
+| Tabelle | Tabellen direkt im Editor einfügen und bearbeiten. | V0.3 |
+| Formel | Mathematische Formeln sauber gesetzt einfügen. | V0.3 |
+| Zitat | Einen Textabschnitt als Zitat hervorheben. | V0.3 |
+| Callout | Einen farbigen Hinweis- oder Infokasten einfügen. | V0.3 |
+| Toggle-Block | Einen ein- und ausklappbaren Abschnitt einfügen, zum Beispiel für Lösungswege. | V0.3 |
+| Trennlinie | Eine horizontale Linie zwischen Abschnitten einfügen. | V0.3 |
+| Codeblock | Einen Block mit Code und Syntaxfarben einfügen. | V0.3 |
+| Rückgängig | Die letzte Änderung im Text zurücknehmen. | V0.3 |
+| Wiederholen | Eine zurückgenommene Änderung im Text wiederherstellen. | V0.3 |
+| Text bearbeiten | Hier schreibst du später direkt. Der Editor kommt mit Tiptap. | V0.3 |
+| Wortzähler und Statusleiste | Wortzähler und Speicherstatus am unteren Rand des Editors. | V0.3 |
+| Rechtschreibprüfung | Rechtschreibfehler im Editor markieren lassen. | V0.3 |
+| Markdown-Kürzel | Mit Kürzeln wie # oder ** direkt formatieren, wie du es von Markdown kennst. | V0.3 |
+| Block-Griff | Blöcke verschieben, in einen anderen Typ umwandeln, duplizieren oder löschen. | V0.4 |
+| Slash-Befehle | Mit „/“ einen neuen Block einfügen: Überschrift, Liste, Bild, Tabelle, Freihand und mehr. | V0.4 |
+| Backlinks | Zeigt automatisch, welche anderen Seiten auf diese Seite verweisen. | V0.5 |
+| Tags | Seiten mit #Tags versehen und danach filtern. | V0.5 |
+| Interner Link | Mit [[Seitenname]] direkt auf eine andere Seite verlinken. | V0.5 |
+| Suche | Volltextsuche über Titel, Text, Tags und Blöcke. | V0.5 |
+| Offline-Modus | Die App funktioniert vollständig ohne Internetverbindung, die Anzeige zeigt den Status. | V0.6 |
+| Command Palette | Mit Strg+K Seiten öffnen, neue anlegen oder Aktionen ausführen. | V0.7 |
+| Suchfilter und Sortierung | Suchergebnisse nach Tag, Datum und Inhalt filtern und sortieren. | V0.7 |
+| Sortieren | Die Bibliothek nach Name, zuletzt geändert oder erstellt sortieren. | V0.7 |
+| Filtern | Die Bibliothek nach Tag und Inhalt filtern: Seiten, Freihand, Zeichnungen, Mindmaps. | V0.7 |
+| Seitenverlauf | Frühere Versionen einer Seite ansehen und wiederherstellen. | V0.7 |
+| Archivieren | Eine Seite ins Archiv legen: nicht gelöscht, aber aus dem Weg. | V0.7 |
+| Aus dem Archiv holen | Eine archivierte Seite wieder in die normale Liste legen. | V0.7 |
+| Freihand-Fläche | Eine Fläche in der Seite, auf der du mit Stift, Maus oder Finger zeichnest und schreibst. | V0.8 |
+| Neue Freihand-Seite | Eine Seite anlegen, die mit einer Freihand-Fläche beginnt. | V0.8 |
+| Freihand-Fläche einfügen | Eine Freihand-Fläche an dieser Stelle der Seite einfügen. | V0.8 |
+| Stift | Freihand schreiben und zeichnen. | V0.8 |
+| Marker | Mit einem breiten, halbtransparenten Stift markieren. | V0.8 |
+| Radierer | Gezeichnete Striche entfernen. | V0.8 |
+| Auswahl (Lasso) | Gezeichnetes umranden, verschieben oder löschen. | V0.8 |
+| Farbe | Die Farbe von Stift und Marker wählen. | V0.8 |
+| Strichstärke | Die Dicke von Stift und Marker einstellen. | V0.8 |
+| Formen und Linien | Linien, Pfeile, Rechtecke und Kreise sauber einfügen. | V0.8 |
+| Flächen-Hintergrund | Hintergrund der Freihand-Fläche wählen: leer, kariert, liniert oder Punkte. | V0.8 |
+| Rückgängig und Wiederholen | Striche zurücknehmen und wiederherstellen. | V0.8 |
+| Mindmap-Block | Eine Mindmap, deren Knoten direkt auf andere Seiten verweisen können. | V0.9 |
+| Neue Mindmap | Eine Seite anlegen, die mit einer Mindmap beginnt. | V0.9 |
+| Mindmap einfügen | Eine Mindmap an dieser Stelle der Seite einfügen. | V0.9 |
+| Zeichnungs-Block | Eine maßstabsgetreue technische Zeichnung direkt in einer Seite. | V0.10 |
+| Neue Zeichnung | Eine Seite anlegen, die mit einem Zeichenblatt beginnt. | V0.10 |
+| Zeichenblatt einfügen | Ein Zeichenblatt an dieser Stelle der Seite einfügen. | V0.10 |
+| Zeichenblatt und Schriftfeld | Blattformat von A4 bis A0 mit Rand und normgerechtem Schriftfeld. | V0.10 |
+| Maßstab | Die Zeichnung in einem gewählten Maßstab anlegen, zum Beispiel 1:10. | V0.10 |
+| Raster, Fang und Ortho | Raster, Fang auf Punkte und Ortho-Modus für präzises Zeichnen. | V0.10 |
+| Linienarten | Linienarten nach DIN: Sichtkante, Maßlinie, verdeckte Kante, Mittellinie, Bruchlinie. | V0.10 |
+| Geometrie | Linie, Rechteck, Kreis, Bogen, Parallele, Abrunden und Fase zeichnen. | V0.10 |
+| Bearbeiten | Trimmen, Spiegeln, Drehen und Kopieren von Zeichnungsteilen. | V0.10 |
+| Bemaßung | Längen, Durchmesser, Radien und Winkel automatisch bemaßen. | V0.10 |
+| Ansichten | Vorderansicht, Draufsicht und Seitenansicht zueinander ausrichten. | V0.10 |
+| Schnitte und Schraffur | Schnittdarstellungen mit Schraffur, auch Holz längs und quer. | V0.10 |
+| Layer | Linien, Maße und Hilfslinien einzeln ein- und ausblenden. | V0.10 |
+| Zeichnung exportieren | Die Zeichnung als SVG, PNG oder maßstabsgetreues PDF exportieren. | V0.10 |
+| Export als PDF | Seite mit Titel, Inhaltsverzeichnis und Bildern als PDF exportieren. | V0.11 |
+| Export als Markdown | Seite als Markdown-Datei exportieren. | V0.11 |
+| Export als Text oder HTML | Seite als einfache Textdatei oder als HTML-Datei exportieren. | V0.11 |
+| Import | Text-, Markdown- oder HTML-Dateien als Seiten importieren. | V0.11 |
+| Alle Daten sichern | Den ganzen Workspace als Datei sichern und wieder einspielen. | V0.11 |
+| Claude fragen | Text zusammenfassen, umformulieren, erklären oder Fragen dazu stellen. | V0.12 |
+| Lernkarten erstellen | Aus einer Notiz automatisch Lernkarten generieren lassen. | V0.12 |
+| Quiz erstellen | Aus einer Notiz automatisch ein Quiz zur Prüfungsvorbereitung erstellen. | V0.12 |
+| Tags vorschlagen | Claude schlägt passende Tags und verwandte Seiten vor. | V0.12 |
+| Notiz zu Mindmap | Claude erstellt aus einer Notiz eine Mindmap. | V0.12 |
+| Claude-Modell | Wählen, welches Claude-Modell antwortet. | V0.12 |
+| API-Schlüssel | Deinen eigenen Claude-API-Schlüssel hinterlegen. | V0.12 |
+| Was geht an Claude | Festlegen, was Claude sehen darf: nur markierter Text, die Seite oder der Workspace. | V0.12 |
+| Akzentfarbe | Eine eigene Akzentfarbe für die ganze Oberfläche festlegen. | V0.13 |
+| UI-Feinheiten | Rundungen, Schatten, Blur, Transparenz und Dichte der Oberfläche anpassen. | V0.13 |
+| Animationen | Die Animationsstufe von aus bis dynamisch einstellen. | V0.13 |
+| Editor-Typografie | Schriftart, Größe, Zeilenhöhe und Textbreite im Editor anpassen. | V0.13 |
+| Cloud-Sync | Notizen geräteübergreifend synchronisieren. Lokal bleibt immer die Grundlage. | später |
+| Teilen | Eine Seite als Link teilen oder für gemeinsames Bearbeiten freigeben. | später |
+| Handschrift in Text | Handschrift automatisch in getippten Text umwandeln. | später |

@@ -5,13 +5,16 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Nodra",
   description: "Notizen, Freihand und technisches Zeichnen in einem Workspace.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Nodra", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#6d28d9",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

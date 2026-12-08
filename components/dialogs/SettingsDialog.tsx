@@ -1,9 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
+import { db } from "@/lib/db";
+import { requestPersistentStorage } from "@/lib/actions";
+import { ghostBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
 import { Logo } from "@/components/ui/Logo";
@@ -97,11 +101,43 @@ function KiTab() {
   );
 }
 
+function formatBytes(n: number) {
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  return `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
 function DatenTab() {
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
+  const counts = useLiveQuery(async () => ({ pages: (await db.pages.toArray()).filter((p) => !p.deleted_at).length, workspaces: await db.workspaces.count() }), []);
+
+  useEffect(() => {
+    void navigator.storage?.persisted?.().then(setPersisted);
+    void navigator.storage?.estimate?.().then((e) => setUsage({ used: e.usage ?? 0, quota: e.quota ?? 0 }));
+  }, []);
+
+  const ask = async () => setPersisted(await requestPersistentStorage());
+
   return (
     <>
-      <Row title="Speicherort" desc="Alles bleibt auf diesem Gerät."><Select k="localData" value="Lokal" /></Row>
-      <Row title="Automatisch speichern"><Switch k="autosave" on /></Row>
+      <Row title="Speicherort" desc="Alles liegt in der Datenbank dieses Geräts und funktioniert ohne Internet.">
+        <span className="text-sm text-muted">Dieses Gerät</span>
+      </Row>
+      <Row title="Dauerhafter Speicher" desc="Schützt deine Daten davor, dass der Browser sie bei Platzmangel löscht.">
+        {persisted ? (
+          <span className="text-sm text-muted">Aktiv</span>
+        ) : (
+          <button type="button" onClick={ask} className={ghostBtn + " !py-1.5 text-xs"} disabled={persisted === null}>
+            Anfordern
+          </button>
+        )}
+      </Row>
+      <Row title="Belegt" desc={counts ? `${counts.pages} Seiten in ${counts.workspaces} Workspace${counts.workspaces === 1 ? "" : "s"}` : undefined}>
+        <span className="text-sm text-muted">{usage ? formatBytes(usage.used) : "…"}</span>
+      </Row>
+      <Row title="Automatisch speichern" desc="Änderungen werden sofort gesichert.">
+        <span className="text-sm text-muted">Immer an</span>
+      </Row>
       <Row title="Alle Daten sichern"><Select k="fullBackup" value="Sichern" /></Row>
       <Row title="Cloud-Sync" desc="Geräteübergreifend, lokal bleibt die Grundlage."><Select k="cloudSync" value="Aus" /></Row>
     </>
@@ -116,11 +152,11 @@ function UeberTab() {
         <Logo size={44} />
         <div>
           <p className="font-semibold">Nodra</p>
-          <p className="text-xs text-muted">Version 0.1.0, Design-Shell ohne Funktionen</p>
+          <p className="text-xs text-muted">Version 0.2.0, Seiten und Workspaces lokal gespeichert</p>
         </div>
       </div>
       <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>
-      <p className="mb-3 text-xs text-muted">Alles, was in dieser Shell noch ein Platzhalter ist, nach Version sortiert.</p>
+      <p className="mb-3 text-xs text-muted">Alles, was noch ein Platzhalter ist, nach Version sortiert.</p>
       <div className="space-y-2">
         {versionOrder.map((v) => {
           const list = entries.filter(([, f]) => f.version === v);

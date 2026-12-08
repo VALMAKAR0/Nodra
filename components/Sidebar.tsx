@@ -1,16 +1,25 @@
 "use client";
 
 import {
-  Archive, ChevronsUpDown, Home, MoreHorizontal, Plus, Search, Settings, Sparkles, Trash2, ArrowUpDown, Check, X,
+  Archive, ChevronsUpDown, Home, PanelLeftClose, MoreHorizontal, Plus, Search, Settings, Sparkles, Trash2, X,
 } from "lucide-react";
-import { pages, tagList, workspaces } from "@/lib/sampleData";
+import {
+  DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
+} from "@dnd-kit/core";
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { tagList } from "@/lib/sampleData";
+import type { Page } from "@/lib/db";
+import { reorderPages, setActiveWorkspace } from "@/lib/actions";
+import { newPageAndOpen } from "@/lib/uiActions";
+import { usePages, useWorkspaces } from "@/lib/hooks";
 import { useUi } from "@/store/ui";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Planned } from "@/components/ui/Planned";
 import { Logo } from "@/components/ui/Logo";
 import { chip, iconBtn } from "@/components/ui/styles";
 import { KindIcon } from "@/components/kindIcon";
-import { pageMenuItems } from "@/components/pageMenu";
+import { usePageMenu } from "@/components/pageMenu";
 
 const navBtn =
   "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-text transition-colors hover:bg-surface2";
@@ -24,15 +33,70 @@ function SectionTitle({ children, actions }: { children: string; actions?: React
   );
 }
 
+function SortableRow({ page }: { page: Page }) {
+  const view = useUi((s) => s.view);
+  const pageId = useUi((s) => s.pageId);
+  const openPage = useUi((s) => s.openPage);
+  const menuFor = usePageMenu();
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: page.id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      style={{ transform: CSS.Translate.toString(transform ? { ...transform, x: 0 } : null), transition }}
+      className={
+        "group flex touch-manipulation items-center rounded-md hover:bg-surface2 " +
+        (view === "editor" && pageId === page.id ? "bg-accent-soft text-accent " : "") +
+        (isDragging ? "relative z-10 bg-surface shadow-[var(--shadow)]" : "")
+      }
+    >
+      <button type="button" onClick={() => openPage(page.id, page.kind)} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm">
+        <KindIcon kind={page.kind} className="shrink-0 opacity-70" />
+        <span className="truncate">{page.title}</span>
+      </button>
+      <Menu
+        label="Seitenmenü"
+        className={iconBtn + " !h-7 !w-7 mr-1 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"}
+        trigger={<MoreHorizontal size={15} />}
+        items={menuFor(page)}
+        align="right"
+      />
+    </div>
+  );
+}
+
 export function Sidebar() {
-  const { view, pageId, sidebarOpen, setSidebarOpen, setView, openPage, setPanel, setDialog } = useUi();
+  const { view, pageId, sidebarOpen, sidebarCollapsed, setSidebarOpen, setSidebarCollapsed, setView, openPage, setPanel, setDialog } = useUi();
+
+  const { workspaces, active: activeWs } = useWorkspaces();
+  const pages = usePages();
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+  );
 
   const workspaceItems: MenuItem[] = [
-    { label: workspaces[0]!.name, icon: Check, onSelect: () => {}, checked: true },
-    { label: workspaces[1]!.name, feature: "workspaceSwitch" },
+    ...(workspaces ?? []).map((w): MenuItem => ({
+      label: w.name,
+      checked: w.id === activeWs?.id,
+      onSelect: () => {
+        void setActiveWorkspace(w.id);
+        setView("library");
+      },
+    })),
     { divider: true },
-    { label: "Neuer Workspace", icon: Plus, feature: "workspaceNew" },
+    { label: "Neuer Workspace", icon: Plus, onSelect: () => setDialog("newWorkspace") },
   ];
+
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!pages || !over || active.id === over.id) return;
+    const from = pages.findIndex((p) => p.id === active.id);
+    const to = pages.findIndex((p) => p.id === over.id);
+    if (from < 0 || to < 0) return;
+    void reorderPages(arrayMove(pages, from, to).map((p) => p.id));
+  };
 
   const active = (v: string) => (view === v ? "!bg-accent-soft !text-accent font-medium" : "");
 
@@ -45,7 +109,8 @@ export function Sidebar() {
         aria-label="Seitenleiste"
         className={
           "fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-line bg-surface transition-transform duration-200 lg:static lg:translate-x-0 " +
-          (sidebarOpen ? "translate-x-0" : "-translate-x-full")
+          (sidebarOpen ? "translate-x-0" : "-translate-x-full") +
+          (sidebarCollapsed ? " lg:hidden" : "")
         }
       >
         <div className="flex items-center gap-2 px-3 pb-2 pt-3">
@@ -57,7 +122,7 @@ export function Sidebar() {
               <>
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block text-sm font-semibold">Nodra</span>
-                  <span className="block truncate text-[11px] text-muted">{workspaces[0]!.name}</span>
+                  <span className="block truncate text-[11px] text-muted">{activeWs?.name ?? ""}</span>
                 </span>
                 <ChevronsUpDown size={15} className="shrink-0 text-muted" />
               </>
@@ -67,6 +132,15 @@ export function Sidebar() {
           />
           <button type="button" aria-label="Seitenleiste schließen" onClick={() => setSidebarOpen(false)} className={iconBtn + " lg:hidden"}>
             <X size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Seitenleiste einklappen"
+            title="Seitenleiste einklappen (Strg B)"
+            onClick={() => setSidebarCollapsed(true)}
+            className={iconBtn + " hidden lg:inline-flex"}
+          >
+            <PanelLeftClose size={18} />
           </button>
         </div>
 
@@ -79,11 +153,11 @@ export function Sidebar() {
           </button>
 
           <SectionTitle>Favoriten</SectionTitle>
-          {pages.filter((p) => p.favorite).map((p) => (
+          {(pages ?? []).filter((p) => p.favorite).map((p) => (
             <button
               key={p.id}
               type="button"
-              onClick={() => openPage(p.id)}
+              onClick={() => openPage(p.id, p.kind)}
               className={navBtn + (view === "editor" && pageId === p.id ? " !bg-accent-soft !text-accent" : "")}
             >
               <KindIcon kind={p.kind} className="shrink-0 text-muted" />
@@ -91,41 +165,33 @@ export function Sidebar() {
             </button>
           ))}
 
+          {pages && !pages.some((p) => p.favorite) && (
+            <p className="px-2.5 py-1 text-xs text-muted">Seiten mit Stern erscheinen hier.</p>
+          )}
+
           <SectionTitle
             actions={
-              <>
-                <Planned k="pageReorder" label="Seiten sortieren" className={iconBtn + " !h-6 !w-6"}>
-                  <ArrowUpDown size={14} />
-                </Planned>
-                <Planned k="newPage" label="Neue Seite" className={iconBtn + " !h-6 !w-6"}>
-                  <Plus size={15} />
-                </Planned>
-              </>
+              <button
+                type="button"
+                aria-label="Neue Seite"
+                title="Neue Seite"
+                onClick={() => activeWs && void newPageAndOpen(activeWs.id)}
+                className={iconBtn + " !h-6 !w-6"}
+              >
+                <Plus size={15} />
+              </button>
             }
           >
             Seiten
           </SectionTitle>
-          {pages.map((p) => (
-            <div
-              key={p.id}
-              className={
-                "group flex items-center rounded-md hover:bg-surface2 " +
-                (view === "editor" && pageId === p.id ? "bg-accent-soft text-accent" : "")
-              }
-            >
-              <button type="button" onClick={() => openPage(p.id)} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm">
-                <KindIcon kind={p.kind} className="shrink-0 opacity-70" />
-                <span className="truncate">{p.title}</span>
-              </button>
-              <Menu
-                label="Seitenmenü"
-                className={iconBtn + " !h-7 !w-7 mr-1 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"}
-                trigger={<MoreHorizontal size={15} />}
-                items={pageMenuItems}
-                align="right"
-              />
-            </div>
-          ))}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={(pages ?? []).map((p) => p.id)} strategy={verticalListSortingStrategy}>
+              {(pages ?? []).map((p) => (
+                <SortableRow key={p.id} page={p} />
+              ))}
+            </SortableContext>
+          </DndContext>
+          {pages?.length === 0 && <p className="px-2.5 py-1 text-xs text-muted">Noch keine Seiten.</p>}
 
           <SectionTitle>Tags</SectionTitle>
           <div className="flex flex-wrap gap-1.5 px-2.5">

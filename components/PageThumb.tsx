@@ -1,6 +1,8 @@
-import type { PageKind } from "@/lib/sampleData";
+import type { PageKind } from "@/lib/db";
 
-export function PageThumb({ kind }: { kind: PageKind }) {
+export type ThumbKind = PageKind | "empty";
+
+export function PageThumb({ kind }: { kind: ThumbKind }) {
   return (
     <svg viewBox="0 0 200 120" className="h-full w-full" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
       <rect width="200" height="120" fill="var(--surface-2)" />

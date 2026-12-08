@@ -1,5 +1,5 @@
 import { FileText, Network, PenLine, Ruler } from "lucide-react";
-import type { PageKind } from "@/lib/sampleData";
+import type { PageKind } from "@/lib/db";
 
 export function KindIcon({ kind, size = 16, className }: { kind: PageKind; size?: number; className?: string }) {
   const props = { size, className };

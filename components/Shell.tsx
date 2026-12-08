@@ -13,14 +13,25 @@ import { CommandPalette } from "@/components/dialogs/CommandPalette";
 import { SettingsDialog } from "@/components/dialogs/SettingsDialog";
 import { ExportDialog, ImportDialog, ShareDialog } from "@/components/dialogs/ExportImportShare";
 import { FeaturePopoverHost } from "@/components/ui/FeaturePopoverHost";
+import { EmptyTrashDialog, MoveDialog, NewWorkspaceDialog, RenameDialog } from "@/components/dialogs/PageDialogs";
+import { ensureSeed, requestPersistentStorage } from "@/lib/actions";
+import { useWorkspaces } from "@/lib/hooks";
+import { usePwaSetup } from "@/lib/pwa";
 
 export function Shell() {
-  const { view, dialog, theme, setTheme, setDialog } = useUi();
+  const { view, dialog, theme, setTheme, setDialog, setSidebarCollapsed } = useUi();
+  const { active } = useWorkspaces();
+  usePwaSetup();
+
+  useEffect(() => {
+    void ensureSeed().then(requestPersistentStorage);
+  }, []);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("nodra-theme");
       if (saved === "light" || saved === "dark" || saved === "system") setTheme(saved);
+      if (localStorage.getItem("nodra-sidebar") === "collapsed") setSidebarCollapsed(true);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -40,6 +51,11 @@ export function Shell() {
         e.preventDefault();
         setDialog(useUi.getState().dialog === "palette" ? null : "palette");
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        const st = useUi.getState();
+        st.setSidebarCollapsed(!st.sidebarCollapsed);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -52,11 +68,12 @@ export function Shell() {
         <Topbar />
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1">
-            {view === "library" && <Library />}
-            {view === "editor" && <EditorView />}
-            {view === "search" && <SearchView />}
-            {view === "trash" && <TrashView />}
-            {view === "archive" && <ArchiveView />}
+            {!active && <div className="h-full" aria-busy="true" />}
+            {active && view === "library" && <Library />}
+            {active && view === "editor" && <EditorView />}
+            {active && view === "search" && <SearchView />}
+            {active && view === "trash" && <TrashView />}
+            {active && view === "archive" && <ArchiveView />}
           </main>
           <SidePanel />
         </div>
@@ -67,6 +84,10 @@ export function Shell() {
       {dialog === "export" && <ExportDialog />}
       {dialog === "import" && <ImportDialog />}
       {dialog === "share" && <ShareDialog />}
+      {dialog === "rename" && <RenameDialog />}
+      {dialog === "move" && <MoveDialog />}
+      {dialog === "newWorkspace" && <NewWorkspaceDialog />}
+      {dialog === "emptyTrash" && <EmptyTrashDialog />}
       <FeaturePopoverHost />
     </div>
   );

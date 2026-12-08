@@ -1,18 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Archive, ChevronLeft, Download, History, Menu as MenuIcon, Moon, MoreHorizontal, Pencil, Search, Share2, Sparkles, Star, Sun, Trash2,
-} from "lucide-react";
-import { pages } from "@/lib/sampleData";
+import { ChevronLeft, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun } from "lucide-react";
+import { usePage } from "@/lib/hooks";
 import { useUi } from "@/store/ui";
-import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { Menu } from "@/components/ui/Menu";
+import { usePageMenu } from "@/components/pageMenu";
 import { iconBtn } from "@/components/ui/styles";
 
 const viewNames = { library: "Bibliothek", search: "Suche", trash: "Papierkorb", archive: "Archiv", editor: "" } as const;
 
 export function Topbar() {
-  const { view, pageId, theme, setTheme, setView, setDialog, setPanel, panel, setSidebarOpen } = useUi();
+  const { view, pageId, theme, setTheme, setView, setDialog, setPanel, panel, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed } = useUi();
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
@@ -23,21 +22,19 @@ export function Topbar() {
     return () => mo.disconnect();
   }, []);
 
-  const page = pages.find((p) => p.id === pageId);
-
-  const pageMenu: MenuItem[] = [
-    { label: "Umbenennen", icon: Pencil, feature: "pageRename" },
-    { label: "Zu Favoriten", icon: Star, feature: "pageFavorite" },
-    { label: "Exportieren", icon: Download, onSelect: () => setDialog("export") },
-    { label: "Verlauf", icon: History, onSelect: () => setPanel("history") },
-    { label: "Archivieren", icon: Archive, feature: "pageArchive" },
-    { divider: true },
-    { label: "Löschen", icon: Trash2, feature: "pageDelete", danger: true },
-  ];
+  const livePage = usePage(view === "editor" ? pageId : null);
+  const page = livePage?.id === pageId ? livePage : undefined;
+  const menuFor = usePageMenu();
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 pt-[env(safe-area-inset-top)] sm:px-4">
-      <button type="button" aria-label="Seitenleiste öffnen" onClick={() => setSidebarOpen(true)} className={iconBtn + " lg:hidden"}>
+      <button
+        type="button"
+        aria-label="Seitenleiste öffnen"
+        title="Seitenleiste öffnen (Strg B)"
+        onClick={() => (window.matchMedia("(min-width: 1024px)").matches ? setSidebarCollapsed(false) : setSidebarOpen(true))}
+        className={iconBtn + (sidebarCollapsed ? "" : " lg:hidden")}
+      >
         <MenuIcon size={20} />
       </button>
 
@@ -60,7 +57,7 @@ export function Topbar() {
         {view !== "library" && (
           <>
             <span className="hidden text-muted sm:inline">/</span>
-            <span className="truncate px-1 font-semibold">{view === "editor" ? page?.title : viewNames[view]}</span>
+            <span className="truncate px-1 font-semibold">{view === "editor" ? page?.title || "Ohne Titel" : viewNames[view]}</span>
           </>
         )}
       </nav>
@@ -92,8 +89,8 @@ export function Topbar() {
       <button type="button" aria-label="Teilen" onClick={() => setDialog("share")} className={iconBtn}>
         <Share2 size={19} />
       </button>
-      {view === "editor" && (
-        <Menu label="Seitenmenü" className={iconBtn} trigger={<MoreHorizontal size={20} />} items={pageMenu} align="right" />
+      {view === "editor" && page && (
+        <Menu label="Seitenmenü" className={iconBtn} trigger={<MoreHorizontal size={20} />} items={menuFor(page, "editor")} align="right" />
       )}
       <button
         type="button"

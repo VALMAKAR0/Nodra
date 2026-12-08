@@ -12,20 +12,6 @@ const f = (title: string, description: string, version: FeatureVersion): Feature
 
 export const features = {
   // V0.2 App Core
-  newPage: f("Neue Seite", "Eine neue, leere Seite im aktuellen Workspace anlegen.", "V0.2"),
-  pageRename: f("Seite umbenennen", "Titel einer Seite direkt ändern, in der Seitenliste oder auf der Seite.", "V0.2"),
-  pageDuplicate: f("Seite duplizieren", "Eine Seite samt Inhalt kopieren.", "V0.2"),
-  pageFavorite: f("Favoriten", "Seiten anpinnen, damit sie in der Seitenleiste und in der Bibliothek ganz oben stehen.", "V0.2"),
-  pageMove: f("Seite verschieben", "Eine Seite in einen anderen Workspace verschieben.", "V0.2"),
-  pageDelete: f("Seite löschen", "Seite in den Papierkorb verschieben. Von dort lässt sie sich wiederherstellen.", "V0.2"),
-  pageReorder: f("Seiten sortieren", "Die Reihenfolge der Seiten in der Seitenleiste per Drag & Drop ändern.", "V0.2"),
-  workspaceSwitch: f("Workspace-Wechsler", "Zwischen getrennten Workspaces wechseln, zum Beispiel Schule und Privat.", "V0.2"),
-  workspaceNew: f("Neuer Workspace", "Einen weiteren, getrennten Workspace anlegen.", "V0.2"),
-  trashRestore: f("Wiederherstellen", "Eine gelöschte Seite aus dem Papierkorb zurückholen.", "V0.2"),
-  trashEmpty: f("Papierkorb leeren", "Alle Seiten im Papierkorb endgültig entfernen.", "V0.2"),
-  localData: f("Lokale Datenbank", "Alle Daten liegen in der Datenbank deines Geräts (IndexedDB) und bleiben dort, auch ohne Internet.", "V0.2"),
-  autosave: f("Automatisch speichern", "Änderungen werden laufend gespeichert, ohne dass du etwas drücken musst.", "V0.2"),
-  pwaInstall: f("App installieren", "Nodra als eigene App auf Startbildschirm oder Desktop installieren.", "V0.2"),
 
   // V0.3 Editor Core
   textStyle: f("Absatzstil", "Zwischen Absatz und Überschriften (H1 bis H3) wechseln.", "V0.3"),

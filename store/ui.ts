@@ -1,74 +1,82 @@
 import { create } from "zustand";
 import type { FeatureKey } from "@/lib/plannedFeatures";
-import { pages } from "@/lib/sampleData";
+import type { PageKind } from "@/lib/db";
 
 export type View = "library" | "editor" | "search" | "trash" | "archive";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
-export type Dialog = null | "palette" | "settings" | "export" | "import" | "share";
+export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash";
 export type Panel = null | "ai" | "history";
 export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber";
 
 type UiState = {
   view: View;
-  pageId: string;
+  pageId: string | null;
   mode: Mode;
   ribbonOpen: boolean;
   layout: "cards" | "list";
   theme: Theme;
   sidebarOpen: boolean;
+  sidebarCollapsed: boolean;
   dialog: Dialog;
+  dialogTarget: string | null;
+  focusTitle: boolean;
   panel: Panel;
   query: string;
   settingsTab: SettingsTab;
   installDismissed: boolean;
   feature: { key: FeatureKey; trigger: HTMLElement | null } | null;
   setView: (v: View) => void;
-  openPage: (id: string) => void;
+  openPage: (id: string, kind: PageKind, opts?: { focusTitle?: boolean }) => void;
   setMode: (m: Mode) => void;
   toggleRibbon: () => void;
   setLayout: (l: "cards" | "list") => void;
   setTheme: (t: Theme) => void;
   setSidebarOpen: (o: boolean) => void;
-  setDialog: (d: Dialog) => void;
+  setSidebarCollapsed: (c: boolean) => void;
+  setDialog: (d: Dialog, target?: string | null) => void;
   setPanel: (p: Panel) => void;
   setQuery: (q: string) => void;
   setSettingsTab: (t: SettingsTab) => void;
   dismissInstall: () => void;
+  clearFocusTitle: () => void;
   openFeature: (key: FeatureKey, trigger: HTMLElement | null) => void;
   closeFeature: () => void;
 };
 
-const modeForKind = (kind: string): Mode =>
+const modeForKind = (kind: PageKind): Mode =>
   kind === "freehand" ? "freihand" : kind === "drawing" ? "zeichnen" : "schreiben";
 
 export const useUi = create<UiState>((set) => ({
   view: "library",
-  pageId: "p1",
+  pageId: null,
   mode: "schreiben",
   ribbonOpen: true,
   layout: "cards",
   theme: "system",
   sidebarOpen: false,
+  sidebarCollapsed: false,
   dialog: null,
+  dialogTarget: null,
+  focusTitle: false,
   panel: null,
   query: "",
   settingsTab: "erscheinung",
   installDismissed: false,
   feature: null,
   setView: (view) => set({ view, sidebarOpen: false, panel: null }),
-  openPage: (id) => {
-    const page = pages.find((p) => p.id === id);
+  openPage: (id, kind, opts) =>
     set({
       view: "editor",
       pageId: id,
-      mode: modeForKind(page?.kind ?? "text"),
+      mode: modeForKind(kind),
       ribbonOpen: true,
       sidebarOpen: false,
       dialog: null,
+      dialogTarget: null,
       panel: null,
-    });
-  },
+      focusTitle: opts?.focusTitle ?? false,
+    }),
   setMode: (mode) => set((s) => ({ mode, ribbonOpen: s.mode === mode ? !s.ribbonOpen : true })),
   toggleRibbon: () => set((s) => ({ ribbonOpen: !s.ribbonOpen })),
   setLayout: (layout) => set({ layout }),
@@ -79,11 +87,18 @@ export const useUi = create<UiState>((set) => ({
     } catch {}
   },
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-  setDialog: (dialog) => set({ dialog, feature: null }),
+  setSidebarCollapsed: (sidebarCollapsed) => {
+    set({ sidebarCollapsed });
+    try {
+      localStorage.setItem("nodra-sidebar", sidebarCollapsed ? "collapsed" : "open");
+    } catch {}
+  },
+  setDialog: (dialog, target = null) => set({ dialog, dialogTarget: target, feature: null }),
   setPanel: (panel) => set({ panel, sidebarOpen: false }),
   setQuery: (query) => set({ query }),
   setSettingsTab: (settingsTab) => set({ settingsTab }),
   dismissInstall: () => set({ installDismissed: true }),
+  clearFocusTitle: () => set({ focusTitle: false }),
   openFeature: (key, trigger) => set({ feature: { key, trigger } }),
   closeFeature: () => set({ feature: null }),
 }));

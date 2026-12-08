@@ -5,7 +5,7 @@ import type { PageKind } from "@/lib/db";
 export type View = "library" | "editor" | "search" | "trash" | "archive";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
-export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link";
+export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula";
 export type Panel = null | "ai" | "history";
 export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber";
 

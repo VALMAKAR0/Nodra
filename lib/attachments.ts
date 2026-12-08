@@ -1,0 +1,115 @@
+import * as Y from "yjs";
+import { db, type Attachment } from "@/lib/db";
+
+export const MAX_FILE = 25 * 1024 * 1024;
+const MAX_SIDE = 1920;
+
+export const formatBytes = (n: number) =>
+  n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+
+async function shrinkImage(file: File): Promise<{ blob: Blob; mime: string }> {
+  const keep = { blob: file as Blob, mime: file.type || "image/png" };
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return keep;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size < 1.5 * 1024 * 1024) {
+      bmp.close();
+      return keep;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, mime, 0.85));
+    return blob && blob.size < file.size ? { blob, mime } : keep;
+  } catch {
+    return keep;
+  }
+}
+
+export async function addAttachment(file: File, kind: "image" | "file"): Promise<Attachment> {
+  if (file.size > MAX_FILE) throw new Error(`„${file.name}“ ist größer als ${formatBytes(MAX_FILE)}.`);
+  const { blob, mime } = kind === "image" ? await shrinkImage(file) : { blob: file as Blob, mime: file.type || "application/octet-stream" };
+  const t = Date.now();
+  const att: Attachment = {
+    id: crypto.randomUUID(),
+    name: file.name || (kind === "image" ? "Bild" : "Datei"),
+    mime,
+    size: blob.size,
+    blob,
+    created_at: t,
+    updated_at: t,
+    deleted_at: null,
+  };
+  try {
+    await db.attachments.add(att);
+  } catch {
+    throw new Error("Nicht genug Speicher auf diesem Gerät.");
+  }
+  return att;
+}
+
+const urls = new Map<string, { url: Promise<string | null>; refs: number }>();
+
+export function watchAttachmentUrl(id: string, cb: (url: string | null) => void) {
+  let entry = urls.get(id);
+  if (!entry) {
+    entry = { url: db.attachments.get(id).then((a) => (a ? URL.createObjectURL(a.blob) : null)), refs: 0 };
+    urls.set(id, entry);
+  }
+  entry.refs++;
+  let dead = false;
+  void entry.url.then((u) => !dead && cb(u));
+  return () => {
+    dead = true;
+    const e = urls.get(id);
+    if (!e) return;
+    e.refs--;
+    if (e.refs <= 0) {
+      urls.delete(id);
+      void e.url.then((u) => u && URL.revokeObjectURL(u));
+    }
+  };
+}
+
+export async function openAttachment(id: string) {
+  const a = await db.attachments.get(id);
+  if (!a) return;
+  const url = URL.createObjectURL(a.blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = a.name;
+  if (a.mime === "application/pdf") link.target = "_blank";
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function collect(node: Y.XmlFragment | Y.XmlElement, out: Set<string>) {
+  for (const child of node.toArray()) {
+    if (child instanceof Y.XmlElement) {
+      const att = child.getAttribute("att");
+      if (typeof att === "string") out.add(att);
+      collect(child, out);
+    }
+  }
+}
+
+export async function gcAttachments(): Promise<number> {
+  const used = new Set<string>();
+  for (const d of await db.docs.toArray()) {
+    const y = new Y.Doc();
+    Y.applyUpdate(y, d.update);
+    collect(y.getXmlFragment("default"), used);
+    y.destroy();
+  }
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  const stale = (await db.attachments.toArray()).filter((a) => !used.has(a.id) && a.created_at < cutoff).map((a) => a.id);
+  await db.attachments.bulkDelete(stale);
+  return stale.length;
+}

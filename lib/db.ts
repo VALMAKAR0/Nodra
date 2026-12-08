@@ -23,6 +23,8 @@ export type Page = Base & {
 
 export type Doc = { page_id: string; update: Uint8Array; updated_at: number };
 
+export type Attachment = Base & { name: string; mime: string; size: number; blob: Blob };
+
 export type Meta = { key: string; value: string };
 
 class NodraDB extends Dexie {
@@ -30,6 +32,7 @@ class NodraDB extends Dexie {
   pages!: Table<Page, string>;
   meta!: Table<Meta, string>;
   docs!: Table<Doc, string>;
+  attachments!: Table<Attachment, string>;
 
   constructor() {
     super("nodra");
@@ -50,6 +53,7 @@ class NodraDB extends Dexie {
             delete p.demo;
           }),
       );
+    this.version(3).stores({ attachments: "id" });
   }
 }
 

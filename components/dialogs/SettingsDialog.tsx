@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { db } from "@/lib/db";
+import { gcAttachments } from "@/lib/attachments";
 import { requestPersistentStorage } from "@/lib/actions";
 import { ghostBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
@@ -129,6 +130,16 @@ function DatenTab() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
   const counts = useLiveQuery(async () => ({ pages: (await db.pages.toArray()).filter((p) => !p.deleted_at).length, workspaces: await db.workspaces.count() }), []);
+  const files = useLiveQuery(async () => {
+    let size = 0;
+    let count = 0;
+    await db.attachments.toCollection().each((a) => {
+      size += a.size;
+      count++;
+    });
+    return { size, count };
+  }, []);
+  const [cleaned, setCleaned] = useState<number | null>(null);
 
   useEffect(() => {
     void navigator.storage?.persisted?.().then(setPersisted);
@@ -154,6 +165,17 @@ function DatenTab() {
       <Row title="Belegt" desc={counts ? `${counts.pages} Seiten in ${counts.workspaces} Workspace${counts.workspaces === 1 ? "" : "s"}` : undefined}>
         <span className="text-sm text-muted">{usage ? formatBytes(usage.used) : "…"}</span>
       </Row>
+      <Row
+        title="Anhänge"
+        desc={cleaned === null ? "Bilder und Dateien in deinen Seiten. Nicht mehr benutzte lassen sich hier entfernen." : cleaned === 0 ? "Nichts Ungenutztes gefunden." : `${cleaned} ungenutzte${cleaned === 1 ? "r" : ""} Anhang entfernt.`}
+      >
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted">{files ? `${files.count} · ${formatBytes(files.size)}` : "…"}</span>
+          <button type="button" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => void gcAttachments().then(setCleaned)}>
+            Aufräumen
+          </button>
+        </div>
+      </Row>
       <Row title="Automatisch speichern" desc="Änderungen werden sofort gesichert.">
         <span className="text-sm text-muted">Immer an</span>
       </Row>
@@ -171,7 +193,7 @@ function UeberTab() {
         <Logo size={44} />
         <div>
           <p className="font-semibold">Nodra</p>
-          <p className="text-xs text-muted">Version 0.3.0, Seiten, Texte und Workspaces lokal gespeichert</p>
+          <p className="text-xs text-muted">Version 0.3.1, Seiten, Texte und Workspaces lokal gespeichert</p>
         </div>
       </div>
       <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>

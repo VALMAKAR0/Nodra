@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   ArrowUpRight, Bold, Box, ChevronDown, ChevronUp, Circle, Code, Copy, Eraser, FileOutput, FlipHorizontal, Grid3x3, Heading1,
   Highlighter, Image as ImageIcon, Info, Italic, Lasso, Layers, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered,
@@ -9,13 +9,16 @@ import {
   Underline, Undo2, PanelsTopLeft, Waypoints,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Columns3, Heading2, Heading3, Rows3, Trash2 } from "lucide-react";
+import { Columns3, Download, Heading2, Heading3, Rows3, Trash2 } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { useEditorStore } from "@/store/editor";
+import { openAttachment } from "@/lib/attachments";
+import { insertFiles } from "@/lib/insertFiles";
+import { calloutTypes } from "@/components/editor/extensions";
 
 function Group({ label, children, anchor }: { label: string; children: ReactNode; anchor?: string }) {
   return (
@@ -132,16 +135,34 @@ function Schreiben() {
             quote: e.isActive("blockquote"),
             codeBlock: e.isActive("codeBlock"),
             table: e.isActive("table"),
+            image: e.isActive("image"),
+            imgW: Number(e.getAttributes("image").width ?? 100),
+            file: e.isActive("fileAttachment"),
+            callout: e.isActive("callout"),
+            calloutType: (e.getAttributes("callout").type as string | undefined) ?? "",
+            details: e.isActive("details"),
             canUndo: e.can().undo(),
             canRedo: e.can().redo(),
           }
         : null,
   });
   const off = !editor;
-  const inTable = !!st?.table;
+  const imgInput = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const setFormula = useEditorStore((s) => s.setFormula);
+  const anchor = st?.table ? "table" : st?.image ? "image" : st?.file ? "file" : null;
   useEffect(() => {
-    if (inTable) document.querySelector('[data-anchor="table"]')?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-  }, [inTable]);
+    if (anchor) document.querySelector(`[data-anchor="${anchor}"]`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [anchor]);
+  const pick = (kind: "image" | "file") => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.target.files ?? [])];
+    e.target.value = "";
+    if (editor && files.length) void insertFiles(editor, files, kind);
+  };
+  const openFormula = () => {
+    setFormula({ pos: null, latex: "", block: false });
+    setDialog("formula");
+  };
   const run = () => editor?.chain().focus();
   const styleLabel = st?.h1 ? "Überschrift 1" : st?.h2 ? "Überschrift 2" : st?.h3 ? "Überschrift 3" : "Absatz";
 
@@ -166,12 +187,23 @@ function Schreiben() {
     { divider: true },
     { label: "Hervorhebung entfernen", icon: Eraser, onSelect: () => run()?.unsetHighlight().run() },
   ];
+  const calloutItems: MenuItem[] = [
+    ...calloutTypes.map((c) => ({
+      label: c.label,
+      swatch: c.color,
+      checked: st?.calloutType === c.id,
+      onSelect: () => (st?.callout ? run()?.updateAttributes("callout", { type: c.id }).run() : run()?.wrapIn("callout", { type: c.id }).run()),
+    })),
+    ...(st?.callout ? [{ divider: true } as MenuItem, { label: "Callout entfernen", icon: Eraser, onSelect: () => run()?.lift("callout").run() } as MenuItem] : []),
+  ];
   const menuCls = (active?: boolean) =>
     "flex h-9 items-center gap-1 rounded-md px-1.5 transition-colors [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center " +
     (active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text");
 
   return (
     <>
+      <input ref={imgInput} type="file" accept="image/*" multiple hidden onChange={pick("image")} aria-hidden="true" tabIndex={-1} />
+      <input ref={fileInput} type="file" multiple hidden onChange={pick("file")} aria-hidden="true" tabIndex={-1} />
       <Group label="Absatz">
         <Menu
           label="Absatzstil"
@@ -204,18 +236,24 @@ function Schreiben() {
       </Group>
       <Group label="Einfügen">
         <Btn icon={LinkIcon} label="Link einfügen" disabled={off} active={st?.link} onClick={() => setDialog("link")} />
-        <Tool k="insertImage" icon={ImageIcon} label="Bild einfügen" />
-        <Tool k="insertFile" icon={Paperclip} label="Datei anhängen" />
+        <Btn icon={ImageIcon} label="Bild einfügen" disabled={off} onClick={() => imgInput.current?.click()} />
+        <Btn icon={Paperclip} label="Datei anhängen" disabled={off} onClick={() => fileInput.current?.click()} />
         <Btn
           icon={Table}
           label="Tabelle"
           disabled={off || !!st?.table}
           onClick={() => run()?.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
         />
-        <Tool k="insertFormula" icon={Sigma} label="Formel" />
+        <Btn icon={Sigma} label="Formel" disabled={off} onClick={openFormula} />
         <Btn icon={Quote} label="Zitat" disabled={off} active={st?.quote} onClick={() => run()?.toggleBlockquote().run()} />
-        <Tool k="insertCallout" icon={Info} label="Callout" />
-        <Tool k="insertToggle" icon={ListCollapse} label="Toggle-Block" />
+        <Menu label="Callout" keepFocus width={210} items={calloutItems} className={menuCls(st?.callout)} trigger={<Info size={17} />} />
+        <Btn
+          icon={ListCollapse}
+          label="Toggle-Block"
+          disabled={off}
+          active={st?.details}
+          onClick={() => (st?.details ? run()?.unsetDetails().run() : run()?.setDetails().run())}
+        />
         <Btn icon={Minus} label="Trennlinie" disabled={off} onClick={() => run()?.setHorizontalRule().run()} />
         <Btn icon={SquareCode} label="Codeblock" disabled={off} active={st?.codeBlock} onClick={() => run()?.toggleCodeBlock().run()} />
       </Group>
@@ -226,6 +264,20 @@ function Schreiben() {
           <Btn icon={Rows3} text="Zeile ×" label="Zeile löschen" onClick={() => run()?.deleteRow().run()} />
           <Btn icon={Columns3} text="Spalte ×" label="Spalte löschen" onClick={() => run()?.deleteColumn().run()} />
           <Btn icon={Trash2} text="Tabelle ×" label="Tabelle löschen" onClick={() => run()?.deleteTable().run()} />
+        </Group>
+      )}
+      {st?.image && (
+        <Group label="Bild" anchor="image">
+          {[25, 50, 75, 100].map((w) => (
+            <Btn key={w} icon={ImageIcon} text={`${w} %`} label={`Bildbreite ${w} Prozent`} active={st.imgW === w} onClick={() => run()?.updateAttributes("image", { width: w }).run()} />
+          ))}
+          <Btn icon={Trash2} text="Entfernen" label="Bild entfernen" onClick={() => run()?.deleteSelection().run()} />
+        </Group>
+      )}
+      {st?.file && (
+        <Group label="Datei" anchor="file">
+          <Btn icon={Download} text="Öffnen" label="Datei öffnen" onClick={() => void openAttachment(String(editor?.getAttributes("fileAttachment").att ?? ""))} />
+          <Btn icon={Trash2} text="Entfernen" label="Datei entfernen" onClick={() => run()?.deleteSelection().run()} />
         </Group>
       )}
       <Group label="Blöcke">

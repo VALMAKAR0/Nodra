@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.3 Teil 1. Seiten, Workspaces, Favoriten, Papierkorb, Sortieren und der Texteditor (Formatierung, Listen, Tabellen, Links) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.3. Seiten, Workspaces, Favoriten, Papierkorb, Sortieren und der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder, Dateien, Formeln, Callouts, Toggles) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -27,6 +27,10 @@ Lokal: `npm run android:sync`, danach `android/` in Android Studio öffnen.
 
 Neue Symbolform in `assets/glyph.svg.txt` (und `public/icon.svg`, `components/ui/Logo.tsx`) eintragen, dann `node scripts/android-assets.mjs` (Android) und `node scripts/pwa-icons.mjs` (Web-App) ausführen. Beide Skripte brauchen Playwright.
 
+## KaTeX-Schriften
+
+`app/katex.css` ist eine gekürzte Kopie des KaTeX-Stylesheets (nur woff2). Nach einem KaTeX-Update neu erzeugen: `node scripts/katex-css.mjs`.
+
 ---
 
 ## Nodra — Projektplan
@@ -35,7 +39,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 08.12.2026. V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core) ist zur Hälfte fertig, Zustand siehe „Status V0.1“, „Status V0.2“ und „Status V0.3“. Der erste Prototyp wurde verworfen.
+**Stand:** 08.12.2026. V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core) ist gebaut, Zustand siehe „Status V0.1“, „Status V0.2“ und „Status V0.3“. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -244,15 +248,28 @@ Modus-Leiste mit dem Schreiben-Menü (Absatz, Stil, Listen, Einfügen). Freihand
 
 **Yjs nur hier:** Der Tiptap-Inhalt wird an ein `Y.Doc` gebunden. Nicht wegen Multiplayer, sondern damit das Editor-Dokumentmodell später synchronisierbar ist, ohne den Editor umzubauen. Pages, Tags und Links brauchen kein Y.Doc, dort reichen UUID + `updated_at`/`deleted_at` (Last-Write-Wins). So zieht sich die CRDT-Komplexität nicht durchs ganze Datenmodell.
 
-#### Status V0.3 (Teil 1)
+#### Status V0.3
 
-Gebaut am 08.12.2026, Teil 2 (Bild, Datei, Formel, Callout, Toggle) folgt:
+Gebaut am 08.12.2026 in zwei Teilen.
+
+**Teil 1: Text**
 - **Editor:** Tiptap 3, der Inhalt hängt an einem `Y.Doc` und wird als Yjs-Update in der Dexie-Tabelle `docs` gespeichert (500 ms nach der letzten Eingabe, zusätzlich beim Verlassen der Seite). Die Datenbank ist dafür auf Version 2.
 - **Schreiben-Leiste:** Absatzstil (Absatz, H1 bis H3), Rückgängig/Wiederholen, Fett, Kursiv, Unterstrichen, Durchgestrichen, Hervorhebung und Textfarbe (je Farbpalette), Code im Text, Aufzählung, Nummerierung, Checkliste, Link, Tabelle, Zitat, Trennlinie, Codeblock. Steht der Cursor in einer Tabelle, erscheint die Gruppe „Tabelle“ (Zeile/Spalte hinzufügen oder löschen, Tabelle löschen) und scrollt auf dem Tablet ins Bild.
 - **Statusleiste:** echter Wortzähler, „Speichert …“ und „Lokal gespeichert“.
 - **Markdown-Kürzel** (`#`, `-`, `1.`, `[ ]`, `>` usw.) sind immer an. **Rechtschreibung** nutzt die des Browsers, schaltbar in den Einstellungen.
 - **Beispielseite:** statt der alten Beispielblöcke bekommt die erste Seite einen echten Willkommenstext (Feld `seed: "welcome"`; Migration von `demo` läuft beim Update automatisch). Eine leere, nie bearbeitete Seite wird beim Öffnen nicht neu geschrieben. Duplizieren kopiert den Inhalt mit.
-- 22 Registry-Einträge sind durch echte Funktionen ersetzt, übrig sind 68.
+- Teil 1 hat 22 Registry-Einträge ersetzt.
+
+**Teil 2: Bild, Datei, Formel, Callout, Toggle**
+- **Anhänge:** Bilder und Dateien liegen als Blob in der neuen Dexie-Tabelle `attachments` (Datenbank Version 3), im Dokument steht nur die ID. Das hält das Yjs-Dokument klein. Eine Datei darf höchstens 25 MB groß sein, sonst erscheint ein Hinweis in der Statusleiste.
+- **Bild:** über den Knopf (Auswahl, am Tablet auch Kamera), per Einfügen aus der Zwischenablage oder per Ziehen. Fotos werden vor dem Speichern auf höchstens 1920 px verkleinert. Ein markiertes Bild zeigt die Gruppe „Bild“ mit Breite 25, 50, 75 oder 100 Prozent und Entfernen. Ziehen an den Rändern gibt es bewusst nicht (Touch).
+- **Datei:** erscheint als Karte mit Name, Größe und Öffnen-Knopf. Markiert zeigt die Leiste Öffnen und Entfernen.
+- **Formel:** Dialog mit LaTeX-Eingabe, Bausteinen (x², a/b, √, Σ, π …) und Live-Vorschau, wahlweise im Text oder in eigener Zeile. Antippen einer Formel öffnet sie zum Bearbeiten. Gesetzt wird mit KaTeX, die Schriften (nur woff2, 296 KB) sind im Offline-Speicher.
+- **Callout:** vier Arten (Info, Tipp, Achtung, Wichtig), Art wechselbar, zweimal Enter verlässt ihn.
+- **Toggle:** ein- und ausklappbarer Block, der Zustand (offen oder zu) wird mitgespeichert.
+- **Aufräumen:** beim Leeren des Papierkorbs und per Knopf in den Einstellungen (Daten & Sync) werden Anhänge entfernt, die keine Seite mehr benutzt. Anhänge der letzten 10 Minuten bleiben dabei immer stehen. Duplizierte Seiten teilen sich die Anhänge.
+- Das Einfügen eines Bildes oder einer Datei bei markiertem Text oder Objekt hängt es dahinter an und überschreibt nichts.
+- 5 weitere Registry-Einträge sind ersetzt, übrig sind 63.
 
 **Tablet/Touch ist Pflicht** und wird bei jedem Schritt mitgeprüft:
 - Werkzeugknöpfe nehmen dem Editor weder Fokus noch Tastatur (`mousedown` wird abgefangen), auf Touch-Geräten sind sie größer.
@@ -262,12 +279,14 @@ Gebaut am 08.12.2026, Teil 2 (Bild, Datei, Formel, Callout, Toggle) folgt:
 - Getestet mit Playwright, Maus und simulierter Berührung, in Querformat und Hochformat (820 px).
 
 Bewusst so gelöst, mit Folgen für später:
+- Embed (YouTube und Ähnliches) ist vorerst gestrichen: es braucht Internet und passt nicht zu local-first. Kommt höchstens später als Link-Vorschau.
 - Tabellen lassen sich nicht per Ziehen in der Breite ändern (am Touchscreen unzuverlässig), die Spalten teilen sich die Breite.
 - Codeblöcke haben noch keine Syntaxfarben.
 - Der Seiten-Vorschautext (`preview`) wird beim Speichern aus dem Text gebildet und liegt in `pages`.
 - Der Inhalt liegt nur als Yjs-Update vor, nicht als lesbarer Text. Für Suche (V0.7) und Export (V0.11) wird er aus dem Dokument abgeleitet.
+- Für Export und Sicherung (V0.11) müssen die Anhänge mitgenommen werden, sonst fehlen Bilder und Dateien nach dem Wiederherstellen.
 
-Noch nicht geprüft: Verhalten mit der Bildschirmtastatur auf einem echten Tablet oder Handy (Simulation ersetzt das nicht), Stifteingabe, APK-Build und Signierung auf GitHub.
+Noch nicht geprüft: Verhalten mit der Bildschirmtastatur auf einem echten Tablet oder Handy (Simulation ersetzt das nicht), Stifteingabe, das Öffnen von Dateien in der APK (Download per Blob im WebView, kann sich anders verhalten als im Browser), APK-Build und Signierung auf GitHub.
 
 ### V0.4 — Block-System
 
@@ -396,6 +415,7 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 - Design: modern, Mischung aus Google Drive, Google Docs, Notion und GoodNotes; Entwurf 2 (neutral, Violett, Inter) ist umgesetzt. Ein eigener Look pro Projekt ist keine Vorgabe mehr. Technisches Zeichnen ist das Alleinstellungsmerkmal.
 - Name: Nodra. Das Icon (drei verbundene Punkte) ist vorerst ein Platzhalter und mit einer Datei tauschbar.
 - APK schon für V0.1: Web-App in Capacitor-Hülle, Bau über GitHub Actions. Mobile als eigene App (React Native) bleibt eine Entscheidung nach V1.0.
+- Anhänge liegen als Blob in IndexedDB, im Dokument steht nur die ID. Bilder werden vor dem Speichern auf 1920 px verkleinert.
 - Tablet muss immer funktionieren: Touch-Bedienung ist bei jeder Version Abnahmekriterium, nicht nur die Maus.
 - Life Planner ist komplett beendet.
 
@@ -409,17 +429,12 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 
 ---
 
-### Anhang A — Feature-Registry (Stand V0.3, Teil 1)
+### Anhang A — Feature-Registry (Stand V0.3)
 
 Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Bild einfügen | Ein Bild in die Seite einfügen, per Auswahl oder Drag & Drop. | V0.3 |
-| Datei anhängen | PDFs oder andere Dateien an eine Seite anhängen. | V0.3 |
-| Formel | Mathematische Formeln sauber gesetzt einfügen. | V0.3 |
-| Callout | Einen farbigen Hinweis- oder Infokasten einfügen. | V0.3 |
-| Toggle-Block | Einen ein- und ausklappbaren Abschnitt einfügen, zum Beispiel für Lösungswege. | V0.3 |
 | Block-Griff | Blöcke verschieben, in einen anderen Typ umwandeln, duplizieren oder löschen. | V0.4 |
 | Slash-Befehle | Mit „/“ einen neuen Block einfügen: Überschrift, Liste, Bild, Tabelle, Freihand und mehr. | V0.4 |
 | Backlinks | Zeigt automatisch, welche anderen Seiten auf diese Seite verweisen. | V0.5 |

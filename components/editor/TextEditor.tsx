@@ -9,10 +9,13 @@ import Highlight from "@tiptap/extension-highlight";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import type { Page } from "@/lib/db";
 import { loadDoc, saveDoc } from "@/lib/docStore";
+import { insertFiles } from "@/lib/insertFiles";
+import { AttachedImage, Callout, FileAttachment, mathExtensions } from "@/components/editor/extensions";
 import { welcomeDoc } from "@/lib/welcome";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
@@ -42,12 +45,37 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       TableRow,
       TableHeader,
       TableCell,
-      Placeholder.configure({ placeholder: "Schreib etwas …" }),
+      AttachedImage,
+      FileAttachment,
+      Callout,
+      Details.configure({ persist: true }),
+      DetailsSummary,
+      DetailsContent,
+      ...mathExtensions,
+      Placeholder.configure({
+        placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas …"),
+      }),
       CharacterCount,
       Collaboration.configure({ document: ydoc }),
     ],
     editorProps: {
       attributes: { class: "nodra-prose", lang: "de", autocapitalize: "sentences", "aria-label": "Seiteninhalt" },
+      handlePaste: (view, event) => {
+        const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+        if (!files.length || !editorRef.current) return false;
+        void insertFiles(editorRef.current, files, "image");
+        return true;
+      },
+      handleDrop: (view, event) => {
+        const files = [...(event.dataTransfer?.files ?? [])];
+        if (!files.length || !editorRef.current) return false;
+        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        const images = files.filter((f) => f.type.startsWith("image/"));
+        const others = files.filter((f) => !f.type.startsWith("image/"));
+        if (images.length) void insertFiles(editorRef.current, images, "image", pos);
+        if (others.length) void insertFiles(editorRef.current, others, "file", images.length ? undefined : pos);
+        return true;
+      },
     },
   });
   editorRef.current = editor;
@@ -56,7 +84,19 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     clearTimeout(timer.current);
     if (!dirty.current) return;
     dirty.current = false;
-    const text = (editorRef.current?.getText() ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    const ed = editorRef.current;
+    let text = (ed?.getText() ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!text && ed) {
+      let found = "";
+      ed.state.doc.descendants((n) => {
+        if (found) return false;
+        if (n.type.name === "image") found = "Bild";
+        else if (n.type.name === "fileAttachment") found = String(n.attrs.name);
+        else if (n.type.name === "blockMath" || n.type.name === "inlineMath") found = String(n.attrs.latex);
+        return true;
+      });
+      text = found;
+    }
     await saveDoc(page.id, ydoc, text);
     if (!dirty.current) setSaving(false);
   }, [page.id, ydoc, setSaving]);

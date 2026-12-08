@@ -49,12 +49,18 @@ function StatusBar() {
   const mode = useUi((s) => s.mode);
   const words = useEditorStore((s) => s.words);
   const saving = useEditorStore((s) => s.saving);
+  const notice = useEditorStore((s) => s.notice);
   return (
     <footer className="flex h-9 shrink-0 items-center gap-4 border-t border-line bg-surface px-4 text-xs text-muted pb-[env(safe-area-inset-bottom)]">
       <span>{words === 1 ? "1 Wort" : `${words} Wörter`}</span>
       <span className="flex items-center gap-1">
         <Check size={13} /> {saving ? "Speichert …" : "Lokal gespeichert"}
       </span>
+      {notice && (
+        <span role="status" className="truncate font-medium text-danger">
+          {notice}
+        </span>
+      )}
       {mode === "zeichnen" && (
         <Planned k="drawScale" className="hidden font-mono hover:text-text sm:block">
           X 120,0 · Y 84,0 mm · 1:10 · A4 quer

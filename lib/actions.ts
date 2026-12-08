@@ -1,3 +1,4 @@
+import { gcAttachments } from "@/lib/attachments";
 import { db, type Page, type PageKind, type Workspace } from "@/lib/db";
 
 const uid = () => crypto.randomUUID();
@@ -117,6 +118,7 @@ export async function emptyTrash(workspaceId: string) {
     await db.pages.bulkDelete(ids);
     await db.docs.bulkDelete(ids);
   });
+  await gcAttachments();
 }
 
 export async function reorderPages(orderedIds: string[]) {

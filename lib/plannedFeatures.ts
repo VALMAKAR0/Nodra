@@ -13,13 +13,6 @@ const f = (title: string, description: string, version: FeatureVersion): Feature
 export const features = {
   // V0.2 App Core
 
-  // V0.3 Editor Core
-  insertImage: f("Bild einfügen", "Ein Bild in die Seite einfügen, per Auswahl oder Drag & Drop.", "V0.3"),
-  insertFile: f("Datei anhängen", "PDFs oder andere Dateien an eine Seite anhängen.", "V0.3"),
-  insertFormula: f("Formel", "Mathematische Formeln sauber gesetzt einfügen.", "V0.3"),
-  insertCallout: f("Callout", "Einen farbigen Hinweis- oder Infokasten einfügen.", "V0.3"),
-  insertToggle: f("Toggle-Block", "Einen ein- und ausklappbaren Abschnitt einfügen, zum Beispiel für Lösungswege.", "V0.3"),
-
   // V0.4 Block-System
   blockHandle: f("Block-Griff", "Blöcke verschieben, in einen anderen Typ umwandeln, duplizieren oder löschen.", "V0.4"),
   slashMenu: f("Slash-Befehle", "Mit „/“ einen neuen Block einfügen: Überschrift, Liste, Bild, Tabelle, Freihand und mehr.", "V0.4"),

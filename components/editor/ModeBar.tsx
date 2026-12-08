@@ -9,7 +9,7 @@ import {
   Underline, Undo2, PanelsTopLeft, Waypoints,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Columns3, Download, Heading2, Heading3, Rows3, Trash2 } from "lucide-react";
+import { Columns3, Crop, Download, Heading2, Heading3, Rows3, Trash2 } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
@@ -150,6 +150,7 @@ function Schreiben() {
   const imgInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const setFormula = useEditorStore((s) => s.setFormula);
+  const setImageEdit = useEditorStore((s) => s.setImageEdit);
   const anchor = st?.table ? "table" : st?.image ? "image" : st?.file ? "file" : null;
   useEffect(() => {
     if (anchor) document.querySelector(`[data-anchor="${anchor}"]`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
@@ -268,6 +269,19 @@ function Schreiben() {
       )}
       {st?.image && (
         <Group label="Bild" anchor="image">
+          <Btn
+            icon={Crop}
+            text="Bearbeiten"
+            label="Bild bearbeiten"
+            onClick={() => {
+              const sel = editor?.state.selection;
+              if (!editor || !sel || sel.empty) return;
+              const att = editor.getAttributes("image").att as string | undefined;
+              if (!att) return;
+              setImageEdit({ pos: sel.from, att });
+              setDialog("imageEdit");
+            }}
+          />
           {[25, 50, 75, 100].map((w) => (
             <Btn key={w} icon={ImageIcon} text={`${w} %`} label={`Bildbreite ${w} Prozent`} active={st.imgW === w} onClick={() => run()?.updateAttributes("image", { width: w }).run()} />
           ))}

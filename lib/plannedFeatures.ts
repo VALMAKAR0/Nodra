@@ -14,8 +14,6 @@ export const features = {
   // V0.2 App Core
 
   // V0.4 Block-System
-  blockHandle: f("Block-Griff", "Blöcke verschieben, in einen anderen Typ umwandeln, duplizieren oder löschen.", "V0.4"),
-  slashMenu: f("Slash-Befehle", "Mit „/“ einen neuen Block einfügen: Überschrift, Liste, Bild, Tabelle, Freihand und mehr.", "V0.4"),
 
   // V0.5 Knowledge Core
   backlinks: f("Backlinks", "Zeigt automatisch, welche anderen Seiten auf diese Seite verweisen.", "V0.5"),

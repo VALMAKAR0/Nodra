@@ -16,6 +16,9 @@ import type { Page } from "@/lib/db";
 import { loadDoc, saveDoc } from "@/lib/docStore";
 import { insertFiles } from "@/lib/insertFiles";
 import { AttachedImage, Callout, FileAttachment, mathExtensions } from "@/components/editor/extensions";
+import { BlockHandle } from "@/components/editor/BlockHandle";
+import { SlashMenu } from "@/components/editor/SlashMenu";
+import { SlashCommand } from "@/components/editor/slash";
 import { welcomeDoc } from "@/lib/welcome";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
@@ -28,6 +31,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+  const wrap = useRef<HTMLDivElement>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -52,6 +56,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       DetailsSummary,
       DetailsContent,
       ...mathExtensions,
+      SlashCommand,
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas …"),
       }),
@@ -115,6 +120,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       timer.current = setTimeout(() => void flush(), 500);
     };
     const onEditorUpdate = () => setWords(editor.storage.characterCount.words());
+    const initial = setTimeout(onEditorUpdate, 50);
     ydoc.on("update", onYUpdate);
     editor.on("update", onEditorUpdate);
     const onHide = () => void flush();
@@ -122,6 +128,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     document.addEventListener("visibilitychange", onHide);
 
     return () => {
+      clearTimeout(initial);
       ydoc.off("update", onYUpdate);
       editor.off("update", onEditorUpdate);
       window.removeEventListener("pagehide", onHide);
@@ -135,7 +142,13 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     editor?.view.dom.setAttribute("spellcheck", String(spellcheck));
   }, [editor, spellcheck]);
 
-  return <EditorContent editor={editor} />;
+  return (
+    <div ref={wrap} className="relative pl-9 sm:pl-0">
+      <EditorContent editor={editor} />
+      {editor && <BlockHandle editor={editor} wrap={wrap} />}
+      <SlashMenu />
+    </div>
+  );
 }
 
 export function TextEditor({ page }: { page: Page }) {

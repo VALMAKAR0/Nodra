@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, GripVertical, Network, PenLine, Plus, Ruler, WifiOff } from "lucide-react";
+import { Check, Network, PenLine, Plus, Ruler, WifiOff } from "lucide-react";
 import { renamePage } from "@/lib/actions";
 import { formatWhen } from "@/lib/format";
 import { usePage } from "@/lib/hooks";
@@ -11,15 +11,20 @@ import { ghostBtn } from "@/components/ui/styles";
 import { ModeBar } from "@/components/editor/ModeBar";
 import { TextEditor } from "@/components/editor/TextEditor";
 import { useEditorStore } from "@/store/editor";
+import { insertSlashBelow } from "@/lib/blocks";
 
 function AddBlockRow() {
+  const editor = useEditorStore((s) => s.editor);
+  const addBlock = () => {
+    if (editor) insertSlashBelow(editor, editor.state.doc.childCount - 1);
+  };
   const chip =
     "inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-text [@media(pointer:coarse)]:py-2.5";
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-      <Planned k="slashMenu" className={chip}>
+      <button type="button" data-testid="add-block" className={chip} onMouseDown={(e) => e.preventDefault()} onClick={addBlock}>
         <Plus size={14} /> Block hinzufügen
-      </Planned>
+      </button>
       <Planned k="freehandBlock" className={chip}>
         <PenLine size={14} /> Freihand
       </Planned>
@@ -28,9 +33,6 @@ function AddBlockRow() {
       </Planned>
       <Planned k="drawingBlock" className={chip}>
         <Ruler size={14} /> Zeichnung
-      </Planned>
-      <Planned k="blockHandle" className={chip}>
-        <GripVertical size={14} /> Blöcke ordnen
       </Planned>
     </div>
   );
@@ -143,7 +145,7 @@ export function EditorView() {
     <div className="flex h-full flex-col">
       <ModeBar />
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-        <article className="mx-auto max-w-3xl px-4 py-8 sm:px-10">
+        <article className="mx-auto max-w-3xl px-4 py-8 sm:px-12">
           <TitleInput key={page.id} id={page.id} title={page.title} />
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <Planned k="tags" className="rounded-full border border-dashed border-line px-2.5 py-0.5 text-[11px] text-muted hover:border-accent hover:text-accent">

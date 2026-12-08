@@ -14,6 +14,7 @@ export const welcomeDoc: JSONContent = {
   content: [
     { type: "heading", attrs: { level: 1 }, content: [t("Verbindungen im Möbelbau")] },
     p(t("Eine Beispielseite, damit du den Editor gleich ausprobieren kannst. Tippe irgendwo hinein, ändere etwas oder lösche alles."), t(" Alles wird sofort gespeichert.", [{ type: "bold" }])),
+    { type: "callout", attrs: { type: "tip" }, content: [p(t("Tipp: ", [{ type: "bold" }]), t("Tippe „/“ für neue Blöcke. Mit dem Griff links neben einem Block verschiebst, kopierst oder wandelst du ihn um."))] },
     { type: "heading", attrs: { level: 2 }, content: [t("Wichtige Verbindungen")] },
     { type: "bulletList", content: [
       li(t("Zinkenverbindung", [{ type: "bold" }]), t(" für Schubkästen und Kisten")),

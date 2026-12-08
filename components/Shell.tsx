@@ -15,6 +15,7 @@ import { ExportDialog, ImportDialog, ShareDialog } from "@/components/dialogs/Ex
 import { FeaturePopoverHost } from "@/components/ui/FeaturePopoverHost";
 import { LinkDialog } from "@/components/dialogs/LinkDialog";
 import { FormulaDialog } from "@/components/dialogs/FormulaDialog";
+import { ImageEditor } from "@/components/dialogs/ImageEditor";
 import { EmptyTrashDialog, MoveDialog, NewWorkspaceDialog, RenameDialog } from "@/components/dialogs/PageDialogs";
 import { ensureSeed, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
@@ -90,6 +91,7 @@ export function Shell() {
       {dialog === "rename" && <RenameDialog />}
       {dialog === "link" && <LinkDialog />}
       {dialog === "formula" && <FormulaDialog />}
+      {dialog === "imageEdit" && <ImageEditor />}
       {dialog === "move" && <MoveDialog />}
       {dialog === "newWorkspace" && <NewWorkspaceDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}

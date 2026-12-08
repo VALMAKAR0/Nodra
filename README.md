@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.3. Seiten, Workspaces, Favoriten, Papierkorb, Sortieren und der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder, Dateien, Formeln, Callouts, Toggles) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.4. Seiten, Workspaces, Favoriten, Papierkorb, Sortieren, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles) und das Block-System (Slash-Menü, Block-Griff) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -39,7 +39,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 08.12.2026. V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core) ist gebaut, Zustand siehe „Status V0.1“, „Status V0.2“ und „Status V0.3“. Der erste Prototyp wurde verworfen.
+**Stand:** 08.12.2026. V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core) und V0.4 (Block-System) sind gebaut, Zustand siehe „Status V0.1“ bis „Status V0.4“. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -271,6 +271,18 @@ Gebaut am 08.12.2026 in zwei Teilen.
 - Das Einfügen eines Bildes oder einer Datei bei markiertem Text oder Objekt hängt es dahinter an und überschreibt nichts.
 - 5 weitere Registry-Einträge sind ersetzt, übrig sind 63.
 
+**Bildbearbeitung (V0.3.2)**
+- Ein markiertes Bild hat in der Gruppe „Bild“ den Knopf „Bearbeiten“. Er öffnet einen Vollbild-Editor mit vier Reitern.
+- **Zuschneiden:** Ziehen der Ecken, Kanten oder des Rahmens, dazu Seitenverhältnis frei, Original, 1:1, 4:3, 3:4, 16:9, 9:16.
+- **Drehen:** 90° links und rechts, Spiegeln, Kippen, Gerade ausrichten (−45° bis +45°, der Ausschnitt wird automatisch so gewählt, dass keine leeren Ränder entstehen).
+- **Perspektive:** vier Punkte auf die Ecken eines Blatts ziehen, „Entzerren“ rechnet es gerade. Die Punkte müssen ein konvexes Viereck bilden.
+- **Farbe:** Helligkeit, Kontrast, Sättigung, Wärme, Schwarzweiß, Dokument (gleicht Schatten aus, Papier wird weiß, Schrift bleibt dunkel) und Automatisch.
+- **Nicht zerstörend:** der Editor merkt sich die Einstellungen (`edit`) und legt das Original (`original`) im Anhang ab. Erneutes Öffnen zeigt die letzten Einstellungen, „Zurücksetzen“ und „Fertig“ stellt das Original wieder her.
+- **Copy-on-write:** Speichern legt einen neuen Anhang an und tauscht nur die ID im Bild. Duplizierte Seiten teilen sich Anhänge, deshalb darf ein bestehender nie verändert werden.
+- Folge: bearbeitete Bilder brauchen etwa doppelt so viel Speicher (Original plus Ergebnis). Der Zähler in den Einstellungen rechnet das Original mit.
+- Das Ergebnis wird in voller Größe (höchstens 2400 px) auf einem Canvas berechnet, Perspektive und Dokument-Modus laufen auf der CPU. Das ist auf schwachen Geräten spürbar, auf einem echten Tablet noch nicht gemessen.
+- Bedienung per Pointer Events: Maus, Finger und Stift laufen über denselben Code, Griffe sind auf Touch 44 px groß.
+
 **Tablet/Touch ist Pflicht** und wird bei jedem Schritt mitgeprüft:
 - Werkzeugknöpfe nehmen dem Editor weder Fokus noch Tastatur (`mousedown` wird abgefangen), auf Touch-Geräten sind sie größer.
 - Menüs liegen in einem eigenen Layer über der Seite (sonst schneidet sie das Layout ab), Hover-Knöpfe sind auf Touch immer sichtbar.
@@ -292,6 +304,25 @@ Noch nicht geprüft: Verhalten mit der Bildschirmtastatur auf einem echten Table
 
 Seite = Sequenz von Blöcken (Heading, Paragraph, Todo, Toggle, Image, Table, Callout, Code, …), erweiterbar um `/freihand`, `/mindmap`, `/zeichnung`, `/database`, `/quiz`, `/flashcards`. Das Slash-Menü (`/`) öffnet eine durchsuchbare Blockliste.
 
+#### Status V0.4
+
+Gebaut am 08.12.2026:
+- **Slash-Menü:** „/“ am Zeilenanfang oder nach einem Leerzeichen öffnet eine durchsuchbare Liste (Text, Überschrift 1 bis 3, Aufzählung, Nummerierte Liste, Checkliste, Zitat, Codeblock, Trennlinie, Tabelle, Bild, Datei, Formel, vier Callouts, Toggle). Suche ignoriert Umlaute („ueb“ findet „Überschrift“). Bedienung mit Pfeiltasten, Enter, Tab, Esc oder per Antippen. In Codeblöcken und mitten im Wort („a/b“) öffnet es sich nicht.
+- **Bald-Einträge:** Freihand-Fläche (V0.8), Mindmap (V0.9) und Zeichenblatt (V0.10) stehen schon im Menü und zeigen beim Auswählen das Popup mit der Zielversion.
+- **Block hinzufügen:** der Knopf unter der Seite hängt einen neuen Block an und öffnet das Slash-Menü.
+- **Block-Griff:** links neben dem Block. Mit der Maus folgt er dem Block unter dem Zeiger, auf Touch dem Block mit dem Cursor und ist immer sichtbar. Antippen öffnet das Menü: Block darunter einfügen, Umwandeln in (Text, Überschriften, Listen, Zitat, Codeblock), Nach oben, Nach unten, Duplizieren, Löschen.
+- **Ziehen:** am Griff ziehen verschiebt den Block, eine violette Linie zeigt das Ziel, am Rand scrollt die Seite mit. Läuft über Pointer Events, also gleich für Maus, Finger und Stift (HTML-Drag-and-drop funktioniert auf Touch nicht).
+- **Tastatur:** Alt+↑ und Alt+↓ verschieben den Block mit dem Cursor.
+- Die Willkommensseite hat einen Tipp-Callout zu „/“ und zum Griff (nur für neue Installationen).
+- 2 Registry-Einträge sind ersetzt, übrig sind 61.
+
+Bewusst so gelöst, mit Folgen für später:
+- Ein Block ist ein Element der obersten Ebene. Eine ganze Liste, Tabelle oder ein Callout ist ein Block. Einzelne Listenpunkte verschiebt man weiter mit Tab/Umschalt+Tab oder per Ausschneiden. Verschachtelte Blöcke mit eigenem Griff wären ein größerer Umbau.
+- Am Ende der Seite steht immer ein leerer Absatz (Tiptap-Standard), damit man nach einer Tabelle oder Überschrift weiterschreiben kann.
+- Auf dem Handy (unter 640 px) rückt der Text um 36 px ein, damit der Griff Platz hat. Ab Tablet-Breite sitzt er im Rand.
+
+Noch nicht geprüft: Ziehen und Menü auf einem echten Tablet mit Finger und Stift, das Slash-Menü mit der Bildschirmtastatur (Android-Tastaturen melden „/“ teils anders), Bild- und Dateiauswahl über das Slash-Menü in der APK.
+
 ### V0.5 — Knowledge Core
 
 Interne Links (`[[Seite]]` oder `@Seite`), automatische Backlinks, Tags (`#schule`), Grundsuche (Titel, Text, Tags, Blöcke). Links werden explizit als `Page A → Page B` gespeichert (Basis für einen späteren Graph).
@@ -308,7 +339,7 @@ Bibliothek als Startseite mit Karten- und Listenansicht und Vorschau-Miniaturen,
 
 ### V0.8 — Freihand
 
-Freihand-Modus mit eigenem Menü: Stift, Marker, Radierer, Farbe und Strichstärke, Auswahl (Lasso) zum Verschieben und Löschen, Formen und Linien (Linie, Pfeil, Rechteck, Kreis), Rückgängig/Wiederholen, Zoom/Pan innerhalb der Fläche, Hintergrund der Fläche (leer, kariert, liniert, Punkte). Bedienung mit Stift, Maus und Touch. Die Freihand-Fläche ist ein **Block** in einer Seite (Arbeitsannahme, siehe offene Entscheidung 1). Dazu Vorschau-Miniaturen für die Bibliothek. Handschrift in Text umwandeln bleibt in der Ideensammlung (V1.8).
+Freihand-Modus mit eigenem Menü: Stift, Marker, Radierer, Farbe und Strichstärke, Auswahl (Lasso) zum Verschieben und Löschen, Formen und Linien (Linie, Pfeil, Rechteck, Kreis), Rückgängig/Wiederholen, Zoom/Pan innerhalb der Fläche, Hintergrund der Fläche (leer, kariert, liniert, Punkte). Bedienung mit Stift, Maus und Touch. Die Freihand-Fläche ist ein **Block** in einer Seite (entschieden am 08.12.2026). Eine GoodNotes-artige Ebene über der ganzen Seite kommt später als Zusatz, wenn der Block nicht reicht. Dazu Vorschau-Miniaturen für die Bibliothek. Handschrift in Text umwandeln bleibt in der Ideensammlung (V1.8).
 
 Das Whiteboard (unendliche Leinwand mit Sticky Notes, Ebenen und Gruppieren) ist gestrichen.
 
@@ -416,27 +447,27 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 - Name: Nodra. Das Icon (drei verbundene Punkte) ist vorerst ein Platzhalter und mit einer Datei tauschbar.
 - APK schon für V0.1: Web-App in Capacitor-Hülle, Bau über GitHub Actions. Mobile als eigene App (React Native) bleibt eine Entscheidung nach V1.0.
 - Anhänge liegen als Blob in IndexedDB, im Dokument steht nur die ID. Bilder werden vor dem Speichern auf 1920 px verkleinert.
+- Bildbearbeitung ist nicht zerstörend: Original bleibt im Anhang, Bearbeitung erzeugt immer einen neuen Anhang.
+- Freihand kommt als Block in die Seite. Eine Ebene über der ganzen Seite folgt höchstens später als Zusatz.
+- Block-Griff: am Rand, auf Touch immer sichtbar, Antippen öffnet das Menü, Ziehen verschiebt.
 - Tablet muss immer funktionieren: Touch-Bedienung ist bei jeder Version Abnahmekriterium, nicht nur die Maus.
 - Life Planner ist komplett beendet.
 
 ### Offene Entscheidungen
 
-1. **Freihand als Block oder als Ebene über der Seite:** Arbeitsannahme ist ein Block, weil Handschrift über Fließtext nicht mitwandert, wenn der Text umbricht. Die Alternative wäre eine GoodNotes-artige Ebene über der ganzen Seite. Das beeinflusst Datenmodell und Editor, also vor V0.4 klären.
-2. **Design-Abnahme:** Entwurf 2 steht in der Shell. Palette, Schrift und Rundungen sind erst festgelegt, wenn du ihn abnimmst.
-3. **Engine für Freihand und Zeichnen** (tldraw oder eigene Canvas-Basis), wird gemeinsam in V0.8 entschieden. Mit dem Whiteboard fällt der Hauptgrund für tldraw weg.
-4. **Reihenfolge** Habits App vor oder nach dem Workspace.
-5. **Mobile als eigene App** (React Native) ja oder nein, fällt nach V1.0. Die APK-Hülle der Web-App gibt es schon ab V0.1.
+1. **Design-Abnahme:** Entwurf 2 steht in der Shell. Palette, Schrift und Rundungen sind erst festgelegt, wenn du ihn abnimmst.
+2. **Engine für Freihand und Zeichnen** (tldraw oder eigene Canvas-Basis), wird gemeinsam in V0.8 entschieden. Mit dem Whiteboard fällt der Hauptgrund für tldraw weg.
+3. **Reihenfolge** Habits App vor oder nach dem Workspace.
+4. **Mobile als eigene App** (React Native) ja oder nein, fällt nach V1.0. Die APK-Hülle der Web-App gibt es schon ab V0.1.
 
 ---
 
-### Anhang A — Feature-Registry (Stand V0.3)
+### Anhang A — Feature-Registry (Stand V0.4)
 
 Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Block-Griff | Blöcke verschieben, in einen anderen Typ umwandeln, duplizieren oder löschen. | V0.4 |
-| Slash-Befehle | Mit „/“ einen neuen Block einfügen: Überschrift, Liste, Bild, Tabelle, Freihand und mehr. | V0.4 |
 | Backlinks | Zeigt automatisch, welche anderen Seiten auf diese Seite verweisen. | V0.5 |
 | Tags | Seiten mit #Tags versehen und danach filtern. | V0.5 |
 | Interner Link | Mit [[Seitenname]] direkt auf eine andere Seite verlinken. | V0.5 |

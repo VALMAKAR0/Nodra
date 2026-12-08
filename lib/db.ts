@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import type { ImageEdit } from "@/lib/imageEdit";
 
 export type PageKind = "text" | "freehand" | "drawing" | "mindmap";
 
@@ -23,7 +24,7 @@ export type Page = Base & {
 
 export type Doc = { page_id: string; update: Uint8Array; updated_at: number };
 
-export type Attachment = Base & { name: string; mime: string; size: number; blob: Blob };
+export type Attachment = Base & { name: string; mime: string; size: number; blob: Blob; original?: Blob; edit?: ImageEdit };
 
 export type Meta = { key: string; value: string };
 

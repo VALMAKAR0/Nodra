@@ -134,7 +134,7 @@ function DatenTab() {
     let size = 0;
     let count = 0;
     await db.attachments.toCollection().each((a) => {
-      size += a.size;
+      size += a.size + (a.original?.size ?? 0);
       count++;
     });
     return { size, count };
@@ -193,7 +193,7 @@ function UeberTab() {
         <Logo size={44} />
         <div>
           <p className="font-semibold">Nodra</p>
-          <p className="text-xs text-muted">Version 0.3.1, Seiten, Texte und Workspaces lokal gespeichert</p>
+          <p className="text-xs text-muted">Version 0.4.0, Seiten, Texte und Workspaces lokal gespeichert</p>
         </div>
       </div>
       <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi } from "@/store/ui";
@@ -14,6 +15,7 @@ export type MenuItem =
       feature?: FeatureKey;
       danger?: boolean;
       checked?: boolean;
+      swatch?: string;
     };
 
 type Props = {
@@ -23,9 +25,10 @@ type Props = {
   className?: string;
   align?: "left" | "right";
   width?: number;
+  keepFocus?: boolean;
 };
 
-export function Menu({ trigger, items, label, className, align = "left", width = 220 }: Props) {
+export function Menu({ trigger, items, label, className, align = "left", width = 220, keepFocus }: Props) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -82,14 +85,21 @@ export function Menu({ trigger, items, label, className, align = "left", width =
         aria-haspopup="menu"
         aria-expanded={open}
         className={className}
+        onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
         onClick={() => setOpen((o) => !o)}
       >
         {trigger}
       </button>
-      {open && (
+      {open &&
+        createPortal(
         <div
           ref={list}
           role="menu"
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            if (keepFocus) e.preventDefault();
+          }}
+          onTouchStart={(e) => e.stopPropagation()}
           style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
           className="pop fixed z-[80] rounded-xl border border-line bg-surface p-1.5 shadow-[var(--shadow)]"
         >
@@ -103,17 +113,21 @@ export function Menu({ trigger, items, label, className, align = "left", width =
                 role="menuitem"
                 onClick={() => select(item)}
                 className={
-                  "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface2 " +
+                  "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface2 [@media(pointer:coarse)]:py-3 " +
                   (item.danger ? "text-danger" : "text-text")
                 }
               >
+                {item.swatch !== undefined && (
+                  <span className="h-4 w-4 shrink-0 rounded-full border border-line" style={{ background: item.swatch || "transparent" }} />
+                )}
                 {item.icon && <item.icon size={16} className={item.danger ? "" : "text-muted"} />}
                 <span className="flex-1">{item.label}</span>
                 {item.checked && <Check size={15} className="text-accent" />}
               </button>
             ),
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

@@ -13,13 +13,14 @@ import { CommandPalette } from "@/components/dialogs/CommandPalette";
 import { SettingsDialog } from "@/components/dialogs/SettingsDialog";
 import { ExportDialog, ImportDialog, ShareDialog } from "@/components/dialogs/ExportImportShare";
 import { FeaturePopoverHost } from "@/components/ui/FeaturePopoverHost";
+import { LinkDialog } from "@/components/dialogs/LinkDialog";
 import { EmptyTrashDialog, MoveDialog, NewWorkspaceDialog, RenameDialog } from "@/components/dialogs/PageDialogs";
 import { ensureSeed, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { usePwaSetup } from "@/lib/pwa";
 
 export function Shell() {
-  const { view, dialog, theme, setTheme, setDialog, setSidebarCollapsed } = useUi();
+  const { view, dialog, theme, setTheme, setDialog, setSidebarCollapsed, setSpellcheck } = useUi();
   const { active } = useWorkspaces();
   usePwaSetup();
 
@@ -32,6 +33,7 @@ export function Shell() {
       const saved = localStorage.getItem("nodra-theme");
       if (saved === "light" || saved === "dark" || saved === "system") setTheme(saved);
       if (localStorage.getItem("nodra-sidebar") === "collapsed") setSidebarCollapsed(true);
+      if (localStorage.getItem("nodra-spell") === "off") setSpellcheck(false);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -85,6 +87,7 @@ export function Shell() {
       {dialog === "import" && <ImportDialog />}
       {dialog === "share" && <ShareDialog />}
       {dialog === "rename" && <RenameDialog />}
+      {dialog === "link" && <LinkDialog />}
       {dialog === "move" && <MoveDialog />}
       {dialog === "newWorkspace" && <NewWorkspaceDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}

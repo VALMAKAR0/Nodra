@@ -41,4 +41,4 @@ export const kindLabel: Record<PageKind, string> = {
   mindmap: "Mindmap",
 };
 
-export const thumbKind = (page: Page) => (page.demo ? page.kind : ("empty" as const));
+export const thumbKind = (page: Page) => (page.preview || page.seed ? page.kind : ("empty" as const));

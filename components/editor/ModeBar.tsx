@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import {
   ArrowUpRight, Bold, Box, ChevronDown, ChevronUp, Circle, Code, Copy, Eraser, FileOutput, FlipHorizontal, Grid3x3, Heading1,
   Highlighter, Image as ImageIcon, Info, Italic, Lasso, Layers, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered,
@@ -9,13 +9,17 @@ import {
   Underline, Undo2, PanelsTopLeft, Waypoints,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { Columns3, Heading2, Heading3, Rows3, Trash2 } from "lucide-react";
+import { useEditorState } from "@tiptap/react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { useEditorStore } from "@/store/editor";
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
+function Group({ label, children, anchor }: { label: string; children: ReactNode; anchor?: string }) {
   return (
-    <div className="flex shrink-0 flex-col items-center justify-between gap-1 border-r border-line pr-3 last:border-0">
+    <div data-anchor={anchor} className="flex shrink-0 flex-col items-center justify-between gap-1 border-r border-line pr-3 last:border-0">
       <div className="flex items-center gap-0.5">{children}</div>
       <span className="text-[10px] font-medium uppercase tracking-wide text-muted">{label}</span>
     </div>
@@ -30,7 +34,7 @@ function Tool({ k, icon: Icon, label, text, active }: { k: FeatureKey; icon: Luc
       className={
         "flex min-w-9 flex-col items-center justify-center gap-0.5 rounded-md px-1.5 py-1 text-muted transition-colors hover:bg-surface2 hover:text-text " +
         (active ? "bg-accent-soft text-accent " : "") +
-        (text ? "h-12 min-w-12" : "h-9")
+        (text ? "h-12 min-w-12 [@media(pointer:coarse)]:h-14" : "h-9 [@media(pointer:coarse)]:h-11")
       }
     >
       <Icon size={text ? 18 : 17} />
@@ -55,42 +59,175 @@ function Width({ w }: { w: number }) {
   );
 }
 
+type BtnProps = {
+  icon: LucideIcon;
+  label: string;
+  text?: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+};
+
+const toolCls = (text?: string, active?: boolean) =>
+  "flex min-w-9 flex-col items-center justify-center gap-0.5 rounded-md px-1.5 py-1 transition-colors disabled:pointer-events-none disabled:opacity-40 [@media(pointer:coarse)]:min-w-11 " +
+  (active ? "bg-accent-soft text-accent " : "text-muted hover:bg-surface2 hover:text-text ") +
+  (text ? "h-12 min-w-12 [@media(pointer:coarse)]:h-14" : "h-9 [@media(pointer:coarse)]:h-11");
+
+function Btn({ icon: Icon, label, text, active, disabled, onClick }: BtnProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={toolCls(text, active)}
+    >
+      <Icon size={text ? 18 : 17} />
+      {text && <span className="text-[10px] leading-none">{text}</span>}
+    </button>
+  );
+}
+
+const textColors = [
+  { label: "Standard", value: "" },
+  { label: "Violett", value: "#7c3aed" },
+  { label: "Blau", value: "#2563eb" },
+  { label: "Grün", value: "#16a34a" },
+  { label: "Rot", value: "#dc2626" },
+  { label: "Orange", value: "#d97706" },
+  { label: "Grau", value: "#8a8a98" },
+];
+const highlightColors = [
+  { label: "Gelb", value: "#fde68a" },
+  { label: "Grün", value: "#bbf7d0" },
+  { label: "Blau", value: "#bfdbfe" },
+  { label: "Rosa", value: "#fbcfe8" },
+];
+
 function Schreiben() {
+  const editor = useEditorStore((s) => s.editor);
+  const setDialog = useUi((s) => s.setDialog);
+  const st = useEditorState({
+    editor,
+    selector: ({ editor: e }) =>
+      e
+        ? {
+            h1: e.isActive("heading", { level: 1 }),
+            h2: e.isActive("heading", { level: 2 }),
+            h3: e.isActive("heading", { level: 3 }),
+            bold: e.isActive("bold"),
+            italic: e.isActive("italic"),
+            underline: e.isActive("underline"),
+            strike: e.isActive("strike"),
+            code: e.isActive("code"),
+            highlight: e.isActive("highlight"),
+            color: (e.getAttributes("textStyle").color as string | undefined) ?? "",
+            bullet: e.isActive("bulletList"),
+            ordered: e.isActive("orderedList"),
+            task: e.isActive("taskList"),
+            link: e.isActive("link"),
+            quote: e.isActive("blockquote"),
+            codeBlock: e.isActive("codeBlock"),
+            table: e.isActive("table"),
+            canUndo: e.can().undo(),
+            canRedo: e.can().redo(),
+          }
+        : null,
+  });
+  const off = !editor;
+  const inTable = !!st?.table;
+  useEffect(() => {
+    if (inTable) document.querySelector('[data-anchor="table"]')?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }, [inTable]);
+  const run = () => editor?.chain().focus();
+  const styleLabel = st?.h1 ? "Überschrift 1" : st?.h2 ? "Überschrift 2" : st?.h3 ? "Überschrift 3" : "Absatz";
+
+  const styleItems: MenuItem[] = [
+    { label: "Absatz", icon: Pilcrow, checked: styleLabel === "Absatz", onSelect: () => run()?.setParagraph().run() },
+    { label: "Überschrift 1", icon: Heading1, checked: !!st?.h1, onSelect: () => run()?.setHeading({ level: 1 }).run() },
+    { label: "Überschrift 2", icon: Heading2, checked: !!st?.h2, onSelect: () => run()?.setHeading({ level: 2 }).run() },
+    { label: "Überschrift 3", icon: Heading3, checked: !!st?.h3, onSelect: () => run()?.setHeading({ level: 3 }).run() },
+  ];
+  const colorItems: MenuItem[] = textColors.map((c) => ({
+    label: c.label,
+    swatch: c.value || "var(--text)",
+    checked: (st?.color ?? "") === c.value,
+    onSelect: () => (c.value ? run()?.setColor(c.value).run() : run()?.unsetColor().run()),
+  }));
+  const highlightItems: MenuItem[] = [
+    ...highlightColors.map((c) => ({
+      label: c.label,
+      swatch: c.value,
+      onSelect: () => run()?.setHighlight({ color: c.value }).run(),
+    })),
+    { divider: true },
+    { label: "Hervorhebung entfernen", icon: Eraser, onSelect: () => run()?.unsetHighlight().run() },
+  ];
+  const menuCls = (active?: boolean) =>
+    "flex h-9 items-center gap-1 rounded-md px-1.5 transition-colors [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center " +
+    (active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text");
+
   return (
     <>
       <Group label="Absatz">
-        <Planned k="textStyle" label="Absatzstil" className="flex h-9 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm text-text hover:bg-surface2">
-          <Pilcrow size={15} className="text-muted" /> Absatz <ChevronDown size={13} className="text-muted" />
-        </Planned>
-        <Tool k="undo" icon={Undo2} label="Rückgängig" />
-        <Tool k="redo" icon={Redo2} label="Wiederholen" />
+        <Menu
+          label="Absatzstil"
+          keepFocus
+          width={210}
+          items={styleItems}
+          className="flex h-9 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm text-text hover:bg-surface2 disabled:opacity-40 [@media(pointer:coarse)]:h-11"
+          trigger={
+            <>
+              <Pilcrow size={15} className="text-muted" /> {styleLabel} <ChevronDown size={13} className="text-muted" />
+            </>
+          }
+        />
+        <Btn icon={Undo2} label="Rückgängig" disabled={off || !st?.canUndo} onClick={() => run()?.undo().run()} />
+        <Btn icon={Redo2} label="Wiederholen" disabled={off || !st?.canRedo} onClick={() => run()?.redo().run()} />
       </Group>
       <Group label="Stil">
-        <Tool k="bold" icon={Bold} label="Fett" />
-        <Tool k="italic" icon={Italic} label="Kursiv" />
-        <Tool k="underline" icon={Underline} label="Unterstrichen" />
-        <Tool k="strike" icon={Strikethrough} label="Durchgestrichen" />
-        <Tool k="highlight" icon={Highlighter} label="Hervorhebung" />
-        <Tool k="textColor" icon={Palette} label="Textfarbe" />
-        <Tool k="inlineCode" icon={Code} label="Code im Text" />
+        <Btn icon={Bold} label="Fett" disabled={off} active={st?.bold} onClick={() => run()?.toggleBold().run()} />
+        <Btn icon={Italic} label="Kursiv" disabled={off} active={st?.italic} onClick={() => run()?.toggleItalic().run()} />
+        <Btn icon={Underline} label="Unterstrichen" disabled={off} active={st?.underline} onClick={() => run()?.toggleUnderline().run()} />
+        <Btn icon={Strikethrough} label="Durchgestrichen" disabled={off} active={st?.strike} onClick={() => run()?.toggleStrike().run()} />
+        <Menu label="Hervorhebung" keepFocus width={230} items={highlightItems} className={menuCls(st?.highlight)} trigger={<Highlighter size={17} />} />
+        <Menu label="Textfarbe" keepFocus width={200} items={colorItems} className={menuCls(!!st?.color)} trigger={<Palette size={17} />} />
+        <Btn icon={Code} label="Code im Text" disabled={off} active={st?.code} onClick={() => run()?.toggleCode().run()} />
       </Group>
       <Group label="Listen">
-        <Tool k="listBullet" icon={List} label="Aufzählung" />
-        <Tool k="listNumber" icon={ListOrdered} label="Nummerierte Liste" />
-        <Tool k="listCheck" icon={ListChecks} label="Checkliste" />
+        <Btn icon={List} label="Aufzählung" disabled={off} active={st?.bullet} onClick={() => run()?.toggleBulletList().run()} />
+        <Btn icon={ListOrdered} label="Nummerierte Liste" disabled={off} active={st?.ordered} onClick={() => run()?.toggleOrderedList().run()} />
+        <Btn icon={ListChecks} label="Checkliste" disabled={off} active={st?.task} onClick={() => run()?.toggleTaskList().run()} />
       </Group>
       <Group label="Einfügen">
-        <Tool k="insertLink" icon={LinkIcon} label="Link einfügen" />
+        <Btn icon={LinkIcon} label="Link einfügen" disabled={off} active={st?.link} onClick={() => setDialog("link")} />
         <Tool k="insertImage" icon={ImageIcon} label="Bild einfügen" />
         <Tool k="insertFile" icon={Paperclip} label="Datei anhängen" />
-        <Tool k="insertTable" icon={Table} label="Tabelle" />
+        <Btn
+          icon={Table}
+          label="Tabelle"
+          disabled={off || !!st?.table}
+          onClick={() => run()?.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+        />
         <Tool k="insertFormula" icon={Sigma} label="Formel" />
-        <Tool k="insertQuote" icon={Quote} label="Zitat" />
+        <Btn icon={Quote} label="Zitat" disabled={off} active={st?.quote} onClick={() => run()?.toggleBlockquote().run()} />
         <Tool k="insertCallout" icon={Info} label="Callout" />
         <Tool k="insertToggle" icon={ListCollapse} label="Toggle-Block" />
-        <Tool k="insertDivider" icon={Minus} label="Trennlinie" />
-        <Tool k="insertCodeBlock" icon={SquareCode} label="Codeblock" />
+        <Btn icon={Minus} label="Trennlinie" disabled={off} onClick={() => run()?.setHorizontalRule().run()} />
+        <Btn icon={SquareCode} label="Codeblock" disabled={off} active={st?.codeBlock} onClick={() => run()?.toggleCodeBlock().run()} />
       </Group>
+      {st?.table && (
+        <Group label="Tabelle" anchor="table">
+          <Btn icon={Rows3} text="Zeile +" label="Zeile darunter einfügen" onClick={() => run()?.addRowAfter().run()} />
+          <Btn icon={Columns3} text="Spalte +" label="Spalte rechts einfügen" onClick={() => run()?.addColumnAfter().run()} />
+          <Btn icon={Rows3} text="Zeile ×" label="Zeile löschen" onClick={() => run()?.deleteRow().run()} />
+          <Btn icon={Columns3} text="Spalte ×" label="Spalte löschen" onClick={() => run()?.deleteColumn().run()} />
+          <Btn icon={Trash2} text="Tabelle ×" label="Tabelle löschen" onClick={() => run()?.deleteTable().run()} />
+        </Group>
+      )}
       <Group label="Blöcke">
         <Tool k="insertFreehand" icon={PenLine} label="Freihand-Fläche einfügen" />
         <Tool k="insertMindmap" icon={Network} label="Mindmap einfügen" />

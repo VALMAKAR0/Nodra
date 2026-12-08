@@ -7,4 +7,3 @@ export const history = [
   { when: "Mo, 01.12.", what: "Seite angelegt" },
 ];
 
-export const backlinksSample = ["Lernzettel Statik", "Möbelbau Ideenkarte"];

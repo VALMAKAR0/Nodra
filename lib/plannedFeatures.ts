@@ -14,33 +14,11 @@ export const features = {
   // V0.2 App Core
 
   // V0.3 Editor Core
-  textStyle: f("Absatzstil", "Zwischen Absatz und Überschriften (H1 bis H3) wechseln.", "V0.3"),
-  bold: f("Fett", "Markierten Text fett formatieren.", "V0.3"),
-  italic: f("Kursiv", "Markierten Text kursiv formatieren.", "V0.3"),
-  underline: f("Unterstrichen", "Markierten Text unterstreichen.", "V0.3"),
-  strike: f("Durchgestrichen", "Markierten Text durchstreichen.", "V0.3"),
-  highlight: f("Hervorhebung", "Textstellen farbig hervorheben.", "V0.3"),
-  textColor: f("Textfarbe", "Die Farbe von markiertem Text ändern.", "V0.3"),
-  inlineCode: f("Code im Text", "Kurze Codeschnipsel oder Fachbegriffe in Code-Schrift setzen.", "V0.3"),
-  listBullet: f("Aufzählung", "Eine Liste mit Punkten anlegen.", "V0.3"),
-  listNumber: f("Nummerierte Liste", "Eine Liste mit Nummern anlegen.", "V0.3"),
-  listCheck: f("Checkliste", "Aufgaben mit Kästchen zum Abhaken in die Seite schreiben.", "V0.3"),
-  insertLink: f("Link einfügen", "Einen externen Link oder einen Verweis auf eine andere Seite einfügen.", "V0.3"),
   insertImage: f("Bild einfügen", "Ein Bild in die Seite einfügen, per Auswahl oder Drag & Drop.", "V0.3"),
   insertFile: f("Datei anhängen", "PDFs oder andere Dateien an eine Seite anhängen.", "V0.3"),
-  insertTable: f("Tabelle", "Tabellen direkt im Editor einfügen und bearbeiten.", "V0.3"),
   insertFormula: f("Formel", "Mathematische Formeln sauber gesetzt einfügen.", "V0.3"),
-  insertQuote: f("Zitat", "Einen Textabschnitt als Zitat hervorheben.", "V0.3"),
   insertCallout: f("Callout", "Einen farbigen Hinweis- oder Infokasten einfügen.", "V0.3"),
   insertToggle: f("Toggle-Block", "Einen ein- und ausklappbaren Abschnitt einfügen, zum Beispiel für Lösungswege.", "V0.3"),
-  insertDivider: f("Trennlinie", "Eine horizontale Linie zwischen Abschnitten einfügen.", "V0.3"),
-  insertCodeBlock: f("Codeblock", "Einen Block mit Code und Syntaxfarben einfügen.", "V0.3"),
-  undo: f("Rückgängig", "Die letzte Änderung im Text zurücknehmen.", "V0.3"),
-  redo: f("Wiederholen", "Eine zurückgenommene Änderung im Text wiederherstellen.", "V0.3"),
-  editorText: f("Text bearbeiten", "Hier schreibst du später direkt. Der Editor kommt mit Tiptap.", "V0.3"),
-  wordCount: f("Wortzähler und Statusleiste", "Wortzähler und Speicherstatus am unteren Rand des Editors.", "V0.3"),
-  spellcheck: f("Rechtschreibprüfung", "Rechtschreibfehler im Editor markieren lassen.", "V0.3"),
-  markdownShortcuts: f("Markdown-Kürzel", "Mit Kürzeln wie # oder ** direkt formatieren, wie du es von Markdown kennst.", "V0.3"),
 
   // V0.4 Block-System
   blockHandle: f("Block-Griff", "Blöcke verschieben, in einen anderen Typ umwandeln, duplizieren oder löschen.", "V0.4"),

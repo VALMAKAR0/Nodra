@@ -51,7 +51,7 @@ function PageCard({ page }: { page: Page }) {
           <p className="text-xs text-muted">{formatWhen(page.updated_at)}</p>
         </div>
       </button>
-      <div className="absolute right-1.5 top-1.5 flex gap-1 rounded-lg bg-surface/90 p-0.5 opacity-100 backdrop-blur sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+      <div className="absolute right-1.5 top-1.5 flex gap-1 rounded-lg bg-surface/90 p-0.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:transition-opacity [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
         <FavButton page={page} className={iconBtn + " !h-8 !w-8"} />
         <Menu label="Seitenmenü" className={iconBtn + " !h-8 !w-8"} trigger={<MoreHorizontal size={16} />} items={menuFor(page)} align="right" />
       </div>

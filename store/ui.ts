@@ -5,7 +5,7 @@ import type { PageKind } from "@/lib/db";
 export type View = "library" | "editor" | "search" | "trash" | "archive";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
-export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash";
+export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link";
 export type Panel = null | "ai" | "history";
 export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber";
 
@@ -18,6 +18,7 @@ type UiState = {
   theme: Theme;
   sidebarOpen: boolean;
   sidebarCollapsed: boolean;
+  spellcheck: boolean;
   dialog: Dialog;
   dialogTarget: string | null;
   focusTitle: boolean;
@@ -34,6 +35,7 @@ type UiState = {
   setTheme: (t: Theme) => void;
   setSidebarOpen: (o: boolean) => void;
   setSidebarCollapsed: (c: boolean) => void;
+  setSpellcheck: (on: boolean) => void;
   setDialog: (d: Dialog, target?: string | null) => void;
   setPanel: (p: Panel) => void;
   setQuery: (q: string) => void;
@@ -56,6 +58,7 @@ export const useUi = create<UiState>((set) => ({
   theme: "system",
   sidebarOpen: false,
   sidebarCollapsed: false,
+  spellcheck: true,
   dialog: null,
   dialogTarget: null,
   focusTitle: false,
@@ -91,6 +94,12 @@ export const useUi = create<UiState>((set) => ({
     set({ sidebarCollapsed });
     try {
       localStorage.setItem("nodra-sidebar", sidebarCollapsed ? "collapsed" : "open");
+    } catch {}
+  },
+  setSpellcheck: (spellcheck) => {
+    set({ spellcheck });
+    try {
+      localStorage.setItem("nodra-spell", spellcheck ? "on" : "off");
     } catch {}
   },
   setDialog: (dialog, target = null) => set({ dialog, dialogTarget: target, feature: null }),

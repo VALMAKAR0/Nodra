@@ -17,8 +17,11 @@ export type Page = Base & {
   kind: PageKind;
   favorite: boolean;
   order: number;
-  demo?: boolean;
+  seed?: "welcome";
+  preview?: string;
 };
+
+export type Doc = { page_id: string; update: Uint8Array; updated_at: number };
 
 export type Meta = { key: string; value: string };
 
@@ -26,6 +29,7 @@ class NodraDB extends Dexie {
   workspaces!: Table<Workspace, string>;
   pages!: Table<Page, string>;
   meta!: Table<Meta, string>;
+  docs!: Table<Doc, string>;
 
   constructor() {
     super("nodra");
@@ -34,6 +38,18 @@ class NodraDB extends Dexie {
       pages: "id, workspace_id, order",
       meta: "key",
     });
+    this.version(2)
+      .stores({ docs: "page_id" })
+      .upgrade((tx) =>
+        tx
+          .table("pages")
+          .toCollection()
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .modify((p: any) => {
+            if (p.demo) p.seed = "welcome";
+            delete p.demo;
+          }),
+      );
   }
 }
 

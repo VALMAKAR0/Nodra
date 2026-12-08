@@ -48,6 +48,25 @@ function Switch({ k, on }: { k: FeatureKey; on?: boolean }) {
   );
 }
 
+function SpellRow() {
+  const on = useUi((s) => s.spellcheck);
+  const set = useUi((s) => s.setSpellcheck);
+  return (
+    <Row title="Rechtschreibprüfung" desc="Nutzt die Prüfung deines Browsers oder Tablets.">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label="Rechtschreibprüfung"
+        onClick={() => set(!on)}
+        className={"relative h-7 w-12 rounded-full transition-colors " + (on ? "bg-accent" : "bg-line")}
+      >
+        <span className={"absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all " + (on ? "left-[22px]" : "left-0.5")} />
+      </button>
+    </Row>
+  );
+}
+
 function Erscheinung() {
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
@@ -85,8 +104,8 @@ function EditorTab() {
   return (
     <>
       <Row title="Schrift und Textbreite"><Select k="editorTypography" value="Inter, 16 px" /></Row>
-      <Row title="Rechtschreibprüfung"><Switch k="spellcheck" on /></Row>
-      <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften."><Switch k="markdownShortcuts" on /></Row>
+      <SpellRow />
+      <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften, ** für Fett."><span className="text-sm text-muted">Immer an</span></Row>
     </>
   );
 }
@@ -152,7 +171,7 @@ function UeberTab() {
         <Logo size={44} />
         <div>
           <p className="font-semibold">Nodra</p>
-          <p className="text-xs text-muted">Version 0.2.0, Seiten und Workspaces lokal gespeichert</p>
+          <p className="text-xs text-muted">Version 0.3.0, Seiten, Texte und Workspaces lokal gespeichert</p>
         </div>
       </div>
       <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>

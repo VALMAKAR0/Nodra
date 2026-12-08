@@ -15,7 +15,7 @@ export async function ensureSeed() {
       kind: "text",
       favorite: true,
       order: 1,
-      demo: true,
+      seed: "welcome",
       created_at: t,
       updated_at: t,
       deleted_at: null,
@@ -83,6 +83,8 @@ export async function duplicatePage(id: string) {
   const t = now();
   const copy: Page = { ...p, id: uid(), title: `${p.title} (Kopie)`, favorite: false, order: p.order + 0.5, created_at: t, updated_at: t };
   await db.pages.add(copy);
+  const doc = await db.docs.get(p.id);
+  if (doc) await db.docs.put({ ...doc, page_id: copy.id, update: doc.update.slice(), updated_at: t });
   await renumber(p.workspace_id);
   return copy;
 }
@@ -111,7 +113,10 @@ export async function restorePage(id: string) {
 
 export async function emptyTrash(workspaceId: string) {
   const ids = (await db.pages.where("workspace_id").equals(workspaceId).toArray()).filter((p) => p.deleted_at).map((p) => p.id);
-  await db.pages.bulkDelete(ids);
+  await db.transaction("rw", db.pages, db.docs, async () => {
+    await db.pages.bulkDelete(ids);
+    await db.docs.bulkDelete(ids);
+  });
 }
 
 export async function reorderPages(orderedIds: string[]) {

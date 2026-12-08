@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, WifiOff } from "lucide-react";
-import { backlinksSample } from "@/lib/sampleData";
+import { Check, GripVertical, Network, PenLine, Plus, Ruler, WifiOff } from "lucide-react";
 import { renamePage } from "@/lib/actions";
 import { formatWhen } from "@/lib/format";
 import { usePage } from "@/lib/hooks";
@@ -10,28 +9,52 @@ import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
 import { ghostBtn } from "@/components/ui/styles";
 import { ModeBar } from "@/components/editor/ModeBar";
-import { SampleBlocks } from "@/components/editor/Blocks";
+import { TextEditor } from "@/components/editor/TextEditor";
+import { useEditorStore } from "@/store/editor";
 
-function Empty() {
+function AddBlockRow() {
+  const chip =
+    "inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-text [@media(pointer:coarse)]:py-2.5";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+      <Planned k="slashMenu" className={chip}>
+        <Plus size={14} /> Block hinzufügen
+      </Planned>
+      <Planned k="freehandBlock" className={chip}>
+        <PenLine size={14} /> Freihand
+      </Planned>
+      <Planned k="mindmapBlock" className={chip}>
+        <Network size={14} /> Mindmap
+      </Planned>
+      <Planned k="drawingBlock" className={chip}>
+        <Ruler size={14} /> Zeichnung
+      </Planned>
+      <Planned k="blockHandle" className={chip}>
+        <GripVertical size={14} /> Blöcke ordnen
+      </Planned>
+    </div>
+  );
+}
+
+function Soon({ kind }: { kind: string }) {
   return (
     <div className="rounded-xl border border-dashed border-line px-6 py-14 text-center">
-      <p className="font-medium">Diese Seite ist noch leer</p>
-      <p className="mt-1 text-sm text-muted">Der Texteditor kommt mit V0.3. Titel und Seite sind schon gespeichert.</p>
-      <Planned k="slashMenu" className="mt-4 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface2">
-        Block hinzufügen
-      </Planned>
+      <p className="font-medium">{kind} gibt es noch nicht</p>
+      <p className="mt-1 text-sm text-muted">Diese Seitenart kommt in einer späteren Version.</p>
     </div>
   );
 }
 
 function StatusBar() {
   const mode = useUi((s) => s.mode);
+  const words = useEditorStore((s) => s.words);
+  const saving = useEditorStore((s) => s.saving);
   return (
     <footer className="flex h-9 shrink-0 items-center gap-4 border-t border-line bg-surface px-4 text-xs text-muted pb-[env(safe-area-inset-bottom)]">
-      <Planned k="wordCount" className="hover:text-text">128 Wörter</Planned>
-      <Planned k="wordCount" className="flex items-center gap-1 hover:text-text">
-        <Check size={13} /> Lokal gespeichert
-      </Planned>
+      <span>{words === 1 ? "1 Wort" : `${words} Wörter`}</span>
+      <span className="flex items-center gap-1">
+        <Check size={13} /> {saving ? "Speichert …" : "Lokal gespeichert"}
+      </span>
       {mode === "zeichnen" && (
         <Planned k="drawScale" className="hidden font-mono hover:text-text sm:block">
           X 120,0 · Y 84,0 mm · 1:10 · A4 quer
@@ -123,22 +146,16 @@ export function EditorView() {
             <span className="ml-2 text-xs text-muted">Zuletzt geändert: {formatWhen(page.updated_at)}</span>
           </div>
 
-          <div className="mt-8">{page.demo ? <SampleBlocks /> : <Empty />}</div>
+          <div className="mt-6">
+            {page.kind === "text" ? (<><TextEditor key={page.id} page={page} /><AddBlockRow /></>) : <Soon kind={page.kind === "freehand" ? "Die Freihand-Seite" : page.kind === "drawing" ? "Die Zeichnung" : "Die Mindmap"} />}
+          </div>
 
-          {page.demo && (
-            <section className="mt-12 border-t border-line pt-5">
-              <Planned k="backlinks" className="text-xs font-semibold uppercase tracking-wider text-muted hover:text-text">
-                Verlinkt von
-              </Planned>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {backlinksSample.map((title) => (
-                  <Planned key={title} k="backlinks" className="rounded-md border border-line px-2.5 py-1 text-sm text-accent hover:bg-accent-soft">
-                    {title}
-                  </Planned>
-                ))}
-              </div>
-            </section>
-          )}
+          <section className="mt-2 border-t border-line pt-5">
+            <Planned k="backlinks" className="text-xs font-semibold uppercase tracking-wider text-muted hover:text-text">
+              Verlinkt von
+            </Planned>
+            <p className="mt-2 text-sm text-muted">Noch keine Verweise auf diese Seite.</p>
+          </section>
         </article>
       </div>
       <StatusBar />

@@ -57,7 +57,7 @@ function SortableRow({ page }: { page: Page }) {
       </button>
       <Menu
         label="Seitenmenü"
-        className={iconBtn + " !h-7 !w-7 mr-1 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"}
+        className={iconBtn + " !h-7 !w-7 mr-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 aria-expanded:opacity-100"}
         trigger={<MoreHorizontal size={15} />}
         items={menuFor(page)}
         align="right"
@@ -176,7 +176,7 @@ export function Sidebar() {
                 aria-label="Neue Seite"
                 title="Neue Seite"
                 onClick={() => activeWs && void newPageAndOpen(activeWs.id)}
-                className={iconBtn + " !h-6 !w-6"}
+                className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}
               >
                 <Plus size={15} />
               </button>

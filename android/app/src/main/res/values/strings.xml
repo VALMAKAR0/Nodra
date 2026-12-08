@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Nodra</string>
+    <string name="title_activity_main">Nodra</string>
+    <string name="package_name">app.nodra.workspace</string>
+    <string name="custom_url_scheme">app.nodra.workspace</string>
+</resources>

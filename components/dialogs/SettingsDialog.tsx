@@ -1,0 +1,181 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
+import { useUi, type SettingsTab, type Theme } from "@/store/ui";
+import { Dialog } from "@/components/ui/Dialog";
+import { Planned } from "@/components/ui/Planned";
+import { Logo } from "@/components/ui/Logo";
+
+const tabs: { id: SettingsTab; label: string }[] = [
+  { id: "erscheinung", label: "Erscheinung" },
+  { id: "editor", label: "Editor" },
+  { id: "ki", label: "KI" },
+  { id: "daten", label: "Daten & Sync" },
+  { id: "ueber", label: "Über" },
+];
+
+function Row({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-line py-3.5 last:border-0">
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        {desc && <p className="mt-0.5 text-xs text-muted">{desc}</p>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+function Select({ k, value }: { k: FeatureKey; value: string }) {
+  return (
+    <Planned k={k} className="flex h-9 min-w-32 items-center justify-between gap-2 rounded-md border border-line bg-bg px-3 text-sm">
+      {value} <ChevronDown size={14} className="text-muted" />
+    </Planned>
+  );
+}
+
+function Switch({ k, on }: { k: FeatureKey; on?: boolean }) {
+  return (
+    <Planned k={k} className={"relative h-6 w-11 rounded-full transition-colors " + (on ? "bg-accent" : "bg-line")}>
+      <span className={"absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all " + (on ? "left-[22px]" : "left-0.5")} />
+    </Planned>
+  );
+}
+
+function Erscheinung() {
+  const theme = useUi((s) => s.theme);
+  const setTheme = useUi((s) => s.setTheme);
+  const opts: { id: Theme; label: string }[] = [
+    { id: "light", label: "Hell" },
+    { id: "dark", label: "Dunkel" },
+    { id: "system", label: "System" },
+  ];
+  return (
+    <>
+      <Row title="Design" desc="Hell, Dunkel oder wie dein Gerät.">
+        <div className="flex rounded-md border border-line bg-bg p-0.5" role="radiogroup" aria-label="Design">
+          {opts.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={theme === o.id}
+              onClick={() => setTheme(o.id)}
+              className={"rounded px-3 py-1.5 text-sm " + (theme === o.id ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Row title="Akzentfarbe"><Select k="accentColor" value="Violett" /></Row>
+      <Row title="Oberfläche" desc="Rundungen, Schatten und Dichte."><Select k="uiDetail" value="Standard" /></Row>
+      <Row title="Animationen"><Select k="animations" value="Normal" /></Row>
+    </>
+  );
+}
+
+function EditorTab() {
+  return (
+    <>
+      <Row title="Schrift und Textbreite"><Select k="editorTypography" value="Inter, 16 px" /></Row>
+      <Row title="Rechtschreibprüfung"><Switch k="spellcheck" on /></Row>
+      <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften."><Switch k="markdownShortcuts" on /></Row>
+    </>
+  );
+}
+
+function KiTab() {
+  return (
+    <>
+      <Row title="Modell"><Select k="aiModel" value="Claude" /></Row>
+      <Row title="API-Schlüssel"><Select k="aiKey" value="Nicht gesetzt" /></Row>
+      <Row title="Was geht an Claude" desc="Standard: nur markierter Text."><Select k="aiScope" value="Markierung" /></Row>
+    </>
+  );
+}
+
+function DatenTab() {
+  return (
+    <>
+      <Row title="Speicherort" desc="Alles bleibt auf diesem Gerät."><Select k="localData" value="Lokal" /></Row>
+      <Row title="Automatisch speichern"><Switch k="autosave" on /></Row>
+      <Row title="Alle Daten sichern"><Select k="fullBackup" value="Sichern" /></Row>
+      <Row title="Cloud-Sync" desc="Geräteübergreifend, lokal bleibt die Grundlage."><Select k="cloudSync" value="Aus" /></Row>
+    </>
+  );
+}
+
+function UeberTab() {
+  const entries = Object.entries(features) as [FeatureKey, (typeof features)[FeatureKey]][];
+  return (
+    <>
+      <div className="flex items-center gap-3 pb-4">
+        <Logo size={44} />
+        <div>
+          <p className="font-semibold">Nodra</p>
+          <p className="text-xs text-muted">Version 0.1.0, Design-Shell ohne Funktionen</p>
+        </div>
+      </div>
+      <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>
+      <p className="mb-3 text-xs text-muted">Alles, was in dieser Shell noch ein Platzhalter ist, nach Version sortiert.</p>
+      <div className="space-y-2">
+        {versionOrder.map((v) => {
+          const list = entries.filter(([, f]) => f.version === v);
+          if (list.length === 0) return null;
+          return (
+            <details key={v} className="group rounded-lg border border-line">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-sm font-medium">
+                <span>{versionLabel(v)}</span>
+                <span className="text-xs text-muted">{list.length} {list.length === 1 ? "Funktion" : "Funktionen"}</span>
+              </summary>
+              <ul className="border-t border-line px-3.5 py-2 text-sm text-muted">
+                {list.map(([key, f]) => (
+                  <li key={key} className="py-1">
+                    <span className="text-text">{f.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export function SettingsDialog() {
+  const { setDialog, settingsTab, setSettingsTab } = useUi();
+  return (
+    <Dialog title="Einstellungen" size="lg" onClose={() => setDialog(null)}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
+        <div role="tablist" aria-label="Bereiche" className="no-scrollbar -mx-1 flex shrink-0 gap-1 overflow-x-auto sm:w-40 sm:flex-col sm:overflow-visible">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={settingsTab === t.id}
+              onClick={() => setSettingsTab(t.id)}
+              className={
+                "whitespace-nowrap rounded-md px-3 py-2 text-left text-sm " +
+                (settingsTab === t.id ? "bg-accent-soft font-medium text-accent" : "text-muted hover:bg-surface2 hover:text-text")
+              }
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="min-w-0 flex-1" role="tabpanel">
+          {settingsTab === "erscheinung" && <Erscheinung />}
+          {settingsTab === "editor" && <EditorTab />}
+          {settingsTab === "ki" && <KiTab />}
+          {settingsTab === "daten" && <DatenTab />}
+          {settingsTab === "ueber" && <UeberTab />}
+        </div>
+      </div>
+    </Dialog>
+  );
+}

@@ -1,10 +1,10 @@
 import { fmtNum } from "./geom";
-import type { HatchPattern, P } from "./types";
+import type { FastEnt, FastKind, HatchPattern, P } from "./types";
 
 // Werkstoffangaben nach DIN 919-1 mit deutschen Kurzzeichen (Holzarten nach DIN 4076-1)
 export type MatKind = "vollholz" | "platte" | "sonst";
 export type Side = 1 | 2 | 3; // 1 = oben bzw. rechts, 2 = unten bzw. links, 3 = beide
-export type Coat = { t: "furnier" | "hpl" | "mfb"; art?: string; d?: number; side: Side };
+export type Coat = { t: "furnier" | "hpl" | "mfb"; art?: string; d?: number; side: Side; over?: boolean };
 export type EdgeKind = "anleimer" | "abs" | "furnier" | "melamin" | "hpl";
 export type Edge = { t: EdgeKind; art?: string; d?: number; ends: Side };
 export type Mat = {
@@ -18,6 +18,8 @@ export type Mat = {
   extra?: string;
   label?: "auto" | "aus";
   lside?: 1 | 2;
+  /** verschobene Hinweise (Knickpunkt), Modell-mm */
+  lp?: { main?: P; coat?: P; e1?: P; e2?: P };
 };
 
 export const HOLZARTEN: [string, string][] = [
@@ -168,3 +170,40 @@ export function matHatch(m: Mat, f: Frame | null, scale: number, hatchSp: number
 }
 
 export const roundThick = (t: number) => Math.round(t * 2) / 2;
+
+// Verbindungsmittel (DIN 919-1: Angabe mit Norm bzw. Maßen, nicht mit Handelsnamen)
+export const FAST_KINDS: [FastKind, string][] = [
+  ["duebel", "Runddübel"], ["schraube", "Schraube"], ["nagel", "Nagel"], ["flach", "Flachdübel"], ["domino", "Domino"], ["topf", "Topfband"],
+];
+export const SCREWS: [string, string][] = [
+  ["Spanplattenschraube", "Spanplattenschraube"], ["Senkholzschraube DIN 7997", "Senkholzschraube DIN 7997"], ["Halbrundholzschraube DIN 7996", "Halbrundholzschraube DIN 7996"],
+];
+export const FAST_DEFAULT: Record<FastKind, Partial<FastEnt>> = {
+  duebel: { d: 8, L: 40, art: "BU" },
+  schraube: { d: 4, L: 30, sort: "Spanplattenschraube", drive: "PZ" },
+  nagel: { d: 2, L: 40, sort: "DIN 1151" },
+  flach: { nr: "20", L: 20 },
+  domino: { d: 8, L: 40 },
+  topf: { d: 35, L: 13 },
+};
+
+const n1c = (x: number) => x.toFixed(1).replace(".", ",");
+const nn = (x: number) => fmtNum(x, 1);
+
+export function fastLabel(e: Pick<FastEnt, "kind" | "d" | "L" | "art" | "sort" | "drive" | "nr" | "n">): string {
+  const pre = e.n && e.n > 1 ? `${e.n}x ` : "";
+  switch (e.kind) {
+    case "duebel":
+      return `${pre}Dübel Ø ${nn(e.d ?? 8)} x ${nn(e.L)}${e.art ? " - " + e.art : ""}`;
+    case "schraube":
+      return `${pre}${e.sort ?? "Spanplattenschraube"} ${n1c(e.d ?? 4)} x ${nn(e.L)}${e.drive ? " " + e.drive : ""}`;
+    case "nagel":
+      return `${pre}Nagel ${e.sort ?? "DIN 1151"} ${n1c(e.d ?? 2)} x ${nn(e.L)}`;
+    case "flach":
+      return `${pre}Flachdübel Nr. ${e.nr ?? "20"}`;
+    case "domino":
+      return `${pre}Domino ${nn(e.d ?? 8)} x ${nn(e.L)}`;
+    case "topf":
+      return `${pre}Topfband Ø ${nn(e.d ?? 35)}`;
+  }
+}

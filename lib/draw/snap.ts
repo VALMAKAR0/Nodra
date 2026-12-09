@@ -1,7 +1,7 @@
 import { add, angOf, curves, dist, dot, entBox, intersect, mul, nearestOnCurve, norm, onArc, polar, sub, type Curve } from "./geom";
 import { isGeo, layerOf, type DrawingDoc, type Ent, type P } from "./types";
 
-export type SnapKind = "end" | "mid" | "cen" | "int" | "quad" | "perp" | "near" | "grid" | "track" | "ortho" | "polar" | "free";
+export type SnapKind = "end" | "mid" | "cen" | "int" | "quad" | "perp" | "tan" | "near" | "grid" | "track" | "ortho" | "polar" | "free";
 
 export type SnapSettings = {
   end: boolean;
@@ -10,6 +10,7 @@ export type SnapSettings = {
   int: boolean;
   quad: boolean;
   perp: boolean;
+  tan: boolean;
   near: boolean;
   grid: boolean;
   ortho: boolean;
@@ -27,6 +28,7 @@ export const defaultSnap = (): SnapSettings => ({
   int: true,
   quad: true,
   perp: true,
+  tan: true,
   near: false,
   grid: false,
   ortho: false,
@@ -40,7 +42,7 @@ export const defaultSnap = (): SnapSettings => ({
 export type Hint = { a: P; b: P; label: string };
 export type SnapResult = { p: P; kind: SnapKind; guides: [P, P][]; hints?: Hint[]; label?: string };
 
-const PRIO: Record<SnapKind, number> = { end: 0, int: 0, cen: 1, mid: 1, quad: 1, perp: 2, near: 4, track: 5, ortho: 5, polar: 5, grid: 6, free: 9 };
+const PRIO: Record<SnapKind, number> = { end: 0, int: 0, cen: 1, mid: 1, quad: 1, perp: 2, tan: 2, near: 4, track: 5, ortho: 5, polar: 5, grid: 6, free: 9 };
 
 const XL = 1e5;
 
@@ -143,6 +145,18 @@ export function snap(doc: DrawingDoc, raw: P, tol: number, st: SnapSettings, opt
           if (c.full || onArc(a, c.a0, c.a1)) foot = polar(c.c, c.r, a);
         }
         if (foot && dist(foot, opts.from) > 1e-6) consider(foot, "perp");
+      }
+    }
+    // Tangente vom letzten Punkt an Kreis oder Bogen
+    if (st.tan !== false && opts.from) {
+      const F = opts.from;
+      for (const { c } of near) {
+        if (c.k !== "a") continue;
+        const d = dist(F, c.c);
+        if (d <= c.r + 1e-9) continue;
+        const base = angOf(sub(F, c.c));
+        const al = Math.acos(c.r / d);
+        for (const a of [base + al, base - al]) if (c.full || onArc(a, c.a0, c.a1)) consider(polar(c.c, c.r, a), "tan");
       }
     }
     if (st.near) for (const { c } of near) consider(nearestOnCurve(c, raw).p, "near");
@@ -253,6 +267,7 @@ export const SNAP_LABEL: Record<SnapKind, string> = {
   int: "Schnittpunkt",
   quad: "Quadrant",
   perp: "Lot",
+  tan: "Tangente",
   near: "Auf Objekt",
   grid: "Raster",
   track: "Spur",

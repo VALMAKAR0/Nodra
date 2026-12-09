@@ -26,16 +26,24 @@ export type DimEnt = Base & {
   h?: number;
   scl?: number;
 };
-export type HatchEnt = Base & { t: "hatch"; loops: P[][]; pat: HatchPattern; ang: number; sp: number; free: boolean; mat?: Mat };
+/** seed: angetippter Punkt, damit die Schraffur der Kontur folgen kann */
+export type HatchEnt = Base & { t: "hatch"; loops: P[][]; pat: HatchPattern; ang: number; sp: number; free: boolean; mat?: Mat; seed?: P };
 export type SectEnt = Base & { t: "sect"; a: P; b: P; lab: string; side: 1 | -1 };
 export type XlineEnt = Base & { t: "xline"; p: P; ang: number };
 export type LeaderEnt = Base & { t: "leader"; a: P; b: P; s: string; end: "arrow" | "dot"; h?: number };
 
 export type BomEnt = Base & { t: "bom"; p: P; rows: string[][] };
+/** Positionsnummer: a im Teil (Punkt), b Mitte des Kreises; hid verknüpft die Werkstoff-Schraffur */
+export type PosEnt = Base & { t: "pos"; a: P; b: P; n: number; hid?: string };
+export type FastKind = "duebel" | "schraube" | "nagel" | "flach" | "domino" | "topf";
+/** Verbindungsmittel: a an der Oberfläche, b am Ende (Länge L), lp Knick der Hinweislinie */
+export type FastEnt = Base & { t: "fast"; a: P; b: P; kind: FastKind; d?: number; L: number; art?: string; sort?: string; drive?: string; nr?: string; n?: number; lp?: P };
+/** Furnier- bzw. Faserrichtung in der Ansicht */
+export type GrainEnt = Base & { t: "grain"; a: P; b: P; face: "oben" | "unten"; s?: string };
 export const BOM_HEAD = ["Pos.", "Menge", "Benennung", "Werkstoff", "Maße L × B × D"];
 export const BOM_COLS = [12, 14, 52, 42, 60];
 
-export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt;
+export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt | PosEnt | FastEnt | GrainEnt;
 export type Geo = LineEnt | PolyEnt | CircleEnt | ArcEnt;
 
 export type Format = "A5" | "A4" | "A3" | "A2" | "A1" | "A0" | "frei";
@@ -233,7 +241,11 @@ export function layerOf(e: Ent): LayerId {
     case "sect":
     case "leader":
     case "bom":
+    case "pos":
+    case "grain":
       return "text";
+    case "fast":
+      return "mittel";
     case "xline":
       return "hilfs";
     default:

@@ -47,7 +47,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 09.12.2026 (0.10.5). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System) und, vorgezogen, V0.10 (Technisches Zeichnen) sind gebaut, Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“. V0.5 bis V0.9 sind noch offen. Der erste Prototyp wurde verworfen.
+**Stand:** 09.12.2026 (0.10.6). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System) und, vorgezogen, V0.10 (Technisches Zeichnen) sind gebaut, Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“. V0.5 bis V0.9 sind noch offen. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -444,6 +444,17 @@ Gebaut am 09.12.2026, vor V0.5 bis V0.9 vorgezogen. Getestet mit Maus und simuli
 - *Oberfläche:* Furnier (Holzart, Dicke, angegeben nur wenn ≠ 0,5 mm), HPL (Dicke) und Melamin (MFB). Nachträglich beschichtet (Furnier, HPL): Linie 30 mm lang, 1 mm unter der Oberfläche auf der beschichteten Seite (oben/rechts, unten/links oder beide), Schraffur in diesem Streifen ausgespart, Hinweis „Furnier NB, beidseitig“. MFB: „MFB“ vor dem Kurzzeichen und Begleitlinien am Kurzzeichen auf den beschichteten Seiten.
 - *Kanten:* Anleimer (Holzart, Dicke), ABS, Furnierkante, Melaminkante, HPL, je Ende oder beide, als Hinweislinie mit Pfeil an die Stirnseite (z. B. „ABS 2,0“, „Anleimer EI 5“).
 
+**Seit 0.10.6:**
+- *Hinweise verschiebbar:* Werkstoff-Schraffur oder Verbinder antippen, die Griffe an Kurzzeichen, Furnier- und Kantenhinweis ziehen. Liegt das Kurzzeichen danach in der Fläche, steht es dort ohne Hinweislinie. „Hinweise zurücksetzen“ stellt die automatische Lage wieder her.
+- *Schraffur folgt Kanten:* jede Schraffur merkt sich den angetippten Punkt. Ändert sich eine Kante in ihrer Nähe (Griff, Verschieben, Trimmen, Löschen), wird die Fläche neu gesucht, Muster, Winkel und Abstand aus dem Werkstoff neu berechnet. Eine erkannte Plattendicke wird mitgeführt. Ist die Fläche danach offen oder fünfmal größer bzw. kleiner, bleibt die alte Schraffur stehen. Ältere Schraffuren ohne gespeicherten Punkt bekommen einen aus ihrer Fläche.
+- *Bögen:* Tangentenfang (vom letzten Punkt an Kreis oder Bogen), Abrunden zwischen Linie und Bogen, Bogen und Bogen sowie mit Kreisen (Kreise bleiben ganz), Verlängern von Bögen bis zur nächsten Kante. Fase bleibt bei Linien.
+- *Furnierrichtung (Taste U):* Doppelpfeil in der Ansicht, Sichtseite als Volllinie, Rückseite als Strichlinie, mit optionaler Beschriftung. Im Werkstoff-Fenster „Kante überfurniert“: die Beschichtungslinie läuft bis über die Kante.
+- *Positionsnummern (Taste N):* ins Teil tippen (Punkt), dann Stelle der Nummer im Kreis. Die Nummer zählt hoch, ein Teil mit Werkstoff behält in allen Ansichten seine Nummer. In der Stückliste „Aus Positionen füllen“: Positionen aller Blätter, Werkstoff samt Furnier und Maße (Länge und Dicke bei Platten, Querschnitt bei Vollholz) aus der Schraffur, eigene Einträge bei Menge und Benennung bleiben.
+- *Schneller bemaßen:* „Teil bemaßen“ (Q) setzt Länge unten und Breite rechts im ersten Maßlinienabstand. „Maßkette“ (Z) bemaßt beliebig viele Punkte auf einer Maßlinie, wahlweise mit Gesamtmaß eine Stufe weiter außen.
+- *Verbindungsmittel (Taste V):* Runddübel, Schrauben (Spanplattenschraube, DIN 7997, DIN 7996, Antrieb PZ/TX/Schlitz), Nägel, Flachdübel Nr. 0/10/20, Domino, Topfband. Gezeichnet nach DIN 919 als Strichpunktlinie, die 2 mm vor dem Werkstück beginnt und so lang ist wie das Teil, mit Normangabe wie „4x Spanplattenschraube 4,0 x 30 PZ“ oder „Dübel Ø 8 x 40 - BU“.
+- *DXF-Export (R12):* Kanten, Kreise und Bögen als echte DXF-Objekte in Modell-mm (1:1, für CNC und CAD), Linientypen nach ISO 128 (DASHED, CENTER, PHANTOM), Layer KANTEN, VERDECKT, MITTELLINIEN, BEMASSUNG, SCHRAFFUR, TEXT, RAHMEN. Beschriftung, Maße und Schraffur kommen als Linien mit, Hilfslinien nicht. Geprüft mit ezdxf.
+- *Behoben:* Nach Änderungen unter „Größen und Abstände“ zeichneten vorhandene Maße und Texte erst nach ihrer nächsten Änderung neu (Zwischenspeicher ohne Stil im Schlüssel).
+
 **Ansichten benennen (Werkzeug „Benennen“, Taste B):** in eine Ansicht tippen, Bezeichnung wählen. Vorschläge: alle Schnitte der Zeichnung („Schnitt A–A“, noch nicht benutzte zuerst), Vorderansicht, Draufsicht, Seitenansichten, Rückansicht, Untersicht, Einzelheit. Die Ansicht wird aus zusammenhängenden Kanten erkannt, die Bezeichnung steht mittig darunter (5 mm hoch), unter den Maßen.
 
 **Stückliste:** Knopf in der Werkzeugleiste. Tabelle mit Pos., Menge, Benennung, Werkstoff, Maße L × B × D, Kopfzeile unten, sitzt bündig über dem Schriftfeld (180 mm breit) und lässt sich verschieben. Zu lange Einträge werden kleiner geschrieben und notfalls gekürzt.
@@ -461,12 +472,13 @@ Gebaut am 09.12.2026, vor V0.5 bis V0.9 vorgezogen. Getestet mit Maus und simuli
 14 Registry-Einträge sind ersetzt, übrig sind 47.
 
 Bewusst so gelöst, mit Folgen für später:
-- Schraffuren hängen nicht an ihren Kanten: wird die Kontur geändert, muss die Schraffur neu gesetzt werden. Das gilt auch für Werkstoffe (neu antippen).
-- Werkstoff-Hinweise werden automatisch platziert und können mit anderer Geometrie überlappen. Abhilfe: „Hinweis andere Seite“ oder Beschriftung aus und von Hand setzen.
-- Die Werkstoffangabe folgt DIN 919-1 so weit, wie sie öffentlich zugänglich ist (Kurzzeichen im Schnitt, Beschichtungslinie 30 mm / 1 mm). Die Norm selbst lag nicht vor, Feinheiten (z. B. Furnierrichtung in der Ansicht, überfurnierte Kanten) fehlen.
-- Bögen lassen sich nicht verlängern, Abrunden und Fase gehen nur zwischen Linien.
-- Kein DXF. Kein Fang auf Tangenten. Die Stückliste dreht sich beim Drehen nicht mit, sie wird nur verschoben.
-- Ab einigen hundert Objekten wird das Zeichnen langsamer (gemessen: 480 Objekte etwa 17 ms pro Bewegung am Rechner, auf dem Tablet mehr).
+- Schraffuren folgen ihren Kanten nur, solange die Fläche geschlossen bleibt und ungefähr gleich groß ist (Faktor 5). Sonst bleibt die alte Schraffur stehen und muss neu gesetzt werden.
+- Werkstoff-Hinweise werden zuerst automatisch platziert und können überlappen, lassen sich aber per Griff verschieben.
+- Furnierrichtung als Doppelpfeil ist meine Auslegung von DIN 919-1 („auf einer Seite oben und unten darzustellen“), die Norm selbst lag nicht vor.
+- DXF enthält Text als Linienzüge (Normschrift), nicht als bearbeitbaren DXF-Text. Positionsnummern zählen je Blatt.
+- Die Werkstoffangabe folgt DIN 919-1 so weit, wie sie öffentlich zugänglich ist (Kurzzeichen im Schnitt, Beschichtungslinie 30 mm / 1 mm). Die Norm selbst lag nicht vor.
+- Fase geht nur zwischen Linien. Die Stückliste dreht sich beim Drehen nicht mit, sie wird nur verschoben.
+- Ab einigen hundert Objekten wird das Zeichnen langsamer (gemessen in 0.10.6: 480 Objekte etwa 0,6 ms Rechenzeit pro Bewegung am Rechner, auf dem Tablet mehr).
 
 Noch nicht geprüft: echtes Tablet mit Finger und Stift (Lupe, Griffe, Pinch, Verweilen für Spurpunkte), Vollbild in der APK, Druck eines PDFs auf Papier mit Nachmessen, Downloads in der APK.
 

@@ -6,19 +6,20 @@ import {
   ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Slice, Spline,
   Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Combine, Rows3,
-  PenTool, Wrench, SwatchBook, Heading, Maximize2, Minimize2, ClipboardCopy, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
+  PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
   type LucideIcon,
 } from "lucide-react";
 import { Canvas } from "@/components/draw/Canvas";
-import { NEEDS_SEL, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolId } from "@/components/draw/store";
+import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolId } from "@/components/draw/store";
 import { download, safeName, toPdf, toPng, toSvg } from "@/lib/draw/export";
+import { toDxf } from "@/lib/draw/dxf";
 import { entBox, fmtNum, parseNum, rotate as rotateEnt, translate } from "@/lib/draw/geom";
 import { explode } from "@/lib/draw/ops";
 import { dimText, FRAME, sheetSize, sheetXf, TB } from "@/lib/draw/render";
 import { SNAP_LABEL } from "@/lib/draw/snap";
-import { EDGES, fullLabel, HOLZARTEN, matHatch, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Mat, type MatKind, type Side } from "@/lib/draw/material";
+import { coatLabel, EDGES, FAST_DEFAULT, FAST_KINDS, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, SCREWS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
-  BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
+  BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
 } from "@/lib/draw/types";
 
 const btnBase =
@@ -187,7 +188,7 @@ function SnapMenu() {
   const setSnap = useDraw((s) => s.setSnap);
   const grid = useDraw((s) => s.grid);
   const set = useDraw((s) => s.set);
-  const kinds = ["end", "mid", "cen", "int", "quad", "perp", "near"] as const;
+  const kinds = ["end", "mid", "cen", "int", "quad", "perp", "tan", "near"] as const;
   return (
     <Pop label="Fang-Einstellungen" testid="snap-menu" trigger={<><Magnet size={17} /><ChevronDown size={13} /></>}>
       {() => (
@@ -259,7 +260,7 @@ function LayerMenu() {
 
 function ExportMenu({ title }: { title: string }) {
   const flash = useDraw((s) => s.flash);
-  const run = async (kind: "pdf" | "pdfone" | "svg" | "png") => {
+  const run = async (kind: "pdf" | "pdfone" | "svg" | "png" | "dxf") => {
     const st = useDraw.getState();
     const book = st.book();
     const doc = st.doc;
@@ -272,6 +273,7 @@ function ExportMenu({ title }: { title: string }) {
       if (kind === "pdfone") download(await toPdf([doc], doc.sheet.fields.title || title), name + ".pdf");
       if (kind === "svg") download(new Blob([toSvg(doc, { label })], { type: "image/svg+xml" }), name + ".svg");
       if (kind === "png") download(await toPng(doc, 200, label), name + ".png");
+      if (kind === "dxf") download(new Blob([toDxf(doc, label)], { type: "application/dxf" }), name + ".dxf");
     } catch (e) {
       flash(e instanceof Error ? e.message : "Export fehlgeschlagen.");
     }
@@ -282,6 +284,7 @@ function ExportMenu({ title }: { title: string }) {
     ...(multi ? ([["pdfone", "PDF, nur dieses Blatt", "Eine Seite"]] as [string, string, string][]) : []),
     ["svg", "SVG", "Vektorgrafik in Millimetern, dieses Blatt"],
     ["png", "PNG", "Bild mit 200 dpi, dieses Blatt"],
+    ["dxf", "DXF", "Für CAD und CNC: echte Maße in mm, Layer und Linientypen, dieses Blatt"],
   ];
   return (
     <Pop label="Exportieren" testid="export-menu" width={300} trigger={<><FileDown size={17} /><span className="hidden text-sm lg:inline">Export</span></>}>
@@ -295,7 +298,7 @@ function ExportMenu({ title }: { title: string }) {
               className="flex flex-col items-start rounded-md px-2 py-2 text-left hover:bg-surface2 [@media(pointer:coarse)]:py-3"
               onClick={() => {
                 close();
-                void run(k as "pdf" | "pdfone" | "svg" | "png");
+                void run(k as "pdf" | "pdfone" | "svg" | "png" | "dxf");
               }}
             >
               <span className="text-sm font-medium text-text">{l}</span>
@@ -687,7 +690,7 @@ function MaterialDialog() {
     const st = useDraw.getState();
     const scale = st.doc.sheet.scale[0] / st.doc.sheet.scale[1];
     const h = matHatch(m, fr, scale, st.doc.sheet.style.hatchSp);
-    const ent: Ent = { id: editing?.id ?? eid(), t: "hatch", loops: draft.loops, ...h, mat: m };
+    const ent: Ent = { id: editing?.id ?? eid(), t: "hatch", loops: draft.loops, ...h, mat: m, ...(draft.seed ? { seed: draft.seed } : {}) };
     if (editing) st.update([ent]);
     else st.change([ent]);
     st.setOpts({ lastMat: { ...m, extra: undefined, lside: undefined, label: undefined } });
@@ -752,6 +755,11 @@ function MaterialDialog() {
                 )}
                 {coat.t !== "mfb" && <Num label="Dicke" value={coat.d} onSet={(v) => setCoat({ d: v })} />}
                 <Chips value={coat.side} items={SIDE_LABEL} onPick={(v) => setCoat({ side: v })} />
+                {coat.t === "furnier" && (
+                  <button type="button" className={chipCls(!!coat.over)} onClick={() => setCoat({ over: !coat.over })}>
+                    Kante überfurniert
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -786,6 +794,75 @@ function MaterialDialog() {
             Beschriftung: <span data-testid="mat-preview" className="font-mono text-text">{fullLabel(m)}</span>
           </p>
         </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={ghost + " border border-line px-3"} onClick={close}>
+            Abbrechen
+          </button>
+          <button type="button" className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11" onClick={ok}>
+            Übernehmen
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+const DOMINO_D = [4, 5, 6, 8, 10, 12, 14];
+
+function FastDialog() {
+  const draft = useDraw((s) => s.fastDraft);
+  const doc = useDraw((s) => s.doc);
+  const last = useDraw((s) => s.opts.lastFast);
+  const editing = typeof draft === "string" ? doc.ents.find((e) => e.id === draft) : undefined;
+  const [f, setF] = useState<Partial<FastEnt> & { kind: FastKind }>(() => (editing?.t === "fast" ? { ...editing } : { ...last }));
+  if (!draft) return null;
+  const close = () => useDraw.getState().set({ fastDraft: false });
+  const upd = (p: Partial<FastEnt>) => setF((x) => ({ ...x, ...p }));
+  const ok = () => {
+    const st = useDraw.getState();
+    if (editing?.t === "fast") {
+      const L = f.L ?? editing.L;
+      const u: P = [(editing.b[0] - editing.a[0]) / editing.L, (editing.b[1] - editing.a[1]) / editing.L];
+      st.update([{ ...editing, ...f, L, b: [editing.a[0] + u[0] * L, editing.a[1] + u[1] * L] } as Ent]);
+    } else st.setOpts({ lastFast: f });
+    close();
+  };
+  const k = f.kind;
+  return (
+    <Modal title={editing ? "Verbindungsmittel ändern" : "Verbindungsmittel"} onClose={close}>
+      <div className="flex flex-col gap-3" data-testid="fast-dialog">
+        <Chips value={k} items={FAST_KINDS} testid="fast-kind" onPick={(v) => setF({ kind: v, n: f.n, ...FAST_DEFAULT[v] })} />
+        <div className="flex flex-wrap items-center gap-3">
+          {k === "schraube" && (
+            <select aria-label="Schraubenart" className={inputCls} value={f.sort} onChange={(e) => upd({ sort: e.target.value })}>
+              {SCREWS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          )}
+          {(k === "duebel" || k === "schraube" || k === "nagel") && <Num label="Ø" value={f.d} onSet={(v) => upd({ d: v })} />}
+          {k === "domino" && <Chips value={f.d} items={DOMINO_D.map((d) => [d, `${d} mm`] as [number, string])} onPick={(v) => upd({ d: v })} />}
+          {k === "topf" && <Chips value={f.d} items={[[35, "Ø 35"], [26, "Ø 26"]]} onPick={(v) => upd({ d: v })} />}
+          {k === "flach" && <Chips value={f.nr} items={[["0", "Nr. 0"], ["10", "Nr. 10"], ["20", "Nr. 20"]]} onPick={(v) => upd({ nr: v, L: v === "0" ? 16 : v === "10" ? 18 : 20 })} />}
+          {k !== "flach" && <Num label={k === "topf" ? "Bohrtiefe" : "Länge"} value={f.L} onSet={(v) => upd({ L: v })} />}
+          {k === "duebel" && (
+            <select aria-label="Dübel-Holzart" className={inputCls} value={f.art ?? "BU"} onChange={(e) => upd({ art: e.target.value })}>
+              {HOLZARTEN.map(([c, l]) => (
+                <option key={c} value={c}>
+                  {c} {l}
+                </option>
+              ))}
+            </select>
+          )}
+          {k === "schraube" && <Chips value={f.drive} items={[["PZ", "PZ"], ["TX", "TX"], ["", "Schlitz"]]} onPick={(v) => upd({ drive: v || undefined })} />}
+          <Num label="Anzahl" unit="" value={f.n ?? 1} onSet={(v) => upd({ n: Math.max(1, Math.round(v)) })} />
+        </div>
+        <p className="text-xs text-muted">
+          Angabe: <span data-testid="fast-preview" className="font-mono text-text">{fastLabel({ ...f, L: f.L ?? 0 })}</span>
+        </p>
+        <p className="text-xs text-muted">Gezeichnet als Strichpunktlinie, die kurz vor dem Werkstück beginnt und so lang ist wie das Verbindungsmittel. Erst den Punkt an der Oberfläche tippen, dann die Richtung ins Material.</p>
         <div className="flex justify-end gap-2">
           <button type="button" className={ghost + " border border-line px-3"} onClick={close}>
             Abbrechen
@@ -1024,6 +1101,41 @@ function ContextBar() {
           </select>
         </div>
       )}
+      {s.tool === "fast" && (
+        <>
+          <span className="font-mono text-xs text-muted">{fastLabel({ ...o.lastFast, L: o.lastFast.L ?? 0 })}</span>
+          <button type="button" className={chipCls(false)} onClick={() => s.set({ fastDraft: true })}>
+            Art ändern
+          </button>
+        </>
+      )}
+      {s.tool === "grain" && (
+        <div className="flex flex-wrap gap-1">
+          {(
+            [
+              ["oben", "Sichtseite (Volllinie)"],
+              ["unten", "Rückseite (Strichlinie)"],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} type="button" className={chipCls(o.grainFace === k)} onClick={() => s.setOpts({ grainFace: k })}>
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
+      {s.tool === "dimrow" && (
+        <>
+          <button type="button" className={chipCls(o.rowTotal)} onClick={() => s.setOpts({ rowTotal: !o.rowTotal })}>
+            Mit Gesamtmaß
+          </button>
+          {!s.place && s.pts.length >= 2 && (
+            <button type="button" className={chipCls(true)} onClick={() => s.finish()}>
+              Fertig
+            </button>
+          )}
+        </>
+      )}
+      {s.tool === "pos" && <span className="text-xs text-muted">Nächste Nummer: {nextPos(s.doc)}</span>}
       {s.tool === "mirror" && (
         <button type="button" className={chipCls(o.keep)} onClick={() => s.setOpts({ keep: !o.keep })}>
           Original behalten
@@ -1058,7 +1170,7 @@ function Props() {
   const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
   if (s.tool !== "select" || !ents.length) return null;
   const one = ents.length === 1 ? ents[0]! : null;
-  const names: Record<Ent["t"], string> = { line: "Linie", poly: "Polylinie", circle: "Kreis", arc: "Bogen", text: "Text", dim: "Maß", hatch: "Schraffur", sect: "Schnittverlauf", xline: "Hilfslinie", leader: "Hinweislinie", bom: "Stückliste" };
+  const names: Record<Ent["t"], string> = { line: "Linie", poly: "Polylinie", circle: "Kreis", arc: "Bogen", text: "Text", dim: "Maß", hatch: "Schraffur", sect: "Schnittverlauf", xline: "Hilfslinie", leader: "Hinweislinie", bom: "Stückliste", pos: "Positionsnummer", fast: "Verbindungsmittel", grain: "Furnierrichtung" };
   const rot90 = () => {
     const b = ents.map(entBox).reduce((a, x) => [Math.min(a[0], x[0]), Math.min(a[1], x[1]), Math.max(a[2], x[2]), Math.max(a[3], x[3])]);
     const c: [number, number] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
@@ -1132,6 +1244,36 @@ function Props() {
           />
         </label>
       )}
+      {one?.t === "pos" && (
+        <div className="mb-1.5 flex items-center gap-2" data-testid="pos-props">
+          <Num label="Nummer" unit="" value={one.n} onSet={(v) => s.update([{ ...one, n: Math.max(1, Math.round(v)) }])} />
+        </div>
+      )}
+      {one?.t === "fast" && (
+        <div className="mb-1.5 flex flex-col gap-1.5">
+          <span className="font-mono text-xs text-text">{fastLabel(one)}</span>
+          <button type="button" className={chipCls(false) + " self-start"} onClick={() => s.set({ fastDraft: one.id })}>
+            <Hammer size={13} /> Ändern
+          </button>
+        </div>
+      )}
+      {one?.t === "grain" && (
+        <div className="mb-1.5 flex flex-col gap-1.5">
+          <Chips value={one.face} items={[["oben", "Sichtseite"], ["unten", "Rückseite"]]} onPick={(v) => s.update([{ ...one, face: v }])} />
+          <input
+            aria-label="Beschriftung Furnierrichtung"
+            className={inputCls}
+            placeholder="z. B. Furnier EI"
+            defaultValue={one.s ?? ""}
+            key={one.id}
+            onBlur={(e) => e.target.value !== (one.s ?? "") && s.update([{ ...one, s: e.target.value || undefined }])}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            }}
+          />
+        </div>
+      )}
       {one?.t === "hatch" && one.mat && (
         <div className="mb-1.5 flex flex-col gap-1.5" data-testid="mat-props">
           <span className="font-mono text-xs text-text">{fullLabel(one.mat)}</span>
@@ -1142,9 +1284,14 @@ function Props() {
             <button type="button" className={chipCls(one.mat.label !== "aus")} onClick={() => s.update([{ ...one, mat: { ...one.mat!, label: one.mat!.label === "aus" ? "auto" : "aus" } }])}>
               Beschriftung
             </button>
-            <button type="button" className={chipCls(false)} onClick={() => s.update([{ ...one, mat: { ...one.mat!, lside: one.mat!.lside === 2 ? 1 : 2 } }])}>
+            <button type="button" className={chipCls(false)} onClick={() => s.update([{ ...one, mat: { ...one.mat!, lside: one.mat!.lside === 2 ? 1 : 2, lp: undefined } }])}>
               Hinweis andere Seite
             </button>
+            {one.mat.lp && (
+              <button type="button" className={chipCls(false)} onClick={() => s.update([{ ...one, mat: { ...one.mat!, lp: undefined } }])}>
+                Hinweise zurücksetzen
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1404,6 +1551,37 @@ function BomDialog({ onClose }: { onClose: () => void }) {
   const existing = doc.ents.find((e) => e.t === "bom") as BomEnt | undefined;
   const [rows, setRows] = useState<string[][]>(() => existing?.rows.map((r) => [...r]) ?? [["1", "", "", "", ""], ["2", "", "", "", ""], ["3", "", "", "", ""]]);
   const setCell = (r: number, c: number, v: string) => setRows(rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? v : x)) : row)));
+  const fill = () => {
+    // Positionen aller Blätter, Werkstoff und Maße aus der verknüpften Schraffur
+    const info = new Map<number, { mat?: string; size?: string }>();
+    for (const sh of useDraw.getState().book().sheets) {
+      for (const e of sh.ents) {
+        if (e.t !== "pos") continue;
+        const cur = info.get(e.n) ?? {};
+        const h = e.hid ? sh.ents.find((x) => x.id === e.hid) : undefined;
+        if (h?.t === "hatch" && h.mat && !cur.mat) {
+          const m = h.mat;
+          const f = panelFrame(h.loops);
+          const c = coatLabel(m.coat);
+          cur.mat = mainLabel(m) + (c ? ", " + c : "");
+          if (f) {
+            const r = (x: number) => fmtNum(x, 1);
+            cur.size = m.kind === "vollholz" ? `– × ${r(f.len)} × ${r(f.thick)}` : `${r(f.len)} × – × ${r(m.thick ?? f.thick)}`;
+          }
+        }
+        info.set(e.n, cur);
+      }
+    }
+    if (!info.size) return useDraw.getState().flash("Noch keine Positionsnummern. Werkzeug „Position“ unter Schnitte.");
+    const byPos = new Map(rows.map((r) => [r[0]!.trim(), r]));
+    const next = [...info.keys()].sort((a, b) => a - b).map((n) => {
+      const old = byPos.get(String(n));
+      const i = info.get(n)!;
+      return [String(n), old?.[1] || "1", old?.[2] ?? "", i.mat ?? old?.[3] ?? "", i.size ?? old?.[4] ?? ""];
+    });
+    const extra = rows.filter((r) => !info.has(Number(r[0])) && r.slice(1).some((x) => x.trim()));
+    setRows([...next, ...extra]);
+  };
   const save = () => {
     const clean = rows.filter((r) => r.slice(1).some((x) => x.trim()));
     if (existing) {
@@ -1452,9 +1630,14 @@ function BomDialog({ onClose }: { onClose: () => void }) {
         </table>
       </div>
       <div className="mt-3 flex flex-wrap justify-between gap-2">
-        <button type="button" className={chipCls(false)} onClick={() => setRows([...rows, [String(rows.length + 1), "", "", "", ""]])}>
-          Zeile hinzufügen
-        </button>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={chipCls(false)} onClick={() => setRows([...rows, [String(rows.length + 1), "", "", "", ""]])}>
+            Zeile hinzufügen
+          </button>
+          <button type="button" data-testid="bom-fill" className={chipCls(true)} onClick={fill}>
+            Aus Positionen füllen
+          </button>
+        </div>
         <div className="flex gap-2">
           {existing && (
             <button type="button" className={ghost + " border border-line px-3 !text-danger"} onClick={() => { change([], [existing.id]); onClose(); }}>
@@ -1497,7 +1680,12 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           {row("Schnitt", "Schnittverlauf setzen, dann „Werkstoff“ (W) und in die Schnittfläche tippen: Vollholz, Plattenwerkstoff oder Glas/Metall/Dämmstoff wählen. Schraffur nach DIN 919 und Kurzzeichen (z. B. „P2 19“) entstehen automatisch, Dicke wird erkannt.")}
           {row("Furnier, Kanten", "Im Werkstoff-Fenster Oberfläche (Furnier, HPL, Melamin) und Kante (Anleimer, ABS …) wählen. Furnier erscheint als Linie 1 mm unter der Oberfläche mit Hinweis.")}
           {row("Benennen", "„Benennen“ (B) und in eine Ansicht tippen: „Schnitt A–A“, „Vorderansicht“ usw. kommt mittig darunter.")}
+          {row("Verbinder", "„Verbinder“ (V): Dübel, Schrauben, Nägel, Flachdübel, Domino, Topfband. Punkt an der Oberfläche, dann Richtung ins Material.")}
+          {row("Furnierrichtung", "Doppelpfeil in der Ansicht (U), Sichtseite als Volllinie, Rückseite als Strichlinie.")}
+          {row("Position, Stückliste", "„Position“ (N) ins Teil tippen, dann Stelle der Nummer. In der Stückliste „Aus Positionen füllen“ übernimmt Werkstoff und Maße.")}
+          {row("Hinweise verschieben", "Schraffur oder Verbinder antippen, die runden Griffe an den Hinweisen ziehen.")}
           {row("Bemaßen", "Zwei Punkte, dann die Lage. Rastet beim eingestellten Abstand ein (Standard 10 mm, dann 8 mm).")}
+          {row("Schneller bemaßen", "„Teil bemaßen“ (Q): in ein Teil tippen, Länge und Breite kommen automatisch. „Maßkette“ (Z): Punkte nacheinander, „Fertig“, dann Lage der Maßlinie, mit Gesamtmaß.")}
           {row("Einzelheit", "Teil auswählen, kopieren, „Skalieren“ mit Faktor 2 oder 5. Maße zeigen weiter das echte Maß.")}
         </div>
         <div className="py-2">
@@ -1506,7 +1694,7 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           {row("Drucken", "Export → PDF, dann mit 100 % bzw. „Tatsächliche Größe“ drucken.")}
         </div>
         <div className="pt-2">
-          {row("Tasten", "L Linie · P Polylinie · R Rechteck · C Kreis · A Bogen · T Text · D Maß · M Verschieben · K Kopieren · G Skalieren · O Parallele · X Trimmen · E Löschen · H Schraffur · S Auswahl · F Einpassen · F3 Fang · F8 Ortho · Strg+C/X/V/A · Esc · Strg+Z")}
+          {row("Tasten", "L Linie · P Polylinie · R Rechteck · C Kreis · A Bogen · T Text · D Maß · M Verschieben · K Kopieren · G Skalieren · O Parallele · X Trimmen · E Löschen · H Schraffur · W Werkstoff · B Benennen · V Verbinder · N Position · U Furnierrichtung · Q Teil bemaßen · Z Maßkette · S Auswahl · F Einpassen · F3 Fang · F8 Ortho · Strg+C/X/V/A · Esc · Strg+Z")}
         </div>
       </div>
     </Modal>
@@ -1526,9 +1714,9 @@ const CATS: [Cat, string, LucideIcon][] = [
 const TOOL_CAT: Partial<Record<ToolId, Cat>> = {
   erase: "auswahl",
   line: "zeichnen", poly: "zeichnen", rect: "zeichnen", circle: "zeichnen", arc: "zeichnen", text: "zeichnen",
-  dim: "bemassen", dimd: "bemassen", dimr: "bemassen", dima: "bemassen", leader: "bemassen", measure: "bemassen",
+  dim: "bemassen", dimd: "bemassen", dimr: "bemassen", dima: "bemassen", leader: "bemassen", measure: "bemassen", dimpart: "bemassen", dimrow: "bemassen",
   move: "aendern", copy: "aendern", rotate: "aendern", mirror: "aendern", scale: "aendern", trim: "aendern", extend: "aendern", offset: "aendern", fillet: "aendern", chamfer: "aendern", array: "aendern",
-  xline: "ansichten", cmark: "ansichten", sect: "ansichten", hatch: "ansichten", mat: "ansichten", vlabel: "ansichten",
+  xline: "ansichten", cmark: "ansichten", sect: "ansichten", hatch: "ansichten", mat: "ansichten", vlabel: "ansichten", fast: "ansichten", grain: "ansichten", pos: "ansichten",
 };
 
 function CatTabs({ cat, setCat, open, setOpen, className }: { cat: Cat; setCat: (c: Cat) => void; open: boolean; setOpen: (o: boolean) => void; className?: string }) {
@@ -1686,6 +1874,10 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
           <ToolBtn id="dimr" icon={Radius} label="Radius" />
           <ToolBtn id="dima" icon={TriangleRight} label="Winkel" />
           <ToolBtn id="leader" icon={MoveUpRight} label="Hinweis" />
+          <Sep />
+          <ToolBtn id="dimpart" icon={Scan} label="Teil bemaßen" />
+          <ToolBtn id="dimrow" icon={ArrowLeftRight} label="Maßkette" />
+          <Sep />
           <ToolBtn id="measure" icon={Ruler} label="Messen" />
         </>
       )}
@@ -1714,6 +1906,9 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
           <ToolBtn id="hatch" icon={PaintBucket} label="Schraffur" />
           <ToolBtn id="vlabel" icon={Heading} label="Benennen" />
           <Sep />
+          <ToolBtn id="fast" icon={Hammer} label="Verbinder" />
+          <ToolBtn id="grain" icon={MoveHorizontal} label="Furnierrichtung" />
+          <ToolBtn id="pos" icon={Hash} label="Position" />
           <StripBtn icon={TableProperties} label="Stückliste" testid="bom-open" onClick={onBom} />
         </>
       )}
@@ -1866,7 +2061,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
         }
         return;
       }
-      const map: Record<string, ToolId> = { l: "line", p: "poly", r: "rect", c: "circle", a: "arc", t: "text", d: "dim", m: "move", k: "copy", e: "erase", h: "hatch", s: "select", o: "offset", x: "trim", g: "scale", w: "mat", b: "vlabel" };
+      const map: Record<string, ToolId> = { l: "line", p: "poly", r: "rect", c: "circle", a: "arc", t: "text", d: "dim", m: "move", k: "copy", e: "erase", h: "hatch", s: "select", o: "offset", x: "trim", g: "scale", w: "mat", b: "vlabel", v: "fast", n: "pos", u: "grain", q: "dimpart", z: "dimrow" };
       const tl = map[k];
       if (tl) {
         e.preventDefault();
@@ -1946,6 +2141,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       </div>
       <ContextBar />
       <StatusBar />
+      {s.fastDraft && <FastDialog key={String(s.fastDraft)} />}
       {s.matDraft && <MaterialDialog key={s.matDraft.id ?? JSON.stringify(s.matDraft.loops[0]?.[0])} />}
       {s.textDraft && <TextDialog key={s.textDraft.id ?? `${s.textDraft.p[0]},${s.textDraft.p[1]}`} />}
       {sheetOpen && <SheetDialog onClose={() => setSheetOpen(false)} />}

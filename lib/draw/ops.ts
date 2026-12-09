@@ -5,8 +5,16 @@ import { eid, isGeo, layerOf, type ArcEnt, type DrawingDoc, type Ent, type Geo, 
 
 const primCache = new WeakMap<Ent, { key: string; prims: Prim[] }>();
 
+const styleKeys = new WeakMap<object, string>();
+const styleKey = (st: object) => {
+  let k = styleKeys.get(st);
+  if (!k) styleKeys.set(st, (k = JSON.stringify(st)));
+  return k;
+};
+
 export function cachedPrims(e: Ent, xf: Xf, doc: DrawingDoc): Prim[] {
-  const key = `${xf.s}|${xf.W}|${xf.H}|${doc.sheet.group}|${doc.sheet.norm}`;
+  // Stil gehört in den Schlüssel, sonst bleiben Maße nach „Größen und Abstände“ alt
+  const key = `${xf.s}|${xf.W}|${xf.H}|${xf.ox}|${doc.sheet.group}|${doc.sheet.norm}|${styleKey(doc.sheet.style)}`;
   const c = primCache.get(e);
   if (c && c.key === key) return c.prims;
   const prims = entPrims(e, xf, doc.sheet);
@@ -327,4 +335,66 @@ export function nextLetter(doc: DrawingDoc) {
 export function nearestEndOnCurve(e: Geo, q: P): P {
   const pts: P[] = e.t === "line" ? [e.a, e.b] : e.t === "poly" ? e.pts : e.t === "arc" ? [polar(e.c, e.r, e.a0), polar(e.c, e.r, e.a1)] : [e.c];
   return pts.reduce((b, p) => (dist(p, q) < dist(b, q) ? p : b), pts[0]!);
+}
+
+/** Bogen bis zur nächsten Kante verlängern, am Ende, das dem Tipp näher ist */
+export function extendArc(doc: DrawingDoc, target: ArcEnt, q: P): ArcEnt | null {
+  const pa0 = polar(target.c, target.r, target.a0);
+  const pa1 = polar(target.c, target.r, target.a1);
+  const atEnd = dist(q, pa1) <= dist(q, pa0);
+  const full: Curve = { k: "a", c: target.c, r: target.r, a0: 0, a1: TAU, full: true };
+  const sw = sweep(target.a0, target.a1);
+  let best = Infinity;
+  for (const c of cutters(doc, target.id)) for (const p of intersect(full, c)) {
+    const ang = angOf(sub(p, target.c));
+    const d = atEnd ? angN(ang - target.a1) : angN(target.a0 - ang);
+    if (d > 1e-7 && d < TAU - sw - 1e-7 && d < best) best = d;
+  }
+  if (!Number.isFinite(best)) return null;
+  return atEnd ? { ...target, a1: angN(target.a1 + best) } : { ...target, a0: angN(target.a0 - best) };
+}
+
+type Round = LineEnt | ArcEnt | Extract<Ent, { t: "circle" }>;
+
+/** Abrunden mit Bögen und Kreisen: Mittelpunkt aus den um r versetzten Kurven */
+export function filletCurved(e1: Round, q1: P, e2: Round, q2: P, r: number): Ent[] | string {
+  if (r <= 1e-9) return "Für Bögen einen Radius größer 0 eingeben.";
+  const offs = (e: Round): Curve[] => {
+    if (e.t === "line") {
+      const n = perp(norm(sub(e.b, e.a)));
+      return [1, -1].map((s) => ({ k: "s", a: add(e.a, mul(n, s * r)), b: add(e.b, mul(n, s * r)) }) as Curve);
+    }
+    return [e.r + r, e.r - r].filter((x) => x > 1e-9).map((x) => ({ k: "a", c: e.c, r: x, a0: 0, a1: TAU, full: true }) as Curve);
+  };
+  const foot = (e: Round, C: P): P => {
+    if (e.t === "line") {
+      const d = sub(e.b, e.a);
+      return add(e.a, mul(d, dot(sub(C, e.a), d) / dot(d, d)));
+    }
+    return polar(e.c, e.r, angOf(sub(C, e.c)));
+  };
+  let best: { C: P; T1: P; T2: P; score: number } | null = null;
+  for (const a of offs(e1)) for (const b of offs(e2)) for (const C of intersect(a, b, true)) {
+    const T1 = foot(e1, C);
+    const T2 = foot(e2, C);
+    const score = dist(T1, q1) + dist(T2, q2);
+    if (!best || score < best.score) best = { C, T1, T2, score };
+  }
+  if (!best) return "Der Radius passt hier nicht.";
+  const { C, T1, T2 } = best;
+  const cut = (e: Round, T: P, q: P): Ent => {
+    if (e.t === "line") {
+      const keep = dot(sub(e.a, T), sub(q, T)) >= dot(sub(e.b, T), sub(q, T)) ? e.a : e.b;
+      return { ...e, a: keep, b: T };
+    }
+    if (e.t === "circle") return e;
+    const tT = angOf(sub(T, e.c));
+    const tq = angOf(sub(q, e.c));
+    return angN(tq - tT) < Math.PI ? { ...e, a0: angN(tT) } : { ...e, a1: angN(tT) };
+  };
+  let a = angOf(sub(T1, C));
+  let b = angOf(sub(T2, C));
+  if (sweep(a, b) > Math.PI) [a, b] = [b, a];
+  const arc: ArcEnt = { id: eid(), t: "arc", c: C, r, a0: angN(a), a1: angN(b), lt: e1.lt };
+  return [cut(e1, T1, q1), cut(e2, T2, q2), arc];
 }

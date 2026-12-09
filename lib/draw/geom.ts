@@ -201,6 +201,12 @@ export function keyPoints(e: Ent): P[] {
       return [e.a, e.b];
     case "bom":
       return [e.p];
+    case "pos":
+      return [e.a, e.b];
+    case "fast":
+      return [e.a, e.b];
+    case "grain":
+      return [e.a, e.b];
   }
 }
 
@@ -230,8 +236,17 @@ export function mapEnt(e: Ent, f: (p: P) => P, angF: (a: number) => number, mirr
     }
     case "dim":
       return { ...e, a: f(e.a), b: f(e.b), o: f(e.o), ...(e.c ? { c: f(e.c) } : {}) };
-    case "hatch":
-      return { ...e, loops: e.loops.map((l) => l.map(f)), ang: e.pat === "werkstoff" ? e.ang : ((angF((e.ang * Math.PI) / 180) * 180) / Math.PI + 360) % 180 };
+    case "hatch": {
+      const lp = e.mat?.lp;
+      const mlp = lp ? Object.fromEntries(Object.entries(lp).map(([k, v]) => [k, v ? f(v) : v])) : undefined;
+      return {
+        ...e,
+        loops: e.loops.map((l) => l.map(f)),
+        ang: ((angF((e.ang * Math.PI) / 180) * 180) / Math.PI + 360) % 180,
+        ...(e.seed ? { seed: f(e.seed) } : {}),
+        ...(e.mat ? { mat: { ...e.mat, ...(mlp ? { lp: mlp } : {}) } } : {}),
+      };
+    }
     case "sect":
       return { ...e, a: f(e.a), b: f(e.b), side: mirror ? ((-e.side) as 1 | -1) : e.side };
     case "xline":
@@ -240,6 +255,12 @@ export function mapEnt(e: Ent, f: (p: P) => P, angF: (a: number) => number, mirr
       return { ...e, a: f(e.a), b: f(e.b) };
     case "bom":
       return { ...e, p: f(e.p) };
+    case "pos":
+      return { ...e, a: f(e.a), b: f(e.b) };
+    case "fast":
+      return { ...e, a: f(e.a), b: f(e.b), ...(e.lp ? { lp: f(e.lp) } : {}) };
+    case "grain":
+      return { ...e, a: f(e.a), b: f(e.b) };
   }
 }
 

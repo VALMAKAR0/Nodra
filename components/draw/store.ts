@@ -1,16 +1,18 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { add, angOf, dist, entBox, inPoly, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
+import { add, angOf, boxOfPts, dist, entBox, inLoops, inPoly, polyArea, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
 import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
-import { centerMark, corner, explode, extend, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
+import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
-import { eid, isGeo, newSheet, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc } from "@/lib/draw/types";
+import { FAST_DEFAULT, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
+import { eid, isGeo, newSheet, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc } from "@/lib/draw/types";
 
 export type ToolId =
   | "select" | "line" | "poly" | "rect" | "circle" | "arc" | "text"
   | "dim" | "dimd" | "dimr" | "dima"
   | "move" | "copy" | "rotate" | "mirror" | "scale" | "trim" | "extend" | "offset" | "fillet" | "chamfer" | "array" | "erase"
-  | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure" | "mat" | "vlabel";
+  | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure" | "mat" | "vlabel"
+  | "pos" | "fast" | "grain" | "dimpart" | "dimrow";
 
 export const NEEDS_SEL: ToolId[] = ["move", "copy", "rotate", "mirror", "scale", "array"];
 
@@ -34,6 +36,9 @@ export type Opts = {
   leaderEnd: "arrow" | "dot";
   dimChain: boolean;
   lastMat: Mat | null;
+  lastFast: Partial<FastEnt> & { kind: FastKind };
+  grainFace: "oben" | "unten";
+  rowTotal: boolean;
 };
 
 export type View = { z: number; x: number; y: number };
@@ -56,7 +61,11 @@ export type DrawState = {
   notice: string | null;
   noticeInfo: boolean;
   textDraft: { p: P; s: string; id?: string; leader?: { a: P; end: "arrow" | "dot" }; view?: string[] } | null;
-  matDraft: { loops: P[][]; id?: string } | null;
+  matDraft: { loops: P[][]; id?: string; seed?: P } | null;
+  /** true: Art für neue Verbindungsmittel wählen, string: vorhandenes ändern */
+  fastDraft: boolean | string;
+  /** Maßkette: Punkte gesetzt, jetzt die Lage der Maßlinie */
+  place: boolean;
   chain: { o: P; k: "h" | "v" } | null;
   cursor: P | null;
   rev: number;
@@ -85,9 +94,12 @@ const initialOpts = (): Opts => ({
   leaderEnd: "arrow",
   dimChain: false,
   lastMat: null,
+  lastFast: { kind: "duebel", ...FAST_DEFAULT.duebel },
+  grainFace: "oben",
+  rowTotal: true,
 });
 
-export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain">;
+export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain" | "place">;
 
 type Actions = {
   load: (book: Book) => void;
@@ -136,6 +148,8 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   noticeInfo: false,
   textDraft: null,
   matDraft: null,
+  fastDraft: false,
+  place: false,
   chain: null,
   cursor: null,
   rev: 0,
@@ -243,7 +257,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   set: (p) => set(p),
   setOpts: (p) => set((s) => ({ opts: { ...s.opts, ...p } })),
   setSnap: (p) => set((s) => ({ snap: { ...s.snap, ...p } })),
-  commit: (doc) => set((s) => ({ doc, past: [...s.past.slice(-199), s.doc], future: [], rev: s.rev + 1 })),
+  commit: (doc) => set((s) => ({ doc: reassoc(s.doc, doc), past: [...s.past.slice(-199), s.doc], future: [], rev: s.rev + 1 })),
   change: (addE, remove = [], select) => {
     const s = get();
     const rm = new Set(remove);
@@ -274,7 +288,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   setTool: (t) => {
     const s = get();
     const needs = NEEDS_SEL.includes(t);
-    set({ tool: t, pts: [], picks: [], textDraft: null, matDraft: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
+    set({ tool: t, pts: [], picks: [], textDraft: null, matDraft: null, place: false, fastDraft: t === "fast", chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
   },
   cancel: () => {
     const s = get();
@@ -293,6 +307,11 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   },
   finish: (close) => {
     const s = get();
+    if (s.tool === "dimrow") {
+      if (!s.place && s.pts.length >= 2) set({ place: true });
+      else set({ pts: [], place: false });
+      return;
+    }
     if (s.tool === "poly") {
       if (s.pts.length >= (close ? 3 : 2)) get().change([{ id: eid(), t: "poly", pts: s.pts, closed: !!close, lt: s.opts.lt }]);
       set({ pts: [] });
@@ -398,7 +417,7 @@ function lineOf(doc: DrawingDoc, pk: PickRef): LineEnt | null {
   return null;
 }
 
-export function hatchFor(st: ToolState, loops: P[][]): Ent {
+export function hatchFor(st: ToolState, loops: P[][], seed?: P): Ent {
   const o = st.opts;
   let ang = 45;
   let sp = st.doc.sheet.style.hatchSp;
@@ -411,7 +430,126 @@ export function hatchFor(st: ToolState, loops: P[][]): Ent {
   if (o.pat === "werkstoff") ({ ang, sp } = werkstoffParams(loops, scaleOf(st)));
   if (o.hatchFlip) ang = ang === 0 ? 90 : ang === 90 ? 0 : (180 - ang) % 180;
   if (o.hatchSp) sp = o.hatchSp;
-  return { id: eid(), t: "hatch", loops, pat: o.pat, ang, sp, free };
+  return { id: eid(), t: "hatch", loops, pat: o.pat, ang, sp, free, ...(seed ? { seed } : {}) };
+}
+
+export function nextPos(doc: DrawingDoc) {
+  return doc.ents.reduce((m, e) => (e.t === "pos" ? Math.max(m, e.n) : m), 0) + 1;
+}
+
+export function fastFrom(st: ToolState, a: P, toward: P): Ent | null {
+  const f = st.opts.lastFast;
+  const d = sub(toward, a);
+  const l = Math.hypot(d[0], d[1]);
+  if (l < 1e-9 || !f.L) return null;
+  const b = add(a, mul(d, f.L / l));
+  return { id: eid(), t: "fast", a, b, ...FAST_DEFAULT[f.kind], ...f, L: f.L } as Ent;
+}
+
+/** Gesamtmaße eines Teils: Länge unten, Breite rechts, im ersten Maßlinienabstand */
+export function partDims(st: ToolState, loops: P[][]): Ent[] {
+  const outer = loops.reduce((a, l) => (Math.abs(polyArea(l)) > Math.abs(polyArea(a)) ? l : a), loops[0]!);
+  const [x0, y0, x1, y1] = boxOfPts(outer);
+  const k = scaleOf(st);
+  const first = st.doc.sheet.style.dimFirst / k;
+  const out: Ent[] = [];
+  if (x1 - x0 > 1e-6) out.push({ id: eid(), t: "dim", k: "h", a: [x0, y0], b: [x1, y0], o: [(x0 + x1) / 2, y0 - first] });
+  if (y1 - y0 > 1e-6) out.push({ id: eid(), t: "dim", k: "v", a: [x1, y0], b: [x1, y1], o: [x1 + first, (y0 + y1) / 2] });
+  return out;
+}
+
+/** Maßkette über alle Punkte; Richtung nach der größeren Ausdehnung, Gesamtmaß weiter außen */
+export function rowDims(st: ToolState, pts: P[], o: P): Ent[] {
+  if (pts.length < 2) return [];
+  const [x0, y0, x1, y1] = boxOfPts(pts);
+  const k: "h" | "v" = x1 - x0 >= y1 - y0 ? "h" : "v";
+  const sorted = [...pts].sort((a, b) => (k === "h" ? a[0] - b[0] : a[1] - b[1]));
+  const sc = scaleOf(st);
+  const sty = st.doc.sheet.style;
+  const os = snapDimOffset(sorted[0]!, sorted[sorted.length - 1]!, o, k, sc, sty.dimFirst, sty.dimNext);
+  const out: Ent[] = [];
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const a = sorted[i]!;
+    const b = sorted[i + 1]!;
+    if ((k === "h" ? Math.abs(b[0] - a[0]) : Math.abs(b[1] - a[1])) < 1e-6) continue;
+    out.push({ id: eid(), t: "dim", k, a, b, o: k === "h" ? [(a[0] + b[0]) / 2, os[1]] : [os[0], (a[1] + b[1]) / 2] });
+  }
+  if (st.opts.rowTotal && out.length > 1) {
+    const a = sorted[0]!;
+    const b = sorted[sorted.length - 1]!;
+    const step = sty.dimNext / sc;
+    const away = k === "h" ? (os[1] < y0 ? -1 : 1) : os[0] < x0 ? -1 : 1;
+    out.push({ id: eid(), t: "dim", k, a, b, o: k === "h" ? [(a[0] + b[0]) / 2, os[1] + away * step] : [os[0] + away * step, (a[1] + b[1]) / 2] });
+  }
+  return out;
+}
+
+/** Punkt sicher innerhalb einer Fläche (für Schraffuren ohne gespeicherten Saatpunkt) */
+function interiorPoint(loops: P[][]): P | null {
+  const outer = loops.reduce((a, l) => (Math.abs(polyArea(l)) > Math.abs(polyArea(a)) ? l : a), loops[0]!);
+  if (!outer) return null;
+  const [, y0, , y1] = boxOfPts(outer);
+  for (const t of [0.5, 0.37, 0.63, 0.25, 0.75]) {
+    const y = y0 + (y1 - y0) * t;
+    const xs: number[] = [];
+    for (const l of loops)
+      for (let i = 0; i < l.length; i++) {
+        const p = l[i]!;
+        const q = l[(i + 1) % l.length]!;
+        if (p[1] > y !== q[1] > y) xs.push(p[0] + ((y - p[1]) * (q[0] - p[0])) / (q[1] - p[1]));
+      }
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1]! - xs[i]! > 1e-6) return [(xs[i]! + xs[i + 1]!) / 2, y];
+  }
+  return null;
+}
+
+const boxHit = (a: number[], b: number[], pad: number) => a[0]! <= b[2]! + pad && a[2]! >= b[0]! - pad && a[1]! <= b[3]! + pad && a[3]! >= b[1]! - pad;
+const loopKey = (l: P[][]) => l.map((x) => x.map((p) => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)}`).join(";")).join("|");
+
+/** Schraffur folgt Kanten: betroffene Schraffuren aus dem Saatpunkt neu berechnen */
+function reassoc(prev: DrawingDoc, next: DrawingDoc): DrawingDoc {
+  if (prev === next || !next.sheet) return next;
+  const before = new Map(prev.ents.map((e) => [e.id, e]));
+  const nextIds = new Set(next.ents.map((e) => e.id));
+  const boxes: number[][] = [];
+  const touched = new Set<string>();
+  for (const e of next.ents) {
+    const o = before.get(e.id);
+    if (o === e) continue;
+    touched.add(e.id);
+    if (isGeo(e)) boxes.push(entBox(e));
+    if (o && isGeo(o)) boxes.push(entBox(o));
+  }
+  for (const o of prev.ents) if (!nextIds.has(o.id) && isGeo(o)) boxes.push(entBox(o));
+  if (!boxes.length) return next;
+  const scale = next.sheet.scale[0] / next.sheet.scale[1];
+  const pad = 1 / scale;
+  let changed = false;
+  const ents = next.ents.map((e) => {
+    if (e.t !== "hatch" || touched.has(e.id)) return e;
+    const hb = entBox(e);
+    if (!boxes.some((b) => boxHit(hb, b, pad))) return e;
+    const seed = e.seed && inLoops(e.seed, e.loops) ? e.seed : interiorPoint(e.loops);
+    if (!seed) return e;
+    const loops = findRegion(next, seed, scale);
+    if (!loops) return e;
+    if (loopKey(loops) === loopKey(e.loops)) return e;
+    // Schutz: springt die Fläche auf etwas ganz anderes (Kontur weggezogen), alte Schraffur lassen
+    const area = (l: P[][]) => l.reduce((s2, x) => s2 + Math.abs(polyArea(x)), 0);
+    const ratio = area(loops) / Math.max(1e-9, area(e.loops));
+    if (ratio < 0.2 || ratio > 5) return e;
+    changed = true;
+    let h: HatchEnt = { ...e, loops, seed };
+    if (e.mat) {
+      const f0 = panelFrame(e.loops);
+      const f1 = panelFrame(loops);
+      const mat = e.mat.kind === "platte" && f0 && f1 && e.mat.thick === roundThick(f0.thick) ? { ...e.mat, thick: roundThick(f1.thick) } : e.mat;
+      h = { ...h, mat, ...matHatch(mat, f1, scale, next.sheet.style.hatchSp) };
+    }
+    return h;
+  });
+  return changed ? { ...next, ents } : next;
 }
 
 const VIEW_SKIP = new Set(["dim", "text", "leader", "bom", "sect", "xline"]);
@@ -513,13 +651,54 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
         set({ pts: [] });
       }
       return;
+    case "pos": {
+      if (!s.pts.length) return set({ pts: [p] });
+      const a = s.pts[0]!;
+      const h = [...s.doc.ents].reverse().find((x) => x.t === "hatch" && inLoops(a, x.loops));
+      const same = h ? s.doc.ents.find((x) => x.t === "pos" && x.hid === h.id) : undefined;
+      const n = same && same.t === "pos" ? same.n : nextPos(s.doc);
+      get().change([{ id: eid(), t: "pos", a, b: p, n, ...(h ? { hid: h.id } : {}) }]);
+      set({ pts: [] });
+      return;
+    }
+    case "fast": {
+      if (!s.pts.length) return set({ pts: [p] });
+      const e = fastFrom(s, s.pts[0]!, p);
+      if (e) get().change([e]);
+      set({ pts: [] });
+      return;
+    }
+    case "grain":
+      if (!s.pts.length) return set({ pts: [p] });
+      if (dist(p, s.pts[0]!) < 1e-6) return;
+      get().change([{ id: eid(), t: "grain", a: s.pts[0]!, b: p, face: o.grainFace }]);
+      set({ pts: [] });
+      return;
+    case "dimpart": {
+      const inside = (l: P[][]) => inLoops(raw, l);
+      const ex = [...s.doc.ents].reverse().find((x) => x.t === "hatch" && inside(x.loops));
+      const loops = ex && ex.t === "hatch" ? ex.loops : findRegion(s.doc, raw, scaleOf(s));
+      if (!loops) return get().flash("Hier ist keine geschlossene Fläche.");
+      get().change(partDims(s, loops));
+      return;
+    }
+    case "dimrow":
+      if (s.place) {
+        const ds = rowDims(s, s.pts, p);
+        if (ds.length) get().change(ds);
+        set({ pts: [], place: false });
+        return;
+      }
+      if (s.pts.length && dist(p, s.pts[s.pts.length - 1]!) < 1e-9) return;
+      set({ pts: [...s.pts, p] });
+      return;
     case "mat": {
       const inside = (l: P[][]) => l.reduce((k, loop) => k + (inPoly(raw, loop) ? 1 : 0), 0) % 2 === 1;
       const ex = [...s.doc.ents].reverse().find((x) => x.t === "hatch" && inside(x.loops));
-      if (ex && ex.t === "hatch") return set({ matDraft: { loops: ex.loops, id: ex.id } });
+      if (ex && ex.t === "hatch") return set({ matDraft: { loops: ex.loops, id: ex.id, seed: ex.seed ?? raw } });
       const loops = findRegion(s.doc, raw, scaleOf(s));
       if (!loops) return get().flash("Hier ist keine geschlossene Fläche. Prüfe, ob die Kanten sich treffen.");
-      set({ matDraft: { loops } });
+      set({ matDraft: { loops, seed: raw } });
       return;
     }
     case "vlabel": {
@@ -648,9 +827,9 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       return;
     }
     case "extend": {
-      const e = hit((x) => x.t === "line");
+      const e = hit((x) => x.t === "line" || x.t === "arc");
       if (!e) return;
-      const r = extend(s.doc, e, raw);
+      const r = e.t === "arc" ? extendArc(s.doc, e, raw) : extend(s.doc, e, raw);
       if (r) get().update([r]);
       else get().flash("Keine Kante in Verlängerung gefunden.");
       return;
@@ -671,8 +850,8 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       return;
     case "fillet":
     case "chamfer": {
-      let e = hit((x) => x.t === "line" || x.t === "poly");
-      if (!e) return get().flash("Tippe auf eine Linie.");
+      let e = hit((x) => x.t === "line" || x.t === "poly" || (s.tool === "fillet" && (x.t === "arc" || x.t === "circle")));
+      if (!e) return get().flash(s.tool === "fillet" ? "Tippe auf eine Linie, einen Bogen oder Kreis." : "Tippe auf eine Linie.");
       if (e.t === "poly") {
         const parts = explode(e);
         get().change(parts, [e.id]);
@@ -683,6 +862,19 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       const cur = get();
       if (!cur.picks.length) return set({ picks: [{ id: e.id, q: raw }] });
       const l1 = cur.doc.ents.find((x) => x.id === cur.picks[0]!.id);
+      const roundable = (x?: Ent): x is LineEnt | Extract<Ent, { t: "arc" | "circle" }> => !!x && (x.t === "line" || x.t === "arc" || x.t === "circle");
+      if (s.tool === "fillet" && roundable(l1) && roundable(e) && l1.id !== e.id && (l1.t !== "line" || e.t !== "line")) {
+        const rr = filletCurved(l1, cur.picks[0]!.q, e, raw, o.filletR);
+        if (typeof rr === "string") get().flash(rr);
+        else {
+          const [n1, n2, arc] = rr as [Ent, Ent, Ent];
+          const st3 = get();
+          const m = new Map([[n1.id, n1], [n2.id, n2]]);
+          get().commit({ ...st3.doc, ents: [...st3.doc.ents.map((x) => m.get(x.id) ?? x), arc] });
+        }
+        set({ picks: [] });
+        return;
+      }
       if (!l1 || l1.t !== "line" || l1.id === e.id || e.t !== "line") {
         set({ picks: [{ id: e.id, q: raw }] });
         return;
@@ -730,7 +922,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
     case "hatch": {
       const loops = findRegion(s.doc, raw, scaleOf(s));
       if (!loops) return get().flash("Hier ist keine geschlossene Fläche. Prüfe, ob die Kanten sich treffen.");
-      get().change([hatchFor(s, loops)]);
+      get().change([hatchFor(s, loops, raw)]);
       return;
     }
     default:
@@ -881,6 +1073,16 @@ export function prompt(s: ToolState): string {
       return "Auf die Stelle für den Text tippen, oder auf einen Text zum Ändern";
     case "mat":
       return "In eine Schnittfläche tippen: Werkstoff, Schraffur und Beschriftung";
+    case "pos":
+      return n ? "Stelle für die Nummer tippen" : "In das Teil tippen, auf das die Positionsnummer zeigt";
+    case "fast":
+      return n ? "Richtung tippen (ins Material)" : "Punkt an der Oberfläche tippen";
+    case "grain":
+      return n ? "Ende des Richtungspfeils tippen" : "Anfang des Richtungspfeils tippen";
+    case "dimpart":
+      return "In ein Teil tippen: Länge und Breite werden bemaßt";
+    case "dimrow":
+      return s.place ? "Lage der Maßlinie tippen" : n < 2 ? "Punkte der Maßkette nacheinander tippen" : `${n} Punkte. Weitere tippen oder „Fertig“`;
     case "vlabel":
       return "In eine Ansicht tippen, die Bezeichnung kommt darunter";
     case "leader":

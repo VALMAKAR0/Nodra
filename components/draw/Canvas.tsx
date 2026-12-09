@@ -4,10 +4,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { add, angN, angOf, dist, keyPoints, mirror as mirrorEnt, polar, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
 import { cachedPrims, boxSelect, hitTest } from "@/lib/draw/ops";
 import { primPath } from "@/lib/draw/export";
-import { fromPaper, frameLines, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
+import { fromPaper, frameLines, hatchLabelGrips, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
 import { SNAP_LABEL, snap, type SnapResult } from "@/lib/draw/snap";
 import { isGeo, layerOf, type DrawingDoc, type Ent, type P } from "@/lib/draw/types";
-import { makeDim, NEEDS_SEL, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
+import { fastFrom, makeDim, NEEDS_SEL, nextPos, rowDims, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
 
 const ACC = "var(--color-accent)";
 
@@ -91,6 +91,25 @@ function grips(doc: DrawingDoc, sel: string[]): Grip[] {
       case "bom":
         out.push({ id: e.id, key: "p", p: e.p });
         break;
+      case "hatch":
+        for (const g of hatchLabelGrips(e, doc.sheet)) out.push({ id: e.id, key: g.key, p: g.p });
+        break;
+      case "pos":
+        out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        break;
+      case "fast": {
+        out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        if (e.lp) out.push({ id: e.id, key: "lp", p: e.lp });
+        else {
+          const xf = sheetXf(doc.sheet);
+          const u = [(e.b[0] - e.a[0]) / e.L, (e.b[1] - e.a[1]) / e.L];
+          out.push({ id: e.id, key: "lp", p: [e.a[0] + (-u[0]! * 8 - u[1]! * 6) / xf.s, e.a[1] + (-u[1]! * 8 + u[0]! * 6) / xf.s] });
+        }
+        break;
+      }
+      case "grain":
+        out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        break;
     }
   }
   return out;
@@ -121,6 +140,26 @@ function applyGrip(e: Ent, key: string, p: P): Ent {
       return key === "a" ? { ...e, a: p } : { ...e, b: p };
     case "bom":
       return { ...e, p };
+    case "hatch": {
+      if (!key.startsWith("lp:") || !e.mat) return e;
+      const k = key.slice(3) as "main" | "coat" | "e1" | "e2";
+      return { ...e, mat: { ...e.mat, lp: { ...e.mat.lp, [k]: p } } };
+    }
+    case "pos":
+      return key === "a" ? { ...e, a: p } : { ...e, b: p };
+    case "fast": {
+      if (key === "lp") return { ...e, lp: p };
+      if (key === "a") {
+        const d: P = [e.b[0] - e.a[0], e.b[1] - e.a[1]];
+        return { ...e, a: p, b: [p[0] + d[0], p[1] + d[1]], ...(e.lp ? { lp: [e.lp[0] + p[0] - e.a[0], e.lp[1] + p[1] - e.a[1]] as P } : {}) };
+      }
+      const dx = p[0] - e.a[0];
+      const dy = p[1] - e.a[1];
+      const l = Math.hypot(dx, dy);
+      return l < 1e-9 ? e : { ...e, b: [e.a[0] + (dx / l) * e.L, e.a[1] + (dy / l) * e.L] };
+    }
+    case "grain":
+      return key === "a" ? { ...e, a: p } : { ...e, b: p };
     default:
       return e;
   }
@@ -187,6 +226,18 @@ function preview(s: ToolState, cur: P): Ent[] {
         return [{ id: "pv", t: "sect", a, b, lab: "?", side }];
       }
       return [];
+    case "pos":
+      return pts.length ? [{ id: "pv", t: "pos", a: pts[0]!, b: cur, n: nextPos(s.doc) }] : [];
+    case "fast": {
+      if (!pts.length) return [];
+      const e = fastFrom(s, pts[0]!, cur);
+      return e ? [{ ...e, id: "pv" }] : [];
+    }
+    case "grain":
+      return pts.length && dist(cur, pts[0]!) > 1e-6 ? [{ id: "pv", t: "grain", a: pts[0]!, b: cur, face: o.grainFace }] : [];
+    case "dimrow":
+      if (s.place) return rowDims(s, pts, cur).map((e, i) => ({ ...e, id: "pv" + i }));
+      return pts.length ? [{ id: "pv", t: "poly", pts: [...pts, cur], closed: false, lt: "hilfs" }] : [];
     case "xline": {
       const ang = o.xmode === "h" ? 0 : o.xmode === "v" ? Math.PI / 2 : o.xmode === "45" ? Math.PI / 4 : (3 * Math.PI) / 4;
       return [{ id: "pv", t: "xline", p: cur, ang }];
@@ -352,7 +403,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     const raw = toModel(sx, sy);
     const usesObj = s.tool !== "select" || press.current?.mode === "grip" || press.current?.mode === "drag";
     if (!usesObj) return { p: raw, kind: "free", guides: [] };
-    const sheetPick = ["trim", "erase", "extend", "cmark", "hatch", "mat", "vlabel"].includes(s.tool) || (["dimd", "dimr"].includes(s.tool) && !s.picks.length) || (s.tool === "dima" && s.picks.length < 2) || (["offset", "fillet", "chamfer"].includes(s.tool));
+    const sheetPick = ["trim", "erase", "extend", "cmark", "hatch", "mat", "vlabel", "dimpart"].includes(s.tool) || (["dimd", "dimr"].includes(s.tool) && !s.picks.length) || (s.tool === "dima" && s.picks.length < 2) || (["offset", "fillet", "chamfer"].includes(s.tool));
     if (sheetPick || (NEEDS_SEL.includes(s.tool) && s.phase === "pick")) return { p: raw, kind: "free", guides: [] };
     const dir = ["line", "poly", "move", "copy", "mirror", "sect", "rotate", "leader", "measure"].includes(s.tool) || (s.tool === "dim" && s.pts.length === 1 && !s.chain);
     const k = view.z * xf.s;
@@ -806,6 +857,13 @@ function SnapMarker({ kind, x, y }: { kind: string; x: number; y: number }) {
         <g {...common}>
           <line x1={x - s} y1={y + s} x2={x + s} y2={y + s} />
           <line x1={x} y1={y + s} x2={x} y2={y - s} />
+        </g>
+      );
+    case "tan":
+      return (
+        <g {...common}>
+          <circle cx={x} cy={y} r={s - 1} />
+          <line x1={x - s - 2} y1={y - s + 1} x2={x + s + 2} y2={y - s + 1} />
         </g>
       );
     case "near":

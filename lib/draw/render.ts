@@ -1,9 +1,9 @@
-import { add, angN, angOf, arcPts, dist, dot, fmtNum, mul, norm, onArc, perp, polar, rot, sub, sweep, TAU } from "./geom";
+import { add, angN, angOf, arcPts, dist, dot, fmtNum, inLoops, mid, mul, norm, onArc, perp, polar, rot, sub, sweep, TAU } from "./geom";
 import { dashRuns, ISO_PATTERN } from "./dash";
 import { hatchLines } from "./hatch";
-import { coatLabel, edgeLabel, mainLabel, panelFrame, type Frame } from "./material";
+import { coatLabel, edgeLabel, fastLabel, mainLabel, panelFrame, type Frame } from "./material";
 import { textStrokes, textWidth } from "./text";
-import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type LeaderEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
+import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type FastEnt, type GrainEnt, type HatchEnt, type LeaderEnt, type PosEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
 
 /** breaks: Punktindizes, an denen ein neuer Teilzug beginnt (gestrichelte Linien) */
 export type Prim = { pts: number[]; w: number; dash?: number[]; breaks?: number[]; fill?: boolean; closed?: boolean; hl?: boolean };
@@ -416,77 +416,145 @@ function specialHatch(f: Frame, pat: "glas" | "daemm"): P[][] {
   return out;
 }
 
-function renderHatch(o: Out, xf: Xf, sh: Sheet, e: Extract<Ent, { t: "hatch" }>) {
-  const W = widths(sh.group);
-  const loops = e.loops.map((l) => l.map((p) => up(xf, p)));
+const down = (xf: Xf, q: P): P => [(q[0] - xf.ox) / xf.s, (q[1] - xf.oy) / xf.s];
+
+type HatchLayout = {
+  f: Frame;
+  at: (u: number, v: number) => P;
+  main: { text: string; th: number; inside: boolean; c: P; A?: P; B?: P; dir: number };
+  coat?: { lines: [P, P][]; strips: { c: P; hw: number; hh: number }[]; A: P; B: P; dir: number; text: string };
+  edges: { key: "e1" | "e2"; A: P; B: P; dir: number; text: string }[];
+};
+
+/** Lage aller Werkstoff-Hinweise auf dem Blatt (Blatt-mm, y nach oben). Verschobene Hinweise stehen in mat.lp (Modell-mm). */
+function hatchLayout(xf: Xf, sh: Sheet, e: HatchEnt): HatchLayout | null {
   const m = e.mat;
-  const f = m || e.pat === "glas" || e.pat === "daemm" ? panelFrame(loops) : null;
-  let lines = (e.pat === "glas" || e.pat === "daemm") && f ? specialHatch(f, e.pat) : hatchLines(loops, e.ang, e.sp, e.free, e.id);
-  if (!m || !f || m.label === "aus") {
-    for (const ln of lines) o.path(ln, W.schmal);
-    return;
-  }
+  if (!m || m.label === "aus") return null;
+  const loops = e.loops.map((l) => l.map((p) => up(xf, p)));
+  const f = panelFrame(loops);
+  if (!f) return null;
   const at = (u: number, v: number): P => [f.c[0] + f.u[0] * u + f.v[0] * v, f.c[1] + f.u[1] * u + f.v[1] * v];
   const hl = f.len / 2;
   const ht = f.thick / 2;
-  const angU = Math.atan2(f.u[1], f.u[0]);
-  const tdeg = readable(angU);
-  const trad = (tdeg * Math.PI) / 180;
   const th0 = sh.style.textH;
-  const main = mainLabel(m);
   const side = m.lside === 2 ? -1 : 1;
   // Hinweise nach außen führen: bei stehenden Teilen zur Seite, sonst nach links
   const outDir = (sg: number) => (Math.abs(f.v[0]) > Math.abs(f.v[1]) ? Math.sign(f.v[0] * sg) || 1 : -1);
-  // Kurzzeichen in den Schnitt, wenn es hineinpasst, sonst Hinweislinie mit Punkt
+  const lp = m.lp ?? {};
+  const text = mainLabel(m);
   const mfb = m.coat?.t === "mfb";
-  // bei MFB braucht es Platz für die Begleitlinien über bzw. unter dem Kurzzeichen
-  let th = Math.min(th0, f.thick - (mfb ? 2.6 : 1.2));
-  const fitsIn = th >= 1.8 && textWidth(main, th) <= f.len - 4;
-  const box = (c: P, w: number, h: number) => {
-    lines = cutBox(lines, c, trad, w / 2 + 0.8, h / 2 + 0.6);
-  };
-  const mfbLines = (c: P, w: number, h: number) => {
-    if (!mfb) return;
-    const tu: P = [Math.cos(trad), Math.sin(trad)];
-    const tv: P = [-tu[1], tu[0]];
-    const sides = m.coat!.side;
-    for (const sg of sides === 3 ? [1, -1] : [sides === 1 ? 1 : -1]) {
-      const sgn = dot(tv, f.v) >= 0 ? sg : -sg;
-      const mid = add(c, mul(tv, sgn * (fitsIn ? Math.min(h / 2 + 0.6, ht - 0.45) : h / 2 + 0.6)));
-      o.path([add(mid, mul(tu, -w / 2)), add(mid, mul(tu, w / 2))], W.schmal);
+  const dirOf = (A: P, B: P, d: number) => (Math.abs(B[0] - A[0]) > 0.5 ? Math.sign(B[0] - A[0]) : d);
+  let main: HatchLayout["main"];
+  const thIn = Math.min(th0, f.thick - (mfb ? 2.6 : 1.2));
+  const fitsIn = thIn >= 1.8 && textWidth(text, thIn) <= f.len - 4;
+  if (lp.main) {
+    const B = up(xf, lp.main);
+    const inside = inLoops(B, loops) && fitsIn;
+    if (inside) main = { text, th: thIn, inside, c: B, dir: 1 };
+    else {
+      const A = at(-hl * 0.35, 0);
+      main = { text, th: th0, inside: false, c: B, A, B, dir: dirOf(A, B, -1) };
     }
-  };
-  if (fitsIn) {
-    const w = textWidth(main, th);
-    const c = at(m.kind === "platte" && m.coat && !mfb ? -Math.min(hl * 0.4, w) : 0, 0);
-    box(c, w, th);
-    o.text(main, c, th, tdeg, "c", "mid");
-    mfbLines(c, w, th);
+  } else if (fitsIn) {
+    const w = textWidth(text, thIn);
+    main = { text, th: thIn, inside: true, c: at(m.kind === "platte" && m.coat && !mfb ? -Math.min(hl * 0.4, w) : 0, 0), dir: 1 };
   } else {
-    th = th0;
     const A = at(-hl * 0.35, 0);
     const dx = outDir(side);
     const B = add(at(-hl * 0.35, side * (ht + 6)), [3 * dx, 0]);
-    drawLeader(o, sh, A, B, main, "dot", dx);
-    const w = textWidth(main, th);
-    mfbLines([dx < 0 ? B[0] - 1 - w / 2 - 1 : B[0] + 1 + w / 2, B[1] + 0.8 + th / 2], w, th);
+    main = { text, th: th0, inside: false, c: B, A, B, dir: dx };
   }
-  // Beschichtung nachträglich (Furnier, HPL): Linie 30 mm, 1 mm von der Außenkante, Schraffur dort ausgespart
+  let coat: HatchLayout["coat"];
   const c = m.coat;
   if (c && c.t !== "mfb") {
     const off = Math.min(1, f.thick * 0.25);
     const L = Math.min(30, f.len - 4);
-    const u0 = Math.min(hl - L / 2 - 2, hl * 0.3);
+    // überfurnierte Kante: Linie läuft bis über die Kante
+    const endSg = m.edge?.ends === 2 ? -1 : 1;
+    const u0 = c.over ? endSg * (hl - L / 2) : Math.min(hl - L / 2 - 2, hl * 0.3);
     const sides = c.side === 3 ? [1, -1] : [c.side === 1 ? 1 : -1];
+    const lines: [P, P][] = [];
+    const strips: { c: P; hw: number; hh: number }[] = [];
     for (const sg of sides) {
-      lines = cutBox(lines, at(u0, sg * (ht - off / 2)), angU, L / 2, off / 2);
-      o.path([at(u0 - L / 2, sg * (ht - off)), at(u0 + L / 2, sg * (ht - off))], W.schmal);
+      strips.push({ c: at(u0, sg * (ht - off / 2)), hw: L / 2, hh: off / 2 });
+      lines.push([at(u0 - L / 2, sg * (ht - off)), at(u0 + L / 2, sg * (ht - off))]);
     }
     const sg0 = sides[0]!;
     const A = at(u0 - L / 4, sg0 * (ht - off));
     const dx = outDir(sg0);
-    const B = add(at(u0 - L / 4, sg0 * (ht + 6)), [3 * dx, 0]);
-    drawLeader(o, sh, A, B, coatLabel(c), "none", dx);
+    const B = lp.coat ? up(xf, lp.coat) : add(at(u0 - L / 4, sg0 * (ht + 6)), [3 * dx, 0]);
+    coat = { lines, strips, A, B, dir: lp.coat ? dirOf(A, B, dx) : dx, text: coatLabel(c) };
+  }
+  const edges: HatchLayout["edges"] = [];
+  const ed = m.edge;
+  if (ed) {
+    const txt = edgeLabel(ed);
+    const ends = ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1];
+    for (const en of ends) {
+      const key = en === 1 ? "e1" : "e2";
+      const A = at(en * hl, ht * 0.3);
+      const q = lp[key];
+      const B = q ? up(xf, q) : at(en * (hl + 6), ht + 9);
+      edges.push({ key, A, B, dir: dirOf(A, B, 1), text: txt });
+    }
+  }
+  return { f, at, main, coat, edges };
+}
+
+/** Griffe für verschiebbare Werkstoff-Hinweise, in Modell-mm */
+export function hatchLabelGrips(e: HatchEnt, sh: Sheet): { key: string; p: P }[] {
+  const xf = sheetXf(sh);
+  const L = hatchLayout(xf, sh, e);
+  if (!L) return [];
+  const out = [{ key: "lp:main", p: down(xf, L.main.c) }];
+  if (L.coat) out.push({ key: "lp:coat", p: down(xf, L.coat.B) });
+  for (const x of L.edges) out.push({ key: "lp:" + x.key, p: down(xf, x.B) });
+  return out;
+}
+
+function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
+  const W = widths(sh.group);
+  const loops = e.loops.map((l) => l.map((p) => up(xf, p)));
+  const special = e.pat === "glas" || e.pat === "daemm";
+  const fs = special ? panelFrame(loops) : null;
+  let lines = special && fs ? specialHatch(fs, e.pat as "glas" | "daemm") : hatchLines(loops, e.ang, e.sp, e.free, e.id);
+  const L = hatchLayout(xf, sh, e);
+  const m = e.mat;
+  if (!L || !m) {
+    for (const ln of lines) o.path(ln, W.schmal);
+    return;
+  }
+  const { f, at } = L;
+  const hl = f.len / 2;
+  const ht = f.thick / 2;
+  const angU = Math.atan2(f.u[1], f.u[0]);
+  const tdeg = L.main.inside ? readable(angU) : 0;
+  const trad = (tdeg * Math.PI) / 180;
+  const mn = L.main;
+  const w = textWidth(mn.text, mn.th);
+  const mfbLines = (c: P) => {
+    if (m.coat?.t !== "mfb") return;
+    const tu: P = [Math.cos(trad), Math.sin(trad)];
+    const tv: P = [-tu[1], tu[0]];
+    const sides = m.coat.side;
+    for (const sg of sides === 3 ? [1, -1] : [sides === 1 ? 1 : -1]) {
+      const sgn = dot(tv, f.v) >= 0 ? sg : -sg;
+      const mid = add(c, mul(tv, sgn * (mn.inside ? Math.min(mn.th / 2 + 0.6, ht - 0.45) : mn.th / 2 + 0.6)));
+      o.path([add(mid, mul(tu, -w / 2)), add(mid, mul(tu, w / 2))], W.schmal);
+    }
+  };
+  if (mn.inside) {
+    lines = cutBox(lines, mn.c, trad, w / 2 + 0.8, mn.th / 2 + 0.6);
+    o.text(mn.text, mn.c, mn.th, tdeg, "c", "mid");
+    mfbLines(mn.c);
+  } else if (mn.A && mn.B) {
+    drawLeader(o, sh, mn.A, mn.B, mn.text, "dot", mn.dir);
+    mfbLines([mn.dir < 0 ? mn.B[0] - 1 - w / 2 - 1 : mn.B[0] + 1 + w / 2, mn.B[1] + 0.8 + mn.th / 2]);
+  }
+  if (L.coat) {
+    for (const st of L.coat.strips) lines = cutBox(lines, st.c, angU, st.hw, st.hh);
+    for (const ln of L.coat.lines) o.path(ln, W.schmal);
+    drawLeader(o, sh, L.coat.A, L.coat.B, L.coat.text, "none", L.coat.dir);
   }
   for (const ln of lines) o.path(ln, W.schmal);
   // Mittellage bei Tischler- und Stäbchenplatte: Kreuz (Hirnholz) oder Pfeil (längs)
@@ -497,25 +565,63 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: Extract<Ent, { t: "hatch" }>)
       o.path([add(c, [-s, -s]), add(c, [s, s])], W.schmal);
       o.path([add(c, [-s, s]), add(c, [s, -s])], W.schmal);
     } else {
-      const L = Math.min(f.len * 0.15, 8);
-      const a = add(c, mul(f.u, -L / 2));
-      const b = add(c, mul(f.u, L / 2));
+      const Lk = Math.min(f.len * 0.15, 8);
+      const a = add(c, mul(f.u, -Lk / 2));
+      const b = add(c, mul(f.u, Lk / 2));
       o.path([a, b], W.schmal);
-      o.arrow(b, f.u, Math.min(2, L / 3));
-      o.arrow(a, mul(f.u, -1), Math.min(2, L / 3));
+      o.arrow(b, f.u, Math.min(2, Lk / 3));
+      o.arrow(a, mul(f.u, -1), Math.min(2, Lk / 3));
     }
   }
-  // Kanten: Hinweislinie mit Pfeil an die Stirnseite
-  const ed = m.edge;
-  if (ed) {
-    const txt = edgeLabel(ed);
-    const ends = ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1];
-    for (const en of ends) {
-      const A = at(en * hl, ht * 0.3);
-      const B = at(en * (hl + 6), ht + 9);
-      const dx = B[0] - A[0];
-      drawLeader(o, sh, A, B, txt, "arrow", Math.abs(dx) > 0.5 ? Math.sign(dx) : 1);
-    }
+  for (const x of L.edges) drawLeader(o, sh, x.A, x.B, x.text, "arrow", x.dir);
+}
+
+/** Positionsnummer: Hinweislinie mit Punkt im Teil, Nummer im Kreis (DIN ISO 6433) */
+function renderPos(o: Out, xf: Xf, sh: Sheet, e: PosEnt) {
+  const W = widths(sh.group);
+  const A = up(xf, e.a);
+  const B = up(xf, e.b);
+  const th = Math.max(5, sh.style.textH * 1.4);
+  const r = th * 0.95;
+  const d = dist(A, B);
+  if (d > r + 0.3) o.path([A, add(B, mul(norm(sub(A, B)), r))], W.schmal);
+  o.path(arcPts(A, 0.6, 0, TAU, 0.02), 0.05, { closed: true, fill: true });
+  o.path(arcPts(B, r, 0, TAU, 0.02), W.schmal, { closed: true });
+  o.text(String(e.n), B, th, 0, "c", "mid");
+}
+
+/** Verbindungsmittel nach DIN 919: Strichpunktlinie, beginnt kurz vor dem Werkstück, so lang wie das Teil */
+function renderFast(o: Out, xf: Xf, sh: Sheet, e: FastEnt) {
+  const W = widths(sh.group);
+  const A = up(xf, e.a);
+  const B = up(xf, e.b);
+  if (dist(A, B) < 0.05) return;
+  const u = norm(sub(B, A));
+  o.path([sub(A, mul(u, 2)), B], W.schmal, { dash: { pat: ISO_PATTERN.mittel, k: sh.style.dashScale } });
+  const text = fastLabel(e);
+  const M = mid(A, B);
+  // Hinweis standardmäßig außerhalb des Werkstücks: entgegen der Einschraubrichtung und seitlich
+  const Lp = e.lp ? up(xf, e.lp) : add(A, add(mul(u, -8), mul(perp(u), 6)));
+  drawLeader(o, sh, M, Lp, text, "none", Lp[0] >= M[0] ? 1 : -1);
+}
+
+/** Furnier- bzw. Faserrichtung in der Ansicht: Doppelpfeil, Rückseite gestrichelt */
+function renderGrain(o: Out, xf: Xf, sh: Sheet, e: GrainEnt) {
+  const W = widths(sh.group);
+  const A = up(xf, e.a);
+  const B = up(xf, e.b);
+  const L = dist(A, B);
+  if (L < 1) return;
+  const u = norm(sub(B, A));
+  const al = Math.min(3, L / 4);
+  if (e.face === "unten") o.path([A, B], W.schmal, { dash: { pat: ISO_PATTERN.verdeckt, k: sh.style.dashScale } });
+  else o.path([A, B], W.schmal);
+  o.arrow(B, u, al);
+  o.arrow(A, mul(u, -1), al);
+  if (e.s) {
+    const deg = readable(Math.atan2(u[1], u[0]));
+    const n = perp([Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]);
+    o.text(e.s, add(mid(A, B), mul(n, 1.2)), sh.style.textH * 0.8, deg, "c");
   }
 }
 
@@ -625,6 +731,15 @@ export function entPrims(e: Ent, xf: Xf, sh: Sheet): Prim[] {
       break;
     case "hatch":
       renderHatch(o, xf, sh, e);
+      break;
+    case "pos":
+      renderPos(o, xf, sh, e);
+      break;
+    case "fast":
+      renderFast(o, xf, sh, e);
+      break;
+    case "grain":
+      renderGrain(o, xf, sh, e);
       break;
   }
   return o.prims;

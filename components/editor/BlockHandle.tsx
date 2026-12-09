@@ -1,5 +1,6 @@
 "use client";
 
+import { useBack } from "@/lib/back";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
@@ -117,6 +118,11 @@ export function BlockHandle({ editor, wrap }: Props) {
       w.removeEventListener("pointerleave", onLeave);
     };
   }, [wrap, blocks, menu, editor]);
+
+  useBack(!!menu, () => {
+    setMenu(null);
+    return true;
+  });
 
   useEffect(() => {
     if (!menu) return;

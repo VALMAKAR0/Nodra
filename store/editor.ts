@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import type { Editor } from "@tiptap/react";
 
-export type ImageTarget = { pos: number; att: string };
+/** onDone: Bild außerhalb des Texteditors (z. B. Aufgabe der Zeichnung), bekommt die neue Anhang-ID */
+export type ImageTarget = { pos: number; att: string; onDone?: (id: string) => void };
 
 export type DrawTarget = { pos: number; id: string };
 

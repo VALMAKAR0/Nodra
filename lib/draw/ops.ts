@@ -118,6 +118,56 @@ export function boxSelect(doc: DrawingDoc, r: [number, number, number, number], 
   return ids;
 }
 
+function inPolyXY(x: number, y: number, poly: number[]) {
+  let c = false;
+  const n = poly.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = poly[2 * i]!, yi = poly[2 * i + 1]!, xj = poly[2 * j]!, yj = poly[2 * j + 1]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+
+function segSeg(ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number) {
+  const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  const d3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+  const d4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+/** Freihand-Auswahl (Lasso), poly in Blatt-mm wie die Prims; touch: Berühren reicht */
+export function lassoSelect(doc: DrawingDoc, poly: number[], touch: boolean): string[] {
+  if (poly.length < 6) return [];
+  const xf = sheetXf(doc.sheet);
+  const ids: string[] = [];
+  const n = poly.length / 2;
+  for (const e of doc.ents) {
+    if (!doc.layers[layerOf(e)].visible) continue;
+    const prims = cachedPrims(e, xf, doc);
+    let allIn = true;
+    let any = false;
+    for (const p of prims) {
+      const a = p.pts;
+      for (let i = 0; i + 1 < a.length; i += 2) {
+        if (inPolyXY(a[i]!, a[i + 1]!, poly)) any = true;
+        else allIn = false;
+      }
+      if (touch && !any)
+        for (let i = 0; i + 3 < a.length && !any; i += 2)
+          for (let k = 0; k < n; k++) {
+            const k2 = (k + 1) % n;
+            if (segSeg(a[i]!, a[i + 1]!, a[i + 2]!, a[i + 3]!, poly[2 * k]!, poly[2 * k + 1]!, poly[2 * k2]!, poly[2 * k2 + 1]!)) {
+              any = true;
+              break;
+            }
+          }
+    }
+    if (prims.length && (touch ? any : allIn)) ids.push(e.id);
+  }
+  return ids;
+}
+
 function cutters(doc: DrawingDoc, skip: string): Curve[] {
   const out: Curve[] = [];
   for (const e of doc.ents) {
@@ -304,7 +354,7 @@ export function corner(l1: LineEnt, q1: P, l2: LineEnt, q2: P, r: number, mode: 
     { ...l1, a: E1, b: T1 },
     { ...l2, a: E2, b: T2 },
   ];
-  if (mode === "chamfer") out.push({ id: eid(), t: "line", a: T1, b: T2, lt: l1.lt });
+  if (mode === "chamfer") out.push({ id: eid(), t: "line", a: T1, b: T2, lt: l1.lt, ch: true });
   else {
     const bis = norm(add(u1, u2));
     const C = add(X, mul(bis, r / Math.sin(th / 2)));

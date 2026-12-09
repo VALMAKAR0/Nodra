@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { iconBtn } from "./styles";
+import { useBack } from "@/lib/back";
 
 type Props = {
   title: string;
@@ -19,6 +20,10 @@ export function Dialog({ title, onClose, children, footer, size = "md" }: Props)
 
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  useBack(true, () => {
+    closeRef.current();
+    return true;
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

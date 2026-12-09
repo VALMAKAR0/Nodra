@@ -26,18 +26,70 @@ import { useUpdate } from "@/lib/update";
 import { usePageIndexSync } from "@/lib/pageIndex";
 import { backfillIndex } from "@/lib/indexer";
 import { UpdateBanner, UpdateDialog } from "@/components/UpdateUi";
+import { installBack, runBack, setBackFallback, useBack } from "@/lib/back";
+import { useEditorStore } from "@/store/editor";
 
 export function Shell() {
   const { view, dialog, theme, setTheme, setDialog, setSidebarCollapsed, setSpellcheck } = useUi();
   const { active } = useWorkspaces();
   usePwaSetup();
   usePageIndexSync();
+  const panel = useUi((s) => s.panel);
+  const sidebarOpen = useUi((s) => s.sidebarOpen);
+
+  // Zurück-Geste: offene Ebenen schließen, zuletzt vorherige Ansicht
+  useEffect(() => {
+    installBack();
+    (window as unknown as { __nodraBack?: () => boolean }).__nodraBack = runBack;
+    type Loc = { view: string; pageId: string | null; folderId: string | null; tag: string | null; mode?: string };
+    const hist: Loc[] = [];
+    let restoring = false;
+    const locOf = (s: Loc): Loc => ({ view: s.view, pageId: s.pageId, folderId: s.folderId, tag: s.tag, mode: s.mode });
+    const same = (a: Loc, b: Loc) => a.view === b.view && a.pageId === b.pageId && a.folderId === b.folderId && a.tag === b.tag;
+    const unsub = useUi.subscribe((s, prev) => {
+      const a = locOf(prev as Loc);
+      const b = locOf(s as Loc);
+      if (same(a, b) || restoring) return;
+      hist.push(a);
+      if (hist.length > 50) hist.shift();
+    });
+    setBackFallback(() => {
+      const ui = useUi.getState();
+      let to = hist.pop();
+      while (to && same(to, locOf(ui as Loc))) to = hist.pop();
+      if (!to) {
+        if (ui.view === "library" && !ui.folderId && !ui.tag) return false;
+        to = { view: "library", pageId: null, folderId: null, tag: null };
+      }
+      restoring = true;
+      useUi.setState({ view: to.view as typeof ui.view, pageId: to.pageId, folderId: to.folderId, tag: to.tag, ...(to.mode ? { mode: to.mode as typeof ui.mode } : {}), sidebarOpen: false, panel: null });
+      restoring = false;
+      return true;
+    });
+    return () => {
+      unsub();
+      setBackFallback(null);
+    };
+  }, []);
+  useBack(!!dialog, () => {
+    if (useUi.getState().dialog === "imageEdit") useEditorStore.getState().setImageEdit(null);
+    setDialog(null);
+    return true;
+  });
+  useBack(!!panel, () => {
+    useUi.getState().setPanel(null);
+    return true;
+  });
+  useBack(sidebarOpen, () => {
+    useUi.getState().setSidebarOpen(false);
+    return true;
+  });
 
   useEffect(() => {
     const done = () => {
       const el = document.getElementById("nodra-splash");
       if (!el) return;
-      const wait = Math.max(0, 1050 - performance.now());
+      const wait = Math.max(0, 1350 - performance.now());
       setTimeout(() => el.classList.add("is-done"), wait);
     };
     void ensureSeed()

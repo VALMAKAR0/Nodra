@@ -1,8 +1,9 @@
 "use client";
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { add, angN, angOf, dist, keyPoints, mirror as mirrorEnt, polar, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
-import { cachedPrims, boxSelect, hitTest } from "@/lib/draw/ops";
+import { cachedPrims, boxSelect, hitTest, lassoSelect } from "@/lib/draw/ops";
 import { primPath } from "@/lib/draw/export";
 import { fastLabelPoint, fromPaper, frameLines, hatchLabelGrips, titleFields, type TitleField, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
 import { SNAP_LABEL, snap, type SnapResult } from "@/lib/draw/snap";
@@ -294,6 +295,7 @@ type Press = {
   base?: P;
   view0?: { x: number; y: number };
   additive?: boolean;
+  lasso?: number[];
 };
 
 export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
@@ -304,7 +306,10 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [cur, setCur] = useState<{ snap: SnapResult; sx: number; sy: number; type: string } | null>(null);
   const [hover, setHover] = useState<string | null>(null);
-  const [boxSel, setBoxSel] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [boxSel, setBoxSel] = useState<{ x0: number; y0: number; x1: number; y1: number; lasso?: number[] } | null>(null);
+  const beh = useDraw((s) => s.beh);
+  const s0 = { beh };
+  const boxTouch = (b: { x0: number; x1: number }) => (beh.box === "touch" ? true : beh.box === "inside" ? false : b.x1 < b.x0);
   const [live, setLive] = useState<{ ents: Ent[]; hide: Set<string> } | null>(null);
   const [touchActive, setTouchActive] = useState(false);
   const [tbEdit, setTbEdit] = useState<TitleField | null>(null);
@@ -445,10 +450,12 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     dwellRef.current = {
       p,
       timer: setTimeout(() => {
-        if (acq.current.some((q) => dist(q, p) < 1e-9)) return;
-        acq.current = [...acq.current.slice(-4), p];
+        const b = useDraw.getState().beh;
+        // nochmal auf einem gemerkten Punkt verweilen entfernt ihn
+        if (acq.current.some((q) => dist(q, p) < 1e-9)) acq.current = acq.current.filter((q) => dist(q, p) >= 1e-9);
+        else acq.current = [...acq.current, p].slice(-Math.max(1, b.trackMax));
         bump((x) => x + 1);
-      }, 450),
+      }, useDraw.getState().beh.trackMs),
     };
   };
   useEffect(() => {
@@ -586,7 +593,11 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
       }
       if (p.mode === "tap" && p.moved) p.mode = "box";
       if (p.mode === "box") {
-        setBoxSel({ x0: p.sx, y0: p.sy, x1: sx, y1: sy });
+        if (useDraw.getState().beh.shape === "lasso") {
+          const pts = (p.lasso ??= [p.sx, p.sy]);
+          if (Math.hypot(sx - pts[pts.length - 2]!, sy - pts[pts.length - 1]!) > 3) pts.push(sx, sy);
+          setBoxSel({ x0: p.sx, y0: p.sy, x1: sx, y1: sy, lasso: pts.slice() });
+        } else setBoxSel({ x0: p.sx, y0: p.sy, x1: sx, y1: sy });
         return;
       }
       if (p.mode === "grip" && p.grip && p.moved) {
@@ -629,10 +640,18 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     if (p.mode === "pan") return;
     if (p.mode === "box") {
       setBoxSel(null);
-      const a = toPaperS(p.sx, p.sy);
-      const b = toPaperS(sx, sy);
-      const r: [number, number, number, number] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
-      const ids = boxSelect(s.doc, r, sx < p.sx);
+      const bm = s.beh.box;
+      let ids: string[];
+      if (p.lasso && p.lasso.length >= 6) {
+        const poly: number[] = [];
+        for (let i = 0; i + 1 < p.lasso.length; i += 2) poly.push(...toPaperS(p.lasso[i]!, p.lasso[i + 1]!));
+        ids = lassoSelect(s.doc, poly, bm !== "inside");
+      } else {
+        const a = toPaperS(p.sx, p.sy);
+        const b = toPaperS(sx, sy);
+        const r: [number, number, number, number] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+        ids = boxSelect(s.doc, r, bm === "touch" ? true : bm === "inside" ? false : sx < p.sx);
+      }
       s.set({ sel: p.additive ? [...new Set([...s.sel, ...ids])] : ids });
       return;
     }
@@ -815,15 +834,18 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
           const q = toScreen(g.p);
           return <rect key={g.id + g.key} data-grip={g.key} x={q[0] - 5} y={q[1] - 5} width={10} height={10} fill="#fff" stroke={ACC} strokeWidth={1.5} rx={1.5} />;
         })}
-        {boxSel && (
+        {boxSel?.lasso && (
+          <polygon points={boxSel.lasso.join(" ")} fill={s0.beh.box === "inside" ? "rgba(124,58,237,.08)" : "rgba(22,163,74,.08)"} stroke={s0.beh.box === "inside" ? "#7c3aed" : "#16a34a"} strokeDasharray={s0.beh.box === "inside" ? undefined : "5 3"} data-testid="lasso" />
+        )}
+        {boxSel && !boxSel.lasso && (
           <rect
             x={Math.min(boxSel.x0, boxSel.x1)}
             y={Math.min(boxSel.y0, boxSel.y1)}
             width={Math.abs(boxSel.x1 - boxSel.x0)}
             height={Math.abs(boxSel.y1 - boxSel.y0)}
-            fill={boxSel.x1 < boxSel.x0 ? "rgba(22,163,74,.08)" : "rgba(124,58,237,.08)"}
-            stroke={boxSel.x1 < boxSel.x0 ? "#16a34a" : "#7c3aed"}
-            strokeDasharray={boxSel.x1 < boxSel.x0 ? "5 3" : undefined}
+            fill={boxTouch(boxSel) ? "rgba(22,163,74,.08)" : "rgba(124,58,237,.08)"}
+            stroke={boxTouch(boxSel) ? "#16a34a" : "#7c3aed"}
+            strokeDasharray={boxTouch(boxSel) ? "5 3" : undefined}
           />
         )}
         {scr && cur && cur.type !== "touch" && tool !== "select" && (
@@ -834,6 +856,20 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
         )}
         {marker && scr && <SnapMarker kind={marker} x={scr[0]} y={scr[1]} />}
       </svg>
+      {tool !== "select" && acq.current.length > 0 && (
+        <button
+          type="button"
+          data-testid="track-badge"
+          className="absolute left-2 top-2 inline-flex h-7 items-center gap-1.5 rounded-full border border-[#16a34a]/40 bg-surface/95 px-2.5 text-xs font-medium text-[#16a34a] shadow-sm [@media(pointer:coarse)]:h-9"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => {
+            acq.current = [];
+            bump((x) => x + 1);
+          }}
+        >
+          Spuren {acq.current.length}/{beh.trackMax} <X size={13} />
+        </button>
+      )}
       {tbEdit && <TitleInput f={tbEdit} view={view} onDone={() => setTbEdit(null)} />}
       {marker && scr && (cur?.snap.label || SNAP_LABEL[marker]) && (
         <div data-testid="snap-label" className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>

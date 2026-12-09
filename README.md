@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11.1 (V0.10 plus Knowledge Core aus V0.5 und Organisation aus V0.7). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11.2 (V0.10 plus Knowledge Core aus V0.5 und Organisation aus V0.7). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 09.12.2026 (0.11.1). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System), vorgezogen V0.10 (Technisches Zeichnen) und mit 0.11 der Knowledge Core aus V0.5 sowie die Organisation aus V0.7 (Ordner, Archiv, Suche, Filter, Command Palette). Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“ (Abschnitt „Seit 0.11.0“). Offen sind Offline-Anzeige (V0.6), Seitenverlauf (V0.7), Freihand (V0.8) und Mindmaps (V0.9). Der erste Prototyp wurde verworfen.
+**Stand:** 09.12.2026 (0.11.2). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System), vorgezogen V0.10 (Technisches Zeichnen) und mit 0.11 der Knowledge Core aus V0.5 sowie die Organisation aus V0.7 (Ordner, Archiv, Suche, Filter, Command Palette). Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“ (Abschnitt „Seit 0.11.0“). Offen sind Offline-Anzeige (V0.6), Seitenverlauf (V0.7), Freihand (V0.8) und Mindmaps (V0.9). Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -511,6 +511,24 @@ Bewusst so gelöst: Zusammenführen auf zwei frisch installierten Geräten ergib
 
 Noch nicht geprüft: Speichern unter „Dokumente/Nodra“ und Teilen in der echten APK.
 
+**Seit 0.11.2 (Beobachtungen vom 09.12.2026, der Rest steht unter „Offene Beobachtungen“):**
+- *Ecke schließen:* Eine Rundung oder Fase löschen (Entf, Radierer, Ausschneiden) führt die beiden Kanten wieder bis zur Ecke, wenn sie vorher verbunden waren. Rundungen erkennt Nodra an den tangential anschließenden Linien, Fasen am Merkmal `ch` (neu angelegte) oder, bei älteren, an gleich langen Schenkeln. Normale Kanten (Rechteck, Vieleck) bleiben offen.
+- *Linien verbinden und teilen:* Zwei Linien gleicher Art in einer Flucht, die sich am Ende berühren und an deren Stoß nichts anderes hängt, werden eine Linie (die ältere behält ihre ID). Endet eine Linie gleicher Art mitten auf einer anderen, wird diese dort geteilt, in jedem Winkel. Wird der Abzweig gelöscht, wächst sie wieder zusammen. Geprüft wird nur um geänderte Punkte, im selben Rückgängig-Schritt. Mittellinien und andere Linienarten teilen keine Kanten. Polylinien und Rechtecke bleiben ein Objekt.
+- *Auswahl:* Standard ist „berührt“: Der Rahmen muss ein Objekt nur streifen. Umschaltbar unter Auswahl auf „ganz drin“ oder „nach Richtung“ (wie bisher). Neu ist das Lasso: frei umkreisen statt Rechteck.
+- *Spurpunkte:* höchstens 3 (einstellbar 1 bis 5), Verweilzeit 0,25 bis 1 s. Nochmal auf einem grünen Kreuz verweilen entfernt es. Oben links zeigt „Spuren 2/3“ die Anzahl, Antippen löscht alle (wichtig am Tablet ohne Esc).
+- *Einstellungen bleiben:* Fang und Verhalten werden gespeichert (`nodra-draw-snap`, `nodra-draw-beh` in localStorage, je Gerät). Ecke schließen, Verbinden und Teilen sind unter Fang → Verhalten abschaltbar.
+- *Furnierlinie:* beginnt jetzt an der Kante und läuft von dort 30 mm nach innen (statt mitten im Teil). Im Werkstoff-Fenster „Ganze Länge“ oder unter Größen und Abstände Länge 0 zieht sie über das ganze Teil. „Kante überfurniert“ führt sie über angesetzte Kanten.
+- *Kanten werden gezeichnet:* Anleimer als Vollholz-Streifen mit Hirnholz-Schraffur, ABS, Melamin, HPL und Furnierkante als Linie an der Stirnseite. Wahlweise im Umriss (Standard, die Kante gehört zum gezeichneten Maß), angesetzt (außen an den Umriss) oder nur beschriftet.
+- *Aufgabe:* Fotos in der Aufgabe haben „Bearbeiten“ und öffnen den Bildeditor (Zuschneiden, Drehen, Entzerren, Dokument-Modus). Das Ergebnis ersetzt das Bild, das Original bleibt im Anhang.
+- *Zurück-Geste (Android):* schließt immer zuerst das Oberste: Menü, Fenster, Popup, Seitenleiste, Aufgabe; im Zeichner dann laufende Aktion, Werkzeug, Auswahl, Vollbild, Zeichenblatt. Danach geht es zur vorherigen Ansicht (Seite, Ordner, Bibliothek). Erst wenn nichts mehr offen ist, wird die App minimiert (nicht beendet). Dafür das offizielle Plugin `@capacitor/app` und ein Stapel in `lib/back.ts` (`useBack`).
+- *DIN-Übersicht:* Knopf „DIN“ im Zeichner. Linien, Bemaßung, Schrift, Werkstoffe und Schraffur, Verbindungsmittel und Symbole, jeweils mit der echten Engine gezeichnet, mit Normbezug und den Werten des Blatts. Rechts lassen sich die zugehörigen Größen und Abstände ändern und je Bereich auf die Norm zurücksetzen.
+- *Behoben:* Doppeltes Antippen im Linien-Werkzeug legte eine Linie der Länge 0 an, die später das Verbinden blockierte.
+- *Icon und Ladebildschirm:* Das Icon bleibt in der Form, bekommt aber einen rosa Schein unten rechts, eine feine Lichtkante, einen Schein hinter dem oberen Knoten und ein Glanzlicht. Der Ladebildschirm hat jetzt wandernde Farbschleier, ein Zeichenraster, das zur Mitte ausläuft, Kanten, die sich zeichnen, Knoten, die nacheinander aufploppen, einen Glanzstreifen, pulsierende Ringe, den Schriftzug Buchstabe für Buchstabe und „Notizen · Zeichnen · Wissen“. Er steht mindestens 1,35 s statt 1,05 s. Bei „Bewegung reduzieren“ ist alles statisch.
+
+Bewusst so gelöst: Verbinden und Teilen greifen nur bei Linien (nicht bei Polylinien) und nur bei gleicher Linienart. Bestehende Zeichnungen werden beim Öffnen nicht umgebaut, erst wenn an einer Stelle etwas geändert wird. Eine Kante „im Umriss“ verkürzt die Platte nicht, die Platte geht bis zur Trennlinie.
+
+Noch nicht geprüft: Zurück-Geste in der echten APK (im Browser über `window.__nodraBack()` getestet), Lasso mit Finger und Stift auf dem Tablet.
+
 **Ansichten benennen (Werkzeug „Benennen“, Taste B):** in eine Ansicht tippen, Bezeichnung wählen. Vorschläge: alle Schnitte der Zeichnung („Schnitt A–A“, noch nicht benutzte zuerst), Vorderansicht, Draufsicht, Seitenansichten, Rückansicht, Untersicht, Einzelheit. Die Ansicht wird aus zusammenhängenden Kanten erkannt, die Bezeichnung steht mittig darunter (5 mm hoch), unter den Maßen.
 
 **Stückliste:** Knopf in der Werkzeugleiste. Tabelle mit Pos., Menge, Benennung, Werkstoff, Maße L × B × D, Kopfzeile unten, sitzt bündig über dem Schriftfeld (180 mm breit) und lässt sich verschieben. Zu lange Einträge werden kleiner geschrieben und notfalls gekürzt.
@@ -573,6 +591,22 @@ Erst nach V1.0 entscheiden, ob React Native/Expo sich lohnt. Gemeinsamer Kern (D
 Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture, OCR, Lernmodus, Automation, Graph, Collaboration, Cloud-Sync, Plugins, API, Claude-Berechtigungsmodell u. a.) steht in [`docs/ideen-spaeter.md`](docs/ideen-spaeter.md). Das ist eine Ideensammlung, kein Arbeitsplan.
 
 ---
+
+### Offene Beobachtungen (09.12.2026)
+
+Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellbar sein, und wo möglich passt Nodra sie automatisch an. Automatik ist Standard, jeder Wert lässt sich überschreiben und zurücksetzen. Erledigt in 0.11.2: Ecke schließen, Linien verbinden und teilen, Furnierlinie ab Kante, Kanten einzeichnen, Auswahl bei Berührung, Lasso, Spurpunkte, Zurück-Geste, Aufgaben-Bilder bearbeiten, DIN-Übersicht.
+
+**0.11.3: Beschriftung, Werkstoff-Seiten, Platzierung, Tags**
+- Beschriftung nach Norm: deutlich kleiner. Hinweislinie beginnt auf der Kante und endet mitten im Text (an Kante nur Strich, in Fläche Strich mit Punkt). Furnier und Anleimer nicht ausschreiben, da eingezeichnet. Beim Furnier parallel zur Linie nur Holzart, Dicke und Faserrichtung.
+- Werkstoff und Furnier: oben, unten, links und rechts einzeln wählbar statt Sammelangabe, die gemeinten Kanten werden beim Wählen farbig eingeblendet.
+- Maße und automatische Beschriftung so platzieren, dass sie nicht auf dem Werkstoff liegen oder auf etwas Falsches zeigen.
+- Tags verwalten: umbenennen, löschen, zusammenführen, Farbe, Übersicht mit Anzahl, dazu Sortieren und Suchen nach Tags.
+
+**0.12: Verbinder, Verleimen, Layer, Tutorial** (die KI-Funktionen aus V0.12 folgen danach)
+- Verbinder so detailliert wie Werkstoffe (Länge, Ø, bei Dübeln die Luft). Nodra erkennt Stoßkanten zwischen zwei Teilen und setzt mittig. Die Art bestimmt, wo ein Verbinder hin darf (verdeckter Flachdübel, Schraube nur von einer Seite, nicht mitten ins Vollholz).
+- Verleimen: Striche an der Leimkante nach Norm. Die genaue Darstellung muss noch belegt werden.
+- Layer deutlich feiner: Beschriftung, Werkstoff-Hinweise, Furnier, Anleimer, Verbinder, Positionsnummern, Maße getrennt, je sichtbar, druckbar, sperrbar.
+- Willkommensseite mit Tutorial für Freihand und Zeichnen (Fang, Spurpunkte, Werkstoff, Verbinder, Bemaßung).
 
 ### Entscheidungen bisher
 

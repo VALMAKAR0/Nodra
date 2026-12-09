@@ -84,9 +84,10 @@ export function ImageEditor() {
   const qdrag = useRef<number | null>(null);
 
   const close = () => {
+    const ext = !!useEditorStore.getState().imageEdit?.onDone;
     setImageEdit(null);
     setDialog(null);
-    editor?.commands.focus();
+    if (!ext) editor?.commands.focus();
   };
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -298,7 +299,7 @@ export function ImageEditor() {
   };
 
   const save = async () => {
-    if (!att || !editor || !target) return;
+    if (!att || !target || (!editor && !target.onDone)) return;
     setBusy(true);
     setError("");
     try {
@@ -330,7 +331,12 @@ export function ImageEditor() {
         updated_at: t,
         deleted_at: null,
       });
-      const v = editor.view;
+      if (target.onDone) {
+        target.onDone(id);
+        close();
+        return;
+      }
+      const v = editor!.view;
       const node = v.state.doc.nodeAt(target.pos);
       if (!node || node.type.name !== "image" || node.attrs.att !== target.att) {
         showNotice("Das Bild hat sich verschoben. Bitte öffne die Bearbeitung noch einmal.");
@@ -365,7 +371,7 @@ export function ImageEditor() {
   const showCrop = tab === "crop" || tab === "rotate";
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Bild bearbeiten" className="fixed inset-0 z-[60] flex h-dvh flex-col bg-bg pt-[var(--top-gap)] text-text">
+    <div role="dialog" aria-modal="true" aria-label="Bild bearbeiten" className="fixed inset-0 z-[97] flex h-dvh flex-col bg-bg pt-[var(--top-gap)] text-text">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
         <button type="button" aria-label="Abbrechen" onClick={close} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text">
           <X size={20} />

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi } from "@/store/ui";
+import { useBack } from "@/lib/back";
 
 export type MenuItem =
   | { divider: true }
@@ -34,6 +35,10 @@ export function Menu({ trigger, items, label, className, align = "left", width =
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const openFeature = useUi((s) => s.openFeature);
+  useBack(open, () => {
+    setOpen(false);
+    return true;
+  });
 
   useLayoutEffect(() => {
     if (!open || !btn.current) return;

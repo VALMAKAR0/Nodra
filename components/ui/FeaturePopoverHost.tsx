@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { features, versionLabel } from "@/lib/plannedFeatures";
 import { useUi } from "@/store/ui";
+import { useBack } from "@/lib/back";
 
 export function FeaturePopoverHost() {
   const feature = useUi((s) => s.feature);
@@ -11,6 +12,10 @@ export function FeaturePopoverHost() {
   const cardRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [sheet, setSheet] = useState(false);
+  useBack(!!feature, () => {
+    close();
+    return true;
+  });
 
   useLayoutEffect(() => {
     if (!feature) {

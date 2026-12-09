@@ -4,9 +4,13 @@ import type { FastEnt, FastKind, HatchPattern, P } from "./types";
 // Werkstoffangaben nach DIN 919-1 mit deutschen Kurzzeichen (Holzarten nach DIN 4076-1)
 export type MatKind = "vollholz" | "platte" | "sonst";
 export type Side = 1 | 2 | 3; // 1 = oben bzw. rechts, 2 = unten bzw. links, 3 = beide
-export type Coat = { t: "furnier" | "hpl" | "mfb"; art?: string; d?: number; side: Side; over?: boolean };
+/** len: „kurz“ = Ausschnitt ab der Kante (Länge aus Größen und Abstände), „ganz“ = ganze Länge */
+export type Coat = { t: "furnier" | "hpl" | "mfb"; art?: string; d?: number; side: Side; over?: boolean; len?: "kurz" | "ganz" };
 export type EdgeKind = "anleimer" | "abs" | "furnier" | "melamin" | "hpl";
-export type Edge = { t: EdgeKind; art?: string; d?: number; ends: Side };
+/** pos: „innen“ = Kante liegt im gezeichneten Umriss, „aussen“ = an den Umriss angesetzt; draw: false = nur beschriften */
+export type Edge = { t: EdgeKind; art?: string; d?: number; ends: Side; pos?: "innen" | "aussen"; draw?: boolean };
+
+export const EDGE_D: Record<EdgeKind, number> = { anleimer: 5, abs: 2, furnier: 0.6, melamin: 0.4, hpl: 1 };
 export type Mat = {
   kind: MatKind;
   code: string;

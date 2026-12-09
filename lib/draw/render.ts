@@ -1,7 +1,7 @@
 import { add, angN, angOf, arcPts, dist, dot, fmtNum, inLoops, mid, mul, norm, onArc, perp, polar, rot, sub, sweep, TAU } from "./geom";
 import { dashRuns, ISO_PATTERN } from "./dash";
 import { hatchLines } from "./hatch";
-import { coatLabel, edgeLabel, fastHole, fastLabel, mainLabel, panelFrame, type Frame } from "./material";
+import { coatLabel, EDGE_D, edgeLabel, fastHole, fastLabel, mainLabel, panelFrame, type Frame } from "./material";
 import { textStrokes, textWidth } from "./text";
 import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type FastEnt, type GrainEnt, type HatchEnt, type LeaderEnt, type PosEnt, type SurfEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
 
@@ -424,6 +424,8 @@ type HatchLayout = {
   main: { text: string; th: number; inside: boolean; c: P; A?: P; B?: P; dir: number };
   coat?: { lines: [P, P][]; strips: { c: P; hw: number; hh: number }[]; A: P; B: P; dir: number; text: string };
   edges: { key: "e1" | "e2"; A: P; B: P; dir: number; text: string }[];
+  /** gezeichnete Kanten: en Ende (+1/−1), dp Dicke auf dem Blatt, aussen angesetzt */
+  edgeGeo: { en: number; dp: number; aussen: boolean; wood: boolean }[];
 };
 
 /** Lage aller Werkstoff-Hinweise auf dem Blatt (Blatt-mm, y nach oben). Verschobene Hinweise stehen in mat.lp (Modell-mm). */
@@ -467,41 +469,55 @@ function hatchLayout(xf: Xf, sh: Sheet, e: HatchEnt): HatchLayout | null {
     const B = add(at(-hl * 0.35, side * (ht + off6)), [3 * dx, 0]);
     main = { text, th: th0, inside: false, c: B, A, B, dir: dx };
   }
+  const ed = m.edge;
+  const edgeGeo: HatchLayout["edgeGeo"] = [];
+  if (ed && ed.draw !== false) {
+    const dp = Math.max((ed.d ?? EDGE_D[ed.t]) * xf.s, ed.t === "anleimer" ? 0.8 : 0.7);
+    for (const en of ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1])
+      if (dp < f.len / 2) edgeGeo.push({ en, dp, aussen: ed.pos === "aussen", wood: ed.t === "anleimer" });
+  }
+  // äußeres Ende an einer Seite (mit angesetzter Kante)
+  const outerU = (en: number) => en * hl + en * (edgeGeo.find((g) => g.en === en && g.aussen)?.dp ?? 0);
   let coat: HatchLayout["coat"];
   const c = m.coat;
   if (c && c.t !== "mfb") {
     const off = Math.min(st.coatOff, f.thick * 0.25);
-    const L = Math.min(st.coatLen, f.len - 4);
-    // überfurnierte Kante: Linie läuft bis über die Kante
-    const endSg = m.edge?.ends === 2 ? -1 : 1;
-    const u0 = c.over ? endSg * (hl - L / 2) : Math.min(hl - L / 2 - 2, hl * 0.3);
+    // Beschichtung beginnt an der Kante; überfurniert läuft sie über angesetzte Kanten mit
+    const endSg = ed?.ends === 2 ? -1 : 1;
+    const uEnd = c.over ? outerU(endSg) : endSg * hl;
+    const full = c.len === "ganz" || st.coatLen <= 0;
+    const uStart = full ? (c.over ? outerU(-endSg) : -endSg * hl) : uEnd - endSg * Math.min(st.coatLen, f.len - 2);
+    const ua = Math.min(uStart, uEnd);
+    const ub = Math.max(uStart, uEnd);
+    const L = ub - ua;
+    const u0 = (ua + ub) / 2;
     const sides = c.side === 3 ? [1, -1] : [c.side === 1 ? 1 : -1];
     const lines: [P, P][] = [];
     const strips: { c: P; hw: number; hh: number }[] = [];
     for (const sg of sides) {
       strips.push({ c: at(u0, sg * (ht - off / 2)), hw: L / 2, hh: off / 2 });
-      lines.push([at(u0 - L / 2, sg * (ht - off)), at(u0 + L / 2, sg * (ht - off))]);
+      lines.push([at(ua, sg * (ht - off)), at(ub, sg * (ht - off))]);
     }
     const sg0 = sides[0]!;
-    const A = at(u0 - L / 4, sg0 * (ht - off));
+    const ua0 = full ? u0 - L / 4 : uEnd - endSg * L * 0.6;
+    const A = at(ua0, sg0 * (ht - off));
     const dx = outDir(sg0);
-    const B = lp.coat ? up(xf, lp.coat) : add(at(u0 - L / 4, sg0 * (ht + off6)), [3 * dx, 0]);
+    const B = lp.coat ? up(xf, lp.coat) : add(at(ua0, sg0 * (ht + off6)), [3 * dx, 0]);
     coat = { lines, strips, A, B, dir: lp.coat ? dirOf(A, B, dx) : dx, text: coatLabel(c) };
   }
   const edges: HatchLayout["edges"] = [];
-  const ed = m.edge;
   if (ed) {
     const txt = edgeLabel(ed);
     const ends = ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1];
     for (const en of ends) {
       const key = en === 1 ? "e1" : "e2";
-      const A = at(en * hl, ht * 0.3);
+      const A = at(outerU(en), ht * 0.3);
       const q = lp[key];
-      const B = q ? up(xf, q) : at(en * (hl + off6), ht + off6 + 3);
+      const B = q ? up(xf, q) : at(outerU(en) + en * off6, ht + off6 + 3);
       edges.push({ key, A, B, dir: dirOf(A, B, 1), text: txt });
     }
   }
-  return { f, at, main, coat, edges };
+  return { f, at, main, coat, edges, edgeGeo };
 }
 
 /** Griffe für verschiebbare Werkstoff-Hinweise, in Modell-mm */
@@ -553,6 +569,18 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
   } else if (mn.A && mn.B) {
     drawLeader(o, sh, mn.A, mn.B, mn.text, "dot", mn.dir, mn.th);
     mfbLines([mn.dir < 0 ? mn.B[0] - 1 - w / 2 - 1 : mn.B[0] + 1 + w / 2, mn.B[1] + 0.8 + mn.th / 2]);
+  }
+  // Kanten einzeichnen: innen Trennlinie im Umriss, außen angesetzter Streifen; Anleimer mit Hirnholz-Schraffur
+  for (const g of L.edgeGeo) {
+    const uIn = g.aussen ? g.en * hl : g.en * (hl - g.dp);
+    const uOut = g.aussen ? g.en * (hl + g.dp) : g.en * hl;
+    if (!g.aussen) lines = cutBox(lines, at((uIn + uOut) / 2, 0), angU, g.dp / 2, ht + 0.5);
+    o.path([at(uIn, -ht), at(uIn, ht)], W.breit);
+    if (g.aussen) o.path([at(uIn, ht), at(uOut, ht), at(uOut, -ht), at(uIn, -ht)], W.breit);
+    if (g.wood) {
+      const rect = [at(uIn, -ht), at(uOut, -ht), at(uOut, ht), at(uIn, ht)];
+      for (const ln of hatchLines([rect], (angU * 180) / Math.PI + 45, Math.max(0.8, Math.min(sh.style.hatchSp, g.dp / 2)), true, e.id + g.en)) o.path(ln, W.schmal);
+    }
   }
   if (L.coat) {
     for (const st of L.coat.strips) lines = cutBox(lines, st.c, angU, st.hw, st.hh);

@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, ImagePlus, Trash2, X, ZoomIn } from "lucide-react";
+import { ClipboardList, ImagePlus, SlidersHorizontal, Trash2, X, ZoomIn } from "lucide-react";
 import { addAttachment, watchAttachmentUrl } from "@/lib/attachments";
 import { useDraw } from "@/components/draw/store";
+import { useEditorStore } from "@/store/editor";
+import { useUi } from "@/store/ui";
+import { useBack } from "@/lib/back";
 
-function Thumb({ id, onOpen, onRemove }: { id: string; onOpen: () => void; onRemove: () => void }) {
+function Thumb({ id, onOpen, onRemove, onEdit }: { id: string; onOpen: () => void; onRemove: () => void; onEdit: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => watchAttachmentUrl(id, setUrl), [id]);
   return (
@@ -13,14 +16,25 @@ function Thumb({ id, onOpen, onRemove }: { id: string; onOpen: () => void; onRem
       <button type="button" aria-label="Bild groß ansehen" onClick={onOpen} className="block w-full">
         {url ? <img src={url} alt="" className="block max-h-64 w-full object-contain" draggable={false} /> : <div className="h-24" />}
       </button>
-      <button
-        type="button"
-        aria-label="Bild entfernen"
-        onClick={onRemove}
-        className="absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-md bg-surface/90 text-muted shadow hover:text-danger"
-      >
-        <Trash2 size={15} />
-      </button>
+      <div className="absolute right-1.5 top-1.5 flex gap-1">
+        <button
+          type="button"
+          aria-label="Bild bearbeiten"
+          data-testid="task-edit-image"
+          onClick={onEdit}
+          className="inline-flex h-8 items-center gap-1 rounded-md bg-surface/90 px-2 text-xs font-medium text-text shadow hover:text-accent [@media(pointer:coarse)]:h-10"
+        >
+          <SlidersHorizontal size={14} /> Bearbeiten
+        </button>
+        <button
+          type="button"
+          aria-label="Bild entfernen"
+          onClick={onRemove}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-surface/90 text-muted shadow hover:text-danger [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+        >
+          <Trash2 size={15} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -29,6 +43,10 @@ function Viewer({ id, onClose }: { id: string; onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [full, setFull] = useState(false);
   useEffect(() => watchAttachmentUrl(id, setUrl), [id]);
+  useBack(true, () => {
+    onClose();
+    return true;
+  });
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -61,6 +79,10 @@ export function TaskPanel({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const images = task?.images ?? [];
+  useBack(true, () => {
+    onClose();
+    return true;
+  });
 
   const saveText = (v: string) => {
     clearTimeout(timer.current);
@@ -113,7 +135,23 @@ export function TaskPanel({ onClose }: { onClose: () => void }) {
           className="w-full resize-y rounded-lg border border-line bg-bg p-2.5 text-sm leading-relaxed text-text outline-none placeholder:text-muted focus:border-accent"
         />
         {images.map((id) => (
-          <Thumb key={id} id={id} onOpen={() => setView(id)} onRemove={() => setTask({ text, images: images.filter((x) => x !== id) })} />
+          <Thumb
+            key={id}
+            id={id}
+            onOpen={() => setView(id)}
+            onRemove={() => setTask({ text, images: images.filter((x) => x !== id) })}
+            onEdit={() => {
+              useEditorStore.getState().setImageEdit({
+                pos: -1,
+                att: id,
+                onDone: (nid) => {
+                  const cur = useDraw.getState().task;
+                  setTask({ text: cur?.text ?? text, images: (cur?.images ?? images).map((x) => (x === id ? nid : x)) });
+                },
+              });
+              useUi.getState().setDialog("imageEdit");
+            }}
+          />
         ))}
         <input
           ref={input}

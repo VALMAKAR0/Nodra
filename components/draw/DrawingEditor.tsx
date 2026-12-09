@@ -5,10 +5,11 @@ import { createPortal } from "react-dom";
 import {
   ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Slice, Spline,
-  Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Combine, Rows3,
+  Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Lasso, SquareDashed, Combine, Rows3,
   PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardList, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
   type LucideIcon,
 } from "lucide-react";
+import { useBack } from "@/lib/back";
 import { Canvas } from "@/components/draw/Canvas";
 import { fastIcon } from "@/components/draw/fastIcons";
 import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolId } from "@/components/draw/store";
@@ -19,6 +20,7 @@ import { dimDrive, explode, filletNeighbours, followConnected, joinedSegs, refil
 import { dimText, dimValue, FRAME, sheetSize, sheetXf, TB } from "@/lib/draw/render";
 import { SNAP_LABEL } from "@/lib/draw/snap";
 import { TaskPanel } from "@/components/draw/TaskPanel";
+import { NormOverview } from "@/components/draw/NormOverview";
 import { coatLabel, EDGES, FAST_DEFAULT, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
   BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
@@ -83,6 +85,10 @@ function Pop({ label, trigger, children, className, width = 260, testid }: { lab
   const btn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  useBack(open, () => {
+    setOpen(false);
+    return true;
+  });
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
     const r = btn.current.getBoundingClientRect();
@@ -196,9 +202,11 @@ function SnapMenu() {
   const setSnap = useDraw((s) => s.setSnap);
   const grid = useDraw((s) => s.grid);
   const set = useDraw((s) => s.set);
+  const beh = useDraw((s) => s.beh);
+  const setBeh = useDraw((s) => s.setBeh);
   const kinds = ["end", "mid", "cen", "int", "quad", "perp", "tan", "near"] as const;
   return (
-    <Pop label="Fang-Einstellungen" testid="snap-menu" trigger={<><Magnet size={17} /><ChevronDown size={13} /></>}>
+    <Pop label="Fang und Verhalten" testid="snap-menu" trigger={<><Magnet size={17} /><ChevronDown size={13} /></>}>
       {() => (
         <div className="flex flex-col gap-1 text-sm">
           <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Objektfang</p>
@@ -217,6 +225,43 @@ function SnapMenu() {
               </option>
             ))}
           </select>
+          <p className="px-1 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Spurpunkte</p>
+          <div className="flex gap-2">
+            <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
+              Höchstens
+              <select aria-label="Spurpunkte höchstens" data-testid="track-max" className={inputCls} value={beh.trackMax} onChange={(e) => setBeh({ trackMax: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 5].map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
+              Verweilen
+              <select aria-label="Verweilzeit" className={inputCls} value={beh.trackMs} onChange={(e) => setBeh({ trackMs: Number(e.target.value) })}>
+                {[250, 450, 700, 1000].map((v) => (
+                  <option key={v} value={v}>
+                    {(v / 1000).toString().replace(".", ",")} s
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <p className="px-1 text-xs text-muted">Nochmal auf einem grünen Kreuz verweilen entfernt es. Esc, Werkzeugwechsel oder der Knopf „Spuren“ oben links löschen alle.</p>
+          <p className="px-1 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Verhalten</p>
+          {(
+            [
+              ["heal", "Ecke schließen, wenn eine Rundung oder Fase gelöscht wird"],
+              ["join", "Linien in einer Flucht zu einer verbinden"],
+              ["split", "Linien an Abzweigen teilen"],
+            ] as const
+          ).map(([k, l]) => (
+            <label key={k} className="flex items-start gap-2.5 rounded-md px-1 py-1.5 hover:bg-surface2">
+              <input type="checkbox" data-beh={k} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]" checked={beh[k]} onChange={(e) => setBeh({ [k]: e.target.checked })} />
+              {l}
+            </label>
+          ))}
         </div>
       )}
     </Pop>
@@ -658,6 +703,10 @@ function FormatPicker({ onDone }: { onDone: () => void }) {
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useBack(true, () => {
+    onClose();
+    return true;
+  });
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -813,6 +862,7 @@ function MaterialDialog() {
                     Kante überfurniert
                   </button>
                 )}
+                {coat.t !== "mfb" && <Chips value={coat.len ?? "kurz"} testid="coat-len" items={[["kurz", "Linie ab Kante"], ["ganz", "Ganze Länge"]]} onPick={(v) => setCoat({ len: v })} />}
               </div>
             )}
           </div>
@@ -834,6 +884,7 @@ function MaterialDialog() {
                 )}
                 {(edge.t === "anleimer" || edge.t === "abs" || edge.t === "hpl") && <Num label="Dicke" value={edge.d} onSet={(v) => setEdge({ d: v })} />}
                 <Chips value={edge.ends} items={[[1, "Rechts / oben"], [2, "Links / unten"], [3, "Beide"]]} onPick={(v) => setEdge({ ends: v as Side })} />
+                <Chips value={edge.draw === false ? "aus" : (edge.pos ?? "innen")} testid="edge-pos" items={[["innen", "Im Umriss"], ["aussen", "Angesetzt"], ["aus", "Nur beschriften"]]} onPick={(v) => setEdge(v === "aus" ? { draw: false } : { draw: undefined, pos: v as "innen" | "aussen" })} />
               </div>
             )}
           </div>
@@ -1990,6 +2041,7 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           {row("Punkte setzen", "Tippen oder klicken. Am Finger zeigt eine Lupe die Stelle, gesetzt wird beim Loslassen.")}
           {row("Genaue Maße", "Nach dem ersten Punkt Länge, Winkel, Breite oder Radius unten eintippen und Enter.")}
           {row("Fang", "Grüne Marken an Endpunkt, Mitte, Schnittpunkt. Kurz auf einem Punkt verweilen merkt ihn sich (grünes Kreuz), dann erscheinen gestrichelte Hinweislinien, sobald du auf gleicher Höhe, in Flucht oder im Winkel bist. Einrasten nur direkt auf der Linie.")}
+          {row("Spurpunkte", "Standard höchstens 3, der älteste fällt dann weg. Nochmal auf einem Kreuz verweilen entfernt es. Alle weg: Esc, Werkzeug wechseln oder „Spuren“ oben links antippen. Anzahl und Verweilzeit unter Fang.")}
           {row("Fang aus", "Magnet oben (F3) schaltet alles ab, Alt gedrückt halten setzt frei. Fangradius und Winkelschritt unter „Fang“.")}
         </div>
         <div className="py-2">
@@ -2011,8 +2063,10 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="py-2">
           {row("Verschieben, Zoomen", "Zwei Finger oder Mausrad. Mittlere Maustaste oder Leertaste + Ziehen verschiebt.")}
-          {row("Auswählen", "Antippen, Rahmen ziehen. Griffe an den Punkten verändern die Form. Kopieren und Einfügen geht auch zwischen Blättern und Zeichnungen.")}
+          {row("Auswählen", "Antippen oder ziehen. Unter Auswahl wählst du Rahmen oder Lasso (frei umkreisen) und ob „berührt“ reicht, alles „ganz drin“ sein muss oder die Richtung entscheidet (von rechts berührt, von links ganz drin). Griffe an den Punkten verändern die Form.")}
+          {row("Linien", "Linien in einer Flucht, die sich berühren, werden eine Linie. Endet eine Linie mitten auf einer anderen gleicher Art, wird diese dort geteilt. Löschst du eine Rundung oder Fase, laufen die Kanten wieder bis zur Ecke. Alles abschaltbar unter Fang → Verhalten.")}
           {row("Drucken", "Export → PDF, dann mit 100 % bzw. „Tatsächliche Größe“ drucken.")}
+          {row("DIN-Übersicht", "Knopf „DIN“ oben: alle Linienarten, Maße, Schraffuren, Werkstoffe, Kanten, Verbinder und Symbole, so wie Nodra sie zeichnet, mit Normbezug. Rechts lassen sich die Werte fürs Blatt ändern.")}
         </div>
         <div className="pt-2">
           {row("Tasten", "L Linie · P Polylinie · R Rechteck · C Kreis · A Bogen · T Text · D Maß · M Verschieben · K Kopieren · G Skalieren · O Parallele · X Trimmen · E Löschen · H Schraffur · W Werkstoff · B Benennen · V Verbinder · N Position · U Furnierrichtung · Q Teil bemaßen · Z Maßkette · S Auswahl · F Einpassen · F3 Fang · F8 Ortho · Strg+C/X/V/A · Esc · Strg+Z")}
@@ -2193,12 +2247,23 @@ function FastStrip() {
 function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
   const st = useDraw.getState;
   const hasSel = useDraw((s) => s.sel.length > 0);
+  const beh = useDraw((s) => s.beh);
   return (
     <div role="toolbar" aria-label="Werkzeuge" data-testid="tool-strip" className="scroll-thin flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-line bg-surface px-1.5 [@media(pointer:coarse)]:h-[53px]">
       {cat === "auswahl" && (
         <>
           <ToolBtn id="select" icon={MousePointer2} label="Auswählen" />
           <ToolBtn id="erase" icon={Eraser} label="Löschen" />
+          <Sep />
+          <StripBtn icon={beh.shape === "lasso" ? Lasso : SquareDashed} label={beh.shape === "lasso" ? "Lasso" : "Rahmen"} testid="sel-shape" active={beh.shape === "lasso"} onClick={() => st().setBeh({ shape: beh.shape === "lasso" ? "rect" : "lasso" })} />
+          <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
+            <select aria-label="Auswahl wählt" data-testid="sel-box" className="h-7 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-8" value={beh.box} onChange={(e) => st().setBeh({ box: e.target.value as typeof beh.box })}>
+              <option value="touch">berührt</option>
+              <option value="inside">ganz drin</option>
+              <option value="dir">nach Richtung</option>
+            </select>
+            <span className="text-[10px] leading-none text-muted">wählt</span>
+          </div>
           <Sep />
           <StripBtn icon={BoxSelect} label="Alles" onClick={() => st().set({ tool: "select", sel: st().doc.ents.filter((e) => st().doc.layers[layerName(e)].visible).map((e) => e.id) })} />
           <StripBtn icon={ClipboardCopy} label="Kopieren" testid="clip-copy" onClick={() => (hasSel ? st().copySel() : st().flash("Erst etwas auswählen."))} />
@@ -2290,6 +2355,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   const [ready, setReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [normOpen, setNormOpen] = useState(false);
   const [bomOpen, setBomOpen] = useState(false);
   const [pickOpen, setPickOpen] = useState(false);
   const [cat, setCat] = useState<Cat>("zeichnen");
@@ -2338,6 +2404,31 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
     } catch {}
     setTimeout(() => window.dispatchEvent(new Event("nodra-draw-fit")), 120);
   };
+  // Zurück-Geste: Aktion abbrechen, Werkzeug zurück auf Auswahl, Auswahl aufheben, Vollbild verlassen, schließen
+  useBack(true, () => {
+    const st = useDraw.getState();
+    if (st.pts.length || st.picks.length || st.chain || st.place) {
+      st.set({ pts: [], picks: [], chain: null, place: false });
+      return true;
+    }
+    if (st.tool !== "select") {
+      st.setTool("select");
+      return true;
+    }
+    if (st.sel.length) {
+      st.set({ sel: [] });
+      return true;
+    }
+    if (full) {
+      toggleFull();
+      return true;
+    }
+    if (onClose) {
+      onClose();
+      return true;
+    }
+    return false;
+  });
   useEffect(() => {
     const open = () => setSheetOpen(true);
     window.addEventListener("nodra-sheet-dialog", open);
@@ -2495,6 +2586,9 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
               <span className="hidden sm:inline">{sheetChip(s.doc.sheet)}</span>
             </button>
             <ExportMenu title={title} />
+            <button type="button" aria-label="DIN-Übersicht" data-testid="norm-btn" title="DIN-Übersicht: alle Linien, Maße, Werkstoffe, Verbinder" className={ghost + " font-mono text-xs font-semibold"} onClick={() => setNormOpen(true)}>
+              DIN
+            </button>
             <button type="button" aria-label="Kurzanleitung" className={ghost} onClick={() => setHelpOpen(true)}>
               <CircleHelp size={18} />
             </button>
@@ -2526,6 +2620,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       {s.textDraft && <TextDialog key={s.textDraft.id ?? `${s.textDraft.p[0]},${s.textDraft.p[1]}`} />}
       {sheetOpen && <SheetDialog onClose={() => setSheetOpen(false)} />}
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
+      {normOpen && <NormOverview onClose={() => setNormOpen(false)} />}
       {bomOpen && <BomDialog onClose={() => setBomOpen(false)} />}
       {pickOpen && <FormatPicker onDone={() => setPickOpen(false)} />}
     </div>

@@ -4,6 +4,7 @@ import { add, angOf, boxOfPts, dist, entBox, inLoops, inPoly, polyArea, lineLine
 import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
 import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
+import { healCorners, normalizeLines } from "@/lib/draw/topo";
 import { FAST_DEFAULT, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
 import { eid, isGeo, newSheet, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
 
@@ -47,6 +48,39 @@ export type Opts = {
 
 export type View = { z: number; x: number; y: number };
 
+/** Verhalten beim Zeichnen, bleibt gespeichert */
+export type Behave = {
+  /** Rundung oder Fase löschen schließt die Ecke wieder */
+  heal: boolean;
+  /** Linien in einer Flucht verbinden */
+  join: boolean;
+  /** Linien an Abzweigen teilen */
+  split: boolean;
+  /** Auswahlrahmen: berührt reicht, ganz drin, oder nach Ziehrichtung */
+  box: "touch" | "inside" | "dir";
+  /** Form der Auswahl beim Ziehen */
+  shape: "rect" | "lasso";
+  /** Spurpunkte: Anzahl und Verweilzeit (ms) */
+  trackMax: number;
+  trackMs: number;
+};
+
+export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450 });
+
+const loadJson = <T extends object>(key: string, base: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...base, ...(JSON.parse(raw) as Partial<T>) } : base;
+  } catch {
+    return base;
+  }
+};
+const saveJson = (key: string, v: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {}
+};
+
 type PickRef = { id: string; q: P };
 
 export type DrawState = {
@@ -60,6 +94,7 @@ export type DrawState = {
   phase: "pick" | "run";
   opts: Opts;
   snap: SnapSettings;
+  beh: Behave;
   grid: number;
   view: View;
   notice: string | null;
@@ -128,6 +163,9 @@ type Actions = {
   set: (p: Partial<DrawState>) => void;
   setOpts: (p: Partial<Opts>) => void;
   setSnap: (p: Partial<SnapSettings>) => void;
+  setBeh: (p: Partial<Behave>) => void;
+  /** Objekte löschen; Abrundungen und Fasen schließen die Ecke wieder */
+  remove: (ids: string[]) => void;
   commit: (doc: DrawingDoc) => void;
   change: (add: Ent[], remove?: string[], select?: string[]) => void;
   update: (ents: Ent[]) => void;
@@ -155,7 +193,8 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   picks: [],
   phase: "run",
   opts: initialOpts(),
-  snap: defaultSnap(),
+  snap: typeof window === "undefined" ? defaultSnap() : loadJson("nodra-draw-snap", defaultSnap()),
+  beh: typeof window === "undefined" ? defaultBehave() : loadJson("nodra-draw-beh", defaultBehave()),
   grid: 0,
   view: { z: 2, x: 0, y: 0 },
   notice: null,
@@ -253,7 +292,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     try {
       localStorage.setItem("nodra-draw-clip", JSON.stringify(clip));
     } catch {}
-    if (cut) get().change([], s.sel, []);
+    if (cut) get().remove(s.sel);
     get().flash(`${ents.length} ${ents.length === 1 ? "Objekt" : "Objekte"} ${cut ? "ausgeschnitten" : "kopiert"}`, 2500, true);
   },
   paste: () => {
@@ -276,8 +315,33 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   },
   set: (p) => set(p),
   setOpts: (p) => set((s) => ({ opts: { ...s.opts, ...p } })),
-  setSnap: (p) => set((s) => ({ snap: { ...s.snap, ...p } })),
-  commit: (doc) => set((s) => ({ doc: reassoc(s.doc, doc), past: [...s.past.slice(-199), s.doc], future: [], rev: s.rev + 1 })),
+  setSnap: (p) =>
+    set((s) => {
+      const snap = { ...s.snap, ...p };
+      saveJson("nodra-draw-snap", snap);
+      return { snap };
+    }),
+  setBeh: (p) =>
+    set((s) => {
+      const beh = { ...s.beh, ...p };
+      saveJson("nodra-draw-beh", beh);
+      return { beh };
+    }),
+  commit: (doc) =>
+    set((s) => {
+      const d = reassoc(s.doc, normalizeLines(s.doc, doc, s.beh));
+      const ids = new Set(d.ents.map((e) => e.id));
+      return { doc: d, sel: s.sel.filter((id) => ids.has(id)), past: [...s.past.slice(-199), s.doc], future: [], rev: s.rev + 1 };
+    }),
+  remove: (ids) => {
+    const s = get();
+    if (!ids.length) return;
+    const rm = new Set(ids);
+    const healed = s.beh.heal ? healCorners(s.doc, rm) : [];
+    const m = new Map(healed.map((e) => [e.id, e]));
+    get().commit({ ...s.doc, ents: s.doc.ents.filter((e) => !rm.has(e.id)).map((e) => m.get(e.id) ?? e) });
+    set({ sel: get().sel.filter((id) => !rm.has(id)) });
+  },
   change: (addE, remove = [], select) => {
     const s = get();
     const rm = new Set(remove);
@@ -323,7 +387,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   },
   deleteSel: () => {
     const s = get();
-    if (s.sel.length) get().change([], s.sel, []);
+    if (s.sel.length) get().remove(s.sel);
   },
   finish: (close) => {
     const s = get();
@@ -684,6 +748,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
   }
   switch (s.tool) {
     case "line":
+      if (s.pts.length && dist(p, s.pts[0]!) < 1e-9) return;
       if (s.pts.length) get().change([{ id: eid(), t: "line", a: s.pts[0]!, b: p, lt: o.lt }]);
       set({ pts: [p] });
       return;
@@ -973,7 +1038,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
     }
     case "erase": {
       const e = hit();
-      if (e) get().change([], [e.id]);
+      if (e) get().remove([e.id]);
       return;
     }
     case "xline": {

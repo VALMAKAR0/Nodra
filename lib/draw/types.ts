@@ -10,7 +10,8 @@ export type { Mat };
 
 type Base = { id: string };
 
-export type LineEnt = Base & { t: "line"; a: P; b: P; lt: LineType };
+/** ch: Fase (beim Löschen wird die Ecke wieder geschlossen) */
+export type LineEnt = Base & { t: "line"; a: P; b: P; lt: LineType; ch?: boolean };
 export type PolyEnt = Base & { t: "poly"; pts: P[]; closed: boolean; lt: LineType };
 export type CircleEnt = Base & { t: "circle"; c: P; r: number; lt: LineType };
 export type ArcEnt = Base & { t: "arc"; c: P; r: number; a0: number; a1: number; lt: LineType };

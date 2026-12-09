@@ -9,11 +9,11 @@ const glyph = readFileSync(join(root, "assets/glyph.svg.txt"), "utf8");
 const BG = "#7c3aed";
 const SPLASH = "#140c26";
 
-const defs = `<defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset=".45" stop-color="#7c3aed"/><stop offset="1" stop-color="#4c1d95"/></linearGradient><radialGradient id="hl" cx=".22" cy=".12" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+const defs = `<defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset=".45" stop-color="#7c3aed"/><stop offset="1" stop-color="#4c1d95"/></linearGradient><radialGradient id="gl" cx=".85" cy=".9" r=".75"><stop offset="0" stop-color="#ec4899" stop-opacity=".42"/><stop offset="1" stop-color="#ec4899" stop-opacity="0"/></radialGradient><radialGradient id="hl" cx=".22" cy=".12" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
 const wrap = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs}${inner}</svg>`;
-const legacy = wrap(`<rect width="100" height="100" rx="24" fill="url(#g)"/><rect width="100" height="100" rx="24" fill="url(#hl)"/>${glyph}`);
-const round = wrap(`<circle cx="50" cy="50" r="50" fill="url(#g)"/><circle cx="50" cy="50" r="50" fill="url(#hl)"/><g transform="translate(50 50) scale(.9) translate(-50 -50)">${glyph}</g>`);
-const background = wrap(`<rect width="100" height="100" fill="url(#g)"/><rect width="100" height="100" fill="url(#hl)"/>`);
+const legacy = wrap(`<rect width="100" height="100" rx="24" fill="url(#g)"/><rect width="100" height="100" rx="24" fill="url(#gl)"/><rect width="100" height="100" rx="24" fill="url(#hl)"/>${glyph}`);
+const round = wrap(`<circle cx="50" cy="50" r="50" fill="url(#g)"/><circle cx="50" cy="50" r="50" fill="url(#gl)"/><circle cx="50" cy="50" r="50" fill="url(#hl)"/><g transform="translate(50 50) scale(.9) translate(-50 -50)">${glyph}</g>`);
+const background = wrap(`<rect width="100" height="100" fill="url(#g)"/><rect width="100" height="100" fill="url(#gl)"/><rect width="100" height="100" fill="url(#hl)"/>`);
 const foreground = wrap(`<g transform="translate(50 50) scale(.72) translate(-50 -50)">${glyph}</g>`);
 
 const browser = await chromium.launch();

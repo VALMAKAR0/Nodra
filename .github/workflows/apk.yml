@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -21,7 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          NEXT_PUBLIC_RELEASES_REPO: ${{ github.repository_owner }}/nodra-releases
+          NEXT_PUBLIC_RELEASES_REPO: ${{ github.repository }}
       - run: npx cap sync android
 
       # Mit hinterlegtem Schlüssel (Secrets) wird die APK signiert, sonst entsteht eine Debug-APK.
@@ -55,27 +58,28 @@ jobs:
           name: nodra-apk
           path: android/app/build/outputs/apk/*/*.apk
 
-      # Veröffentlicht die signierte APK im öffentlichen Repo nodra-releases, die App prüft dort beim Start auf Updates.
-      # Nur wenn das Secret RELEASES_TOKEN gesetzt ist und diese Version dort noch nicht existiert.
+      # Neue Versionsnummer: Release mit der signierten APK anlegen und latest.json in den Zweig "releases" schreiben.
+      # Die App fragt beim Start diese Datei ab. Gleiche Version zweimal ergibt kein neues Release.
       - name: Update veröffentlichen
         if: steps.keys.outputs.signed == 'true'
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          REPO: ${{ github.repository_owner }}/nodra-releases
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then echo "Kein RELEASES_TOKEN, übersprungen"; exit 0; fi
           VERSION=$(node -p "require('./package.json').version")
           if gh release view "v$VERSION" --repo "$REPO" >/dev/null 2>&1; then echo "v$VERSION gibt es schon"; exit 0; fi
           APK=$(ls android/app/build/outputs/apk/release/*.apk | head -n1)
           cp "$APK" "nodra-$VERSION.apk"
           node scripts/release-notes.mjs "$VERSION" "$REPO" "${{ github.run_number }}" > latest.json
           node -e "const l=require('./latest.json');process.stdout.write(l.history[0].notes.map(n=>'- '+n).join('\n'))" > notes.md
-          gh release create "v$VERSION" "nodra-$VERSION.apk" --repo "$REPO" --title "Nodra $VERSION" --notes-file notes.md
-          git clone --depth 1 "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" rel
-          cp latest.json rel/latest.json
-          cd rel
+          gh release create "v$VERSION" "nodra-$VERSION.apk" --repo "$REPO" --target "${{ github.sha }}" --title "Nodra $VERSION" --notes-file notes.md
+          mkdir rel && cd rel
+          git init -q -b releases
           git config user.name "nodra-bot"
           git config user.email "nodra-bot@users.noreply.github.com"
+          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
+          if git fetch -q --depth 1 origin releases; then git checkout -q -B releases FETCH_HEAD; fi
+          cp ../latest.json latest.json
           git add latest.json
-          git commit -m "Nodra $VERSION"
-          git push
+          git commit -qm "Nodra $VERSION"
+          git push -q origin releases

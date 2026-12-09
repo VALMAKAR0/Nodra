@@ -33,15 +33,11 @@ Neue Symbolform in `assets/glyph.svg.txt` (und `public/icon.svg`, `components/ui
 
 ## Updates in der App
 
-Beim Start fragt die Android-App `latest.json` im öffentlichen Repo `nodra-releases` ab. Ist die Version neuer, erscheint oben ein Hinweis. Antippen öffnet die Update-Seite mit Patchnotes und „Installieren“: Nodra lädt die APK und übergibt sie dem Android-Installer (eigenes kleines Capacitor-Plugin `NodraUpdatePlugin.java`). Klappt das nicht, öffnet „Im Browser laden“ den Download. Die Seiten bleiben beim Update erhalten.
+Beim Start fragt die Android-App `latest.json` im Zweig `releases` dieses Repos ab. Ist die Version neuer, erscheint oben ein Hinweis. Antippen öffnet die Update-Seite mit Patchnotes und „Installieren“: Nodra lädt die APK und übergibt sie dem Android-Installer (eigenes kleines Capacitor-Plugin `NodraUpdatePlugin.java`). Klappt das nicht, öffnet „Im Browser laden“ den Download. Die Seiten bleiben beim Update erhalten.
 
-Einmal einrichten:
-1. Auf GitHub ein **öffentliches** Repo `nodra-releases` anlegen, mit README (damit es einen `main`-Zweig hat).
-2. Unter Settings → Developer settings → Fine-grained tokens einen Token anlegen: nur Repo `nodra-releases`, Berechtigung „Contents: Read and write“. Ablaufdatum so lang wie möglich.
-3. Im Nodra-Repo unter Settings → Secrets → Actions ein Secret `RELEASES_TOKEN` mit diesem Token anlegen.
-4. Pushen. Der Workflow legt bei jeder **neuen** Versionsnummer ein Release `v0.11.0` mit der APK an und schreibt `latest.json`. Gleiche Version zweimal: kein neues Release.
+Einrichten: Das Repo muss **öffentlich** sein, sonst kommt die App nicht an `latest.json` und die APK. Eine Lizenzdatei gibt es bewusst nicht: Lesen kann jeder, benutzen oder übernehmen darf den Code niemand. Mehr ist nicht nötig, der Workflow nutzt seinen eingebauten Zugang (`permissions: contents: write`). Bei jeder **neuen** Versionsnummer legt er ein Release `v0.11.0` mit der APK an und schreibt `latest.json` in den Zweig `releases`. Gleiche Version zweimal ergibt kein neues Release.
 
-Voraussetzungen: Die APK muss signiert sein (die vier Schlüssel-Secrets), sonst lässt Android das Update nicht über die alte App. Die erste Version mit Update-Funktion (0.11.0) muss einmal von Hand installiert werden. Android fragt beim ersten Update, ob Nodra Apps installieren darf.
+Voraussetzungen: Die APK muss signiert sein (die vier Schlüssel-Secrets, sie bleiben auch im öffentlichen Repo geheim), sonst lässt Android das Update nicht über die alte App. Die erste Version mit Update-Funktion muss einmal von Hand installiert werden. Android fragt beim ersten Update, ob Nodra Apps installieren darf.
 
 ## Normschrift
 
@@ -490,7 +486,7 @@ Gebaut am 09.12.2026, vor V0.5 bis V0.9 vorgezogen. Getestet mit Maus und simuli
 - *Suche:* Volltext über Titel, Text und Tags, mit Treffer-Ausschnitt und Markierung, Filter nach Tag und Art, Sortierung. Strg+K sucht ebenso, `#` sucht Tags. Ältere Seiten bekommen ihren Suchtext beim ersten Start einmalig nachgetragen.
 - *Bibliothek:* Filter (Alle, Seiten, Zeichnungen) und Sortierung (zuletzt geändert, erstellt, Name, eigene Reihenfolge) funktionieren und bleiben gespeichert.
 - *Archiv:* Seiten archivieren und zurückholen. Archivierte Seiten verschwinden aus Listen, bleiben aber verlinkbar.
-- *Updates in der App:* siehe oben im README. Die Version steht klein unten in der Seitenleiste.
+- *Updates in der App:* siehe Abschnitt „Updates in der App“ oben. Die Version steht klein unten in der Seitenleiste.
 
 **Seit 0.11.0 (Zeichnen):**
 - *Schmalere Leisten:* obere Leiste, Gruppenreiter, Werkzeugleiste und Statuszeile sind flacher (auf dem Tablet zusammen etwa 40 px weniger). Im Vollbild sitzen die Gruppenreiter ab 1180 px Breite in der oberen Leiste, dann bleiben über dem Blatt nur noch 101 px.
@@ -589,9 +585,9 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 - Tablet muss immer funktionieren: Touch-Bedienung ist bei jeder Version Abnahmekriterium, nicht nur die Maus.
 - Life Planner ist komplett beendet.
 - Ordner wie Google Drive: verschachtelt, eigene Tabelle `folders`, Seite trägt `folder_id` (09.12.2026).
-- Updates über ein öffentliches Release-Repo `nodra-releases`, Hinweis in der App beim Start statt Systembenachrichtigung (09.12.2026).
+- Updates über Releases im Nodra-Repo selbst, das dafür öffentlich wird, ohne Lizenzdatei (lesen ja, benutzen nein). Hinweis in der App beim Start statt Systembenachrichtigung (09.12.2026).
 - Weißes Blatt ist eine Einstellung für die Textseite, unabhängig vom Design (09.12.2026).
-- Desktop: am PC läuft Nodra als PWA über Chrome/Edge. Ein echtes Desktop-Programm (Tauri) und Cloud-Sync kommen erst nach V1.0; Kandidat für Sync ist Supabase (kostenloser Tarif). Vorher als Brücke „Alle Daten sichern“ als Datei (09.12.2026, noch nicht bestätigt).
+- Desktop: am PC läuft Nodra als PWA über Chrome/Edge. Ein echtes Desktop-Programm (Tauri) und Cloud-Sync kommen erst nach V1.0; Kandidat für Sync ist Supabase (kostenloser Tarif). Vorher als Brücke „Alle Daten sichern“ als Datei, wird vorgezogen (09.12.2026, bestätigt).
 
 ### Offene Entscheidungen
 

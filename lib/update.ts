@@ -51,7 +51,7 @@ export const useUpdate = create<UpdateState>((set, get) => ({
     if (!REPO || !native() || get().status === "checking") return;
     set({ status: "checking" });
     try {
-      const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/latest.json?t=${Date.now()}`, { cache: "no-store" });
+      const r = await fetch(`https://raw.githubusercontent.com/${REPO}/releases/latest.json?t=${Date.now()}`, { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
       const latest = (await r.json()) as Latest;
       set({ status: "ok", latest, newer: newer(latest.version, APP_VERSION) });

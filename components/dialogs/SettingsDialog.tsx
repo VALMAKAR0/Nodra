@@ -193,7 +193,7 @@ function UeberTab() {
         <Logo size={44} />
         <div>
           <p className="font-semibold">Nodra</p>
-          <p className="text-xs text-muted">Version 0.10.3, Seiten, Texte und Workspaces lokal gespeichert</p>
+          <p className="text-xs text-muted">Version 0.10.4, Seiten, Texte und Workspaces lokal gespeichert</p>
         </div>
       </div>
       <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>

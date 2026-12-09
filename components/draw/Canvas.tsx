@@ -257,6 +257,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
   const [W, H] = sheetSize(doc.sheet);
   const gridMm = grid > 0 ? grid : Math.max(0.1, 5 / xf.s);
 
+  const lastFit = useRef<{ z: number; x: number; y: number } | null>(null);
   const fit = useCallback(() => {
     const el = box.current;
     if (!el) return;
@@ -264,19 +265,38 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     const ch = el.clientHeight;
     if (!cw || !ch) return;
     const m = cw < 600 ? 12 : 32;
-    const z = Math.min((cw - 2 * m) / W, (ch - 2 * m) / H);
-    useDraw.getState().set({ view: { z, x: (cw - W * z) / 2, y: (ch - H * z) / 2 } });
-  }, [W, H]);
+    // aktuelle Blattgröße aus dem Store, nicht aus dem letzten Render (Format kann gerade gewechselt sein)
+    const [w, h] = sheetSize(useDraw.getState().doc.sheet);
+    const z = Math.min((cw - 2 * m) / w, (ch - 2 * m) / h);
+    const v = { z, x: (cw - w * z) / 2, y: (ch - h * z) / 2 };
+    lastFit.current = v;
+    useDraw.getState().set({ view: v });
+  }, []);
+  const sized = useRef(`${W}x${H}`);
+  useEffect(() => {
+    if (sized.current === `${W}x${H}`) return;
+    sized.current = `${W}x${H}`;
+    fit();
+  }, [W, H, fit]);
 
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
+    let prev = { w: el.clientWidth, h: el.clientHeight };
     const ro = new ResizeObserver(() => {
-      setSize({ w: el.clientWidth, h: el.clientHeight });
-      if (!fitted.current && el.clientWidth > 0) {
+      const cur = { w: el.clientWidth, h: el.clientHeight };
+      setSize(cur);
+      if (!fitted.current && cur.w > 0) {
         fitted.current = true;
         fit();
+      } else if (cur.w > 0 && cur.h > 0 && (cur.w !== prev.w || cur.h !== prev.h)) {
+        // Größe geändert (Drehen, Vollbild, Leiste ein/aus): unverändert eingepasst → neu einpassen, sonst Mitte halten
+        const v = useDraw.getState().view;
+        const lf = lastFit.current;
+        if (lf && Math.abs(v.z - lf.z) < 1e-9 && Math.abs(v.x - lf.x) < 0.5 && Math.abs(v.y - lf.y) < 0.5) fit();
+        else useDraw.getState().set({ view: { ...v, x: v.x + (cur.w - prev.w) / 2, y: v.y + (cur.h - prev.h) / 2 } });
       }
+      prev = cur;
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -310,6 +330,9 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
   };
   const tolPx = (type: string) => (type === "touch" ? 22 : type === "pen" ? 12 : 9);
   const tolModel = (type: string) => tolPx(type) / (view.z * xf.s);
+  const RAD = { s: 0.6, m: 1, l: 1.5 } as const;
+  const snapPx = (type: string) => (type === "touch" ? 13 : type === "pen" ? 8 : 7) * RAD[useDraw.getState().snap.radius];
+  const alignPx = (type: string) => (type === "touch" ? 8 : 5) * RAD[useDraw.getState().snap.radius];
 
   const local = (e: React.PointerEvent | PointerEvent | WheelEvent): [number, number] => {
     const r = box.current!.getBoundingClientRect();
@@ -332,8 +355,65 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     const sheetPick = ["trim", "erase", "extend", "cmark", "hatch"].includes(s.tool) || (["dimd", "dimr"].includes(s.tool) && !s.picks.length) || (s.tool === "dima" && s.picks.length < 2) || (["offset", "fillet", "chamfer"].includes(s.tool));
     if (sheetPick || (NEEDS_SEL.includes(s.tool) && s.phase === "pick")) return { p: raw, kind: "free", guides: [] };
     const dir = ["line", "poly", "move", "copy", "mirror", "sect", "rotate", "leader", "measure"].includes(s.tool) || (s.tool === "dim" && s.pts.length === 1 && !s.chain);
-    return snap(s.doc, raw, tolModel(type), s.snap, { from: press.current?.mode === "grip" ? null : fromPoint(s), grid: gridMm, exclude, dir });
+    const k = view.z * xf.s;
+    const settings = alt.current ? { ...s.snap, on: false } : s.snap;
+    const from = press.current?.mode === "grip" ? null : fromPoint(s);
+    const r = snap(s.doc, raw, snapPx(type) / k, settings, { from, grid: gridMm, exclude, dir, acq: from ? [...acq.current, from] : acq.current, alignTol: alignPx(type) / k });
+    dwell(r);
+    return r;
   };
+
+  const acq = useRef<P[]>([]);
+  const alt = useRef(false);
+  const dwellRef = useRef<{ p: P; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const [, bump] = useState(0);
+  const POINT_KINDS = new Set(["end", "mid", "cen", "int", "quad"]);
+  const dwell = (r: SnapResult) => {
+    const cur0 = dwellRef.current;
+    if (!POINT_KINDS.has(r.kind) || !useDraw.getState().snap.track) {
+      if (cur0) {
+        clearTimeout(cur0.timer);
+        dwellRef.current = null;
+      }
+      return;
+    }
+    if (cur0 && dist(cur0.p, r.p) < 1e-9) return;
+    if (cur0) clearTimeout(cur0.timer);
+    const p = r.p;
+    dwellRef.current = {
+      p,
+      timer: setTimeout(() => {
+        if (acq.current.some((q) => dist(q, p) < 1e-9)) return;
+        acq.current = [...acq.current.slice(-4), p];
+        bump((x) => x + 1);
+      }, 450),
+    };
+  };
+  useEffect(() => {
+    acq.current = [];
+    bump((x) => x + 1);
+  }, [tool]);
+  useEffect(() => {
+    const kd = (e: KeyboardEvent) => {
+      if (e.key === "Alt") alt.current = true;
+      if (e.key === "Escape" && acq.current.length) {
+        acq.current = [];
+        bump((x) => x + 1);
+      }
+    };
+    const ku = (e: KeyboardEvent) => {
+      if (e.key === "Alt") alt.current = false;
+    };
+    const blur = () => (alt.current = false);
+    window.addEventListener("keydown", kd);
+    window.addEventListener("keyup", ku);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", kd);
+      window.removeEventListener("keyup", ku);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
 
   const updateHover = (sx: number, sy: number, type: string) => {
     const s = useDraw.getState();
@@ -612,6 +692,25 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
           {pv.map((e) => (
             <EntView key={e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.2} />
           ))}
+          {tool !== "select" &&
+            acq.current.map((q, i) => {
+              const pq = toPaper(xf, q);
+              const r = 4 / view.z;
+              return (
+                <g key={"acq" + i} data-acq="" stroke="#16a34a" strokeWidth={1.4 / view.z}>
+                  <line x1={pq[0] - r} y1={pq[1]} x2={pq[0] + r} y2={pq[1]} />
+                  <line x1={pq[0]} y1={pq[1] - r} x2={pq[0]} y2={pq[1] + r} />
+                </g>
+              );
+            })}
+          {cur?.snap.hints?.map((h, i) => {
+            const pa = toPaper(xf, h.a);
+            const pb = toPaper(xf, h.b);
+            const d = dist(pa, pb);
+            const u = d > 1e-9 ? [(pb[0] - pa[0]) / d, (pb[1] - pa[1]) / d] : [0, 0];
+            const far = add(pb, [u[0]! * (40 / view.z), u[1]! * (40 / view.z)]);
+            return <line key={"h" + i} x1={pa[0]} y1={pa[1]} x2={far[0]} y2={far[1]} stroke="#16a34a" strokeWidth={0.9 / view.z} strokeDasharray={`${5 / view.z} ${3 / view.z}`} />;
+          })}
           {cur?.snap.guides.map(([a, b], i) => {
             const pa = toPaper(xf, a);
             const pb = toPaper(xf, b);
@@ -644,9 +743,9 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
         )}
         {marker && scr && <SnapMarker kind={marker} x={scr[0]} y={scr[1]} />}
       </svg>
-      {marker && scr && SNAP_LABEL[marker] && (
-        <div className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>
-          {SNAP_LABEL[marker]}
+      {marker && scr && (cur?.snap.label || SNAP_LABEL[marker]) && (
+        <div data-testid="snap-label" className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>
+          {cur?.snap.label || SNAP_LABEL[marker]}
         </div>
       )}
       {info && scr && (

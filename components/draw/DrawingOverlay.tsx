@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { DrawingEditor } from "@/components/draw/DrawingEditor";
 import { findDrawing } from "@/components/editor/drawingNode";
 import { usePage } from "@/lib/hooks";
-import { parseDrawing, type DrawingDoc } from "@/lib/draw/types";
+import { parseBook, type Book } from "@/lib/draw/types";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 
@@ -14,7 +14,7 @@ export function DrawingOverlay() {
   const setDrawEdit = useEditorStore((s) => s.setDrawEdit);
   const pageId = useUi((s) => s.pageId);
   const page = usePage(pageId);
-  const latest = useRef<DrawingDoc | null>(null);
+  const latest = useRef<Book | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const write = useCallback(() => {
@@ -53,7 +53,7 @@ export function DrawingOverlay() {
   if (!target || !editor) return null;
   const hit = findDrawing(editor, target.pos, target.id);
   if (!hit) return null;
-  const initial = parseDrawing(hit.node.attrs.data as string);
+  const initial = parseBook(hit.node.attrs.data as string);
 
   const close = () => {
     write();

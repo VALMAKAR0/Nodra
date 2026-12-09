@@ -6,6 +6,7 @@ import {
   ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Slice, Spline,
   Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Combine, Rows3,
+  PenTool, Wrench, Maximize2, Minimize2, ClipboardCopy, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
   type LucideIcon,
 } from "lucide-react";
 import { Canvas } from "@/components/draw/Canvas";
@@ -16,7 +17,7 @@ import { explode } from "@/lib/draw/ops";
 import { dimText, FRAME, sheetSize, sheetXf, TB } from "@/lib/draw/render";
 import { SNAP_LABEL } from "@/lib/draw/snap";
 import {
-  BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type DrawingDoc, type Ent, type Format, type HatchPattern, type LineType, type Sheet,
+  BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
 } from "@/lib/draw/types";
 
 const btnBase =
@@ -28,33 +29,50 @@ const chipCls = (active: boolean) =>
   (active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:text-text");
 const inputCls = "h-9 rounded-md border border-line bg-surface px-2 text-sm text-text outline-none focus:border-accent [@media(pointer:coarse)]:h-11";
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex shrink-0 flex-col items-center gap-0.5 border-r border-line pr-2 last:border-r-0">
-      <div className="flex items-center gap-0.5">{children}</div>
-      <span className="text-[10px] font-medium uppercase tracking-wider text-muted">{label}</span>
-    </div>
-  );
-}
-
 function ToolBtn({ id, icon: Icon, label }: { id: ToolId; icon: LucideIcon; label: string }) {
   const tool = useDraw((s) => s.tool);
   const setTool = useDraw((s) => s.setTool);
+  const active = tool === id;
   return (
-    <button type="button" aria-label={label} title={label} aria-pressed={tool === id} data-tool={id} className={tool === id ? on : ghost} onClick={() => setTool(tool === id && id !== "select" ? "select" : id)}>
-      <Icon size={18} />
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      data-tool={id}
+      className={
+        "flex h-12 min-w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 text-[10.5px] font-medium leading-none transition-colors [@media(pointer:coarse)]:h-14 [@media(pointer:coarse)]:min-w-16 " +
+        (active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")
+      }
+      onClick={() => setTool(active && id !== "select" ? "select" : id)}
+    >
+      <Icon size={19} />
+      <span className="max-w-20 truncate">{label}</span>
     </button>
   );
 }
 
-function Toggle({ active, icon: Icon, label, onClick, text }: { active: boolean; icon: LucideIcon; label: string; onClick: () => void; text?: string }) {
+function StripBtn({ icon: Icon, label, onClick, active, testid }: { icon: LucideIcon; label: string; onClick: () => void; active?: boolean; testid?: string }) {
   return (
-    <button type="button" aria-label={label} title={label} aria-pressed={active} className={active ? on : ghost} onClick={onClick}>
-      <Icon size={17} />
-      {text && <span className="text-xs font-medium">{text}</span>}
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      data-testid={testid}
+      className={
+        "flex h-12 min-w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 text-[10.5px] font-medium leading-none transition-colors [@media(pointer:coarse)]:h-14 [@media(pointer:coarse)]:min-w-16 " +
+        (active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")
+      }
+      onClick={onClick}
+    >
+      <Icon size={19} />
+      <span className="max-w-20 truncate">{label}</span>
     </button>
   );
 }
+
+const Sep = () => <div className="mx-1 h-8 w-px shrink-0 self-center bg-line" />;
 
 function Pop({ label, trigger, children, className, width = 260, testid }: { label: string; trigger: ReactNode; children: (close: () => void) => ReactNode; className?: string; width?: number; testid?: string }) {
   const [open, setOpen] = useState(false);
@@ -239,27 +257,36 @@ function LayerMenu() {
 
 
 function ExportMenu({ title }: { title: string }) {
-  const doc = useDraw((s) => s.doc);
   const flash = useDraw((s) => s.flash);
-  const name = safeName(doc.sheet.fields.title || title);
-  const run = async (kind: "pdf" | "svg" | "png") => {
+  const run = async (kind: "pdf" | "pdfone" | "svg" | "png") => {
+    const st = useDraw.getState();
+    const book = st.book();
+    const doc = st.doc;
+    const n = book.sheets.length;
+    const label = n > 1 ? `${st.active + 1}/${n}` : "1/1";
+    const base = safeName(doc.sheet.fields.title || title);
+    const name = n > 1 && kind !== "pdf" ? `${base} ${safeName(book.sheets[st.active]!.name)}` : base;
     try {
-      if (kind === "pdf") download(await toPdf(doc, doc.sheet.fields.title || title), name + ".pdf");
-      if (kind === "svg") download(new Blob([toSvg(doc)], { type: "image/svg+xml" }), name + ".svg");
-      if (kind === "png") download(await toPng(doc, 200), name + ".png");
+      if (kind === "pdf") download(await toPdf(book.sheets, doc.sheet.fields.title || title), base + ".pdf");
+      if (kind === "pdfone") download(await toPdf([doc], doc.sheet.fields.title || title), name + ".pdf");
+      if (kind === "svg") download(new Blob([toSvg(doc, { label })], { type: "image/svg+xml" }), name + ".svg");
+      if (kind === "png") download(await toPng(doc, 200, label), name + ".png");
     } catch (e) {
       flash(e instanceof Error ? e.message : "Export fehlgeschlagen.");
     }
   };
+  const multi = useDraw((s) => s.sheets.length > 1);
+  const items: [string, string, string][] = [
+    ["pdf", multi ? "PDF, alle Blätter" : "PDF, maßstabsgetreu", "Vektor, Blattgröße 1:1 zum Drucken"],
+    ...(multi ? ([["pdfone", "PDF, nur dieses Blatt", "Eine Seite"]] as [string, string, string][]) : []),
+    ["svg", "SVG", "Vektorgrafik in Millimetern, dieses Blatt"],
+    ["png", "PNG", "Bild mit 200 dpi, dieses Blatt"],
+  ];
   return (
-    <Pop label="Exportieren" testid="export-menu" width={300} trigger={<><FileDown size={17} /><span className="hidden text-sm sm:inline">Export</span></>}>
+    <Pop label="Exportieren" testid="export-menu" width={300} trigger={<><FileDown size={17} /><span className="hidden text-sm lg:inline">Export</span></>}>
       {(close) => (
         <div className="flex flex-col">
-          {[
-            ["pdf", "PDF, maßstabsgetreu", "Vektor, Blattgröße 1:1 zum Drucken"],
-            ["svg", "SVG", "Vektorgrafik in Millimetern"],
-            ["png", "PNG", "Bild mit 200 dpi"],
-          ].map(([k, l, h]) => (
+          {items.map(([k, l, h]) => (
             <button
               key={k}
               type="button"
@@ -267,7 +294,7 @@ function ExportMenu({ title }: { title: string }) {
               className="flex flex-col items-start rounded-md px-2 py-2 text-left hover:bg-surface2 [@media(pointer:coarse)]:py-3"
               onClick={() => {
                 close();
-                void run(k as "pdf" | "svg" | "png");
+                void run(k as "pdf" | "pdfone" | "svg" | "png");
               }}
             >
               <span className="text-sm font-medium text-text">{l}</span>
@@ -281,25 +308,111 @@ function ExportMenu({ title }: { title: string }) {
   );
 }
 
-function SheetDialog({ onClose }: { onClose: () => void }) {
+const FORMAT_TILES: [Format, "quer" | "hoch"][] = [["A4", "quer"], ["A4", "hoch"], ["A3", "quer"], ["A3", "hoch"], ["A2", "quer"], ["A2", "hoch"], ["A5", "quer"], ["A5", "hoch"], ["A1", "quer"], ["A0", "quer"]];
+
+function FormatTiles({ sh, onPick }: { sh: Sheet; onPick: (f: Format, o: "quer" | "hoch") => void }) {
+  return (
+    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+      {FORMAT_TILES.map(([f, o]) => {
+        const [a, b] = FORMATS[f];
+        const w = o === "quer" ? b : a;
+        const h = o === "quer" ? a : b;
+        const k = 30 / Math.max(w, h);
+        const active = sh.format === f && sh.orient === o;
+        return (
+          <button key={f + o} type="button" data-format={`${f}-${o}`} onClick={() => onPick(f, o)} className={"flex flex-col items-center gap-1 rounded-lg border p-2 text-xs " + (active ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:text-text")}>
+            <span className="flex h-8 items-center">
+              <span className="block rounded-[2px] border border-current bg-white/60" style={{ width: w * k, height: h * k }} />
+            </span>
+            {f} {o}
+          </button>
+        );
+      })}
+      <button type="button" data-format="frei" onClick={() => onPick("frei", sh.orient)} className={"flex flex-col items-center gap-1 rounded-lg border p-2 text-xs " + (sh.format === "frei" ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:text-text")}>
+        <span className="flex h-8 items-center">
+          <Frame size={20} />
+        </span>
+        Frei
+      </button>
+    </div>
+  );
+}
+
+function ScaleSelect({ sh, setSh }: { sh: Sheet; setSh: (s: Sheet) => void }) {
+  const custom = !SCALES.some(([a, b]) => a === sh.scale[0] && b === sh.scale[1]);
+  return (
+    <div className="flex gap-1.5">
+      <select
+        aria-label="Maßstab"
+        className={inputCls + " flex-1"}
+        value={custom ? "custom" : `${sh.scale[0]}:${sh.scale[1]}`}
+        onChange={(e) => {
+          if (e.target.value === "custom") return setSh({ ...sh, scale: [1, 3] });
+          const [a, b] = e.target.value.split(":").map(Number) as [number, number];
+          setSh({ ...sh, scale: [a, b] });
+        }}
+      >
+        {SCALES.map(([a, b]) => (
+          <option key={`${a}:${b}`} value={`${a}:${b}`}>
+            {a}:{b}
+          </option>
+        ))}
+        <option value="custom">Eigener …</option>
+      </select>
+      {custom && (
+        <input
+          aria-label="Eigener Maßstab"
+          className={inputCls + " w-24"}
+          defaultValue={`${fmtNum(sh.scale[0], 3)}:${fmtNum(sh.scale[1], 3)}`}
+          onBlur={(e) => {
+            const m = /^\s*([\d.,]+)\s*:\s*([\d.,]+)\s*$/.exec(e.target.value);
+            const a = m ? parseNum(m[1]!) : null;
+            const b = m ? parseNum(m[2]!) : null;
+            if (a && b && a > 0 && b > 0) setSh({ ...sh, scale: [a, b] });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function NumIn({ label, value, onSet, unit = "mm", step }: { label: string; value: number; onSet: (v: number) => void; unit?: string; step?: string }) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted">
+      {label}
+      <div className="flex items-center gap-1">
+        <input
+          key={value}
+          aria-label={label}
+          inputMode="decimal"
+          className={inputCls + " w-full text-right font-mono"}
+          defaultValue={fmtNum(value, 2)}
+          step={step}
+          onBlur={(e) => {
+            const v = parseNum(e.target.value);
+            if (v !== null && v >= 0) onSet(v);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        />
+        <span className="w-6 shrink-0">{unit}</span>
+      </div>
+    </label>
+  );
+}
+
+function SheetDialog({ onClose, initialTab = "blatt" }: { onClose: () => void; initialTab?: "blatt" | "feld" | "stil" }) {
   const doc = useDraw((s) => s.doc);
   const commit = useDraw((s) => s.commit);
   const [sh, setSh] = useState<Sheet>(doc.sheet);
-  const custom = !SCALES.some(([a, b]) => a === sh.scale[0] && b === sh.scale[1]);
-  const [cs, setCs] = useState(`${fmtNum(sh.scale[0], 3)}:${fmtNum(sh.scale[1], 3)}`);
+  const [tab, setTab] = useState(initialTab);
   const f = sh.fields;
+  const st = sh.style;
   const setF = (k: keyof Sheet["fields"], v: string) => setSh({ ...sh, fields: { ...f, [k]: v } });
+  const setSt = (p: Partial<Style>) => setSh({ ...sh, style: { ...st, ...p } });
   const apply = () => {
-    let next = sh;
-    const m = /^\s*([\d.,]+)\s*:\s*([\d.,]+)\s*$/.exec(cs);
-    if (custom && m) {
-      const a = parseNum(m[1]!);
-      const b = parseNum(m[2]!);
-      if (a && b && a > 0 && b > 0) next = { ...sh, scale: [a, b] };
-    }
     let ents = doc.ents;
     const s0 = doc.sheet.scale[0] / doc.sheet.scale[1];
-    const s1 = next.scale[0] / next.scale[1];
+    const s1 = sh.scale[0] / sh.scale[1];
     if (ents.length && Math.abs(s0 - s1) > 1e-12) {
       const b = ents.map(entBox).reduce((a, x) => [Math.min(a[0], x[0]), Math.min(a[1], x[1]), Math.max(a[2], x[2]), Math.max(a[3], x[3])]);
       const cx = (b[0] + b[2]) / 2;
@@ -307,7 +420,7 @@ function SheetDialog({ onClose }: { onClose: () => void }) {
       const d: [number, number] = [(cx * s0) / s1 - cx, (cy * s0) / s1 - cy];
       ents = ents.map((e) => translate(e, d));
     }
-    commit({ ...doc, sheet: next, ents });
+    commit({ ...doc, sheet: { ...sh, picked: true }, ents });
     onClose();
     window.dispatchEvent(new Event("nodra-draw-fit"));
   };
@@ -320,91 +433,115 @@ function SheetDialog({ onClose }: { onClose: () => void }) {
       </div>
     </label>
   );
+  const tabs: [typeof tab, string][] = [["blatt", "Blatt"], ["feld", "Schriftfeld"], ["stil", "Größen und Abstände"]];
   return (
-    <Modal title="Blatt und Schriftfeld" onClose={onClose}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs text-muted">
-          Format
-          <select aria-label="Format" className={inputCls} value={sh.format} onChange={(e) => setSh({ ...sh, format: e.target.value as Format })}>
-            {(Object.keys(FORMATS) as Format[]).map((k) => (
-              <option key={k} value={k}>
-                {k} ({FORMATS[k][0]} × {FORMATS[k][1]} mm)
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex flex-col gap-1 text-xs text-muted">
-          Ausrichtung
-          <div className="flex gap-1.5">
-            {(["quer", "hoch"] as const).map((o) => (
-              <button key={o} type="button" className={chipCls(sh.orient === o)} onClick={() => setSh({ ...sh, orient: o })}>
-                {o === "quer" ? "Querformat" : "Hochformat"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="flex flex-col gap-1 text-xs text-muted">
-          Maßstab
-          <select
-            aria-label="Maßstab"
-            className={inputCls}
-            value={custom ? "custom" : `${sh.scale[0]}:${sh.scale[1]}`}
-            onChange={(e) => {
-              if (e.target.value === "custom") return setSh({ ...sh, scale: [1, 3] });
-              const [a, b] = e.target.value.split(":").map(Number) as [number, number];
-              setSh({ ...sh, scale: [a, b] });
-            }}
-          >
-            {SCALES.map(([a, b]) => (
-              <option key={`${a}:${b}`} value={`${a}:${b}`}>
-                {a}:{b}
-              </option>
-            ))}
-            <option value="custom">Eigener …</option>
-          </select>
-          {custom && <input aria-label="Eigener Maßstab" className={inputCls} value={cs} onChange={(e) => setCs(e.target.value)} placeholder="1:3" />}
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted">
-          Liniengruppe
-          <select aria-label="Liniengruppe" className={inputCls} value={sh.group} onChange={(e) => setSh({ ...sh, group: Number(e.target.value) as Sheet["group"] })}>
-            <option value={0.35}>0,35 (breit 0,35 / schmal 0,18)</option>
-            <option value={0.5}>0,5 (breit 0,5 / schmal 0,25)</option>
-            <option value={0.7}>0,7 (breit 0,7 / schmal 0,35)</option>
-          </select>
-        </label>
-        <div className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
-          Norm für Bemaßung und Schraffur
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" className={chipCls(sh.norm === "din919")} onClick={() => setSh({ ...sh, norm: "din919" })}>
-              DIN 919 Holz (Schrägstriche)
-            </button>
-            <button type="button" className={chipCls(sh.norm === "din406")} onClick={() => setSh({ ...sh, norm: "din406" })}>
-              DIN 406 allgemein (Pfeile)
-            </button>
-          </div>
-        </div>
-        <label className="flex items-center gap-2 text-sm text-text sm:col-span-2">
-          <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={sh.titleBlock} onChange={(e) => setSh({ ...sh, titleBlock: e.target.checked })} />
-          Schriftfeld anzeigen
-        </label>
-        {sh.titleBlock && (
-          <>
-            <div className="sm:col-span-2">{field("title", "Benennung")}</div>
-            {field("number", "Zeichnungsnummer")}
-            {field("material", "Werkstoff")}
-            {field("name", "Name")}
-            {field("org", "Klasse / Firma")}
-            {field(
-              "date",
-              "Datum",
-              <button type="button" className={chipCls(false)} onClick={() => setF("date", new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }))}>
-                Heute
-              </button>,
-            )}
-            {field("sheet", "Blatt")}
-          </>
-        )}
+    <Modal title="Blatt einrichten" onClose={onClose}>
+      <div role="tablist" className="mb-3 flex gap-1 rounded-lg bg-surface2 p-1">
+        {tabs.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={"flex-1 rounded-md px-2 py-1.5 text-xs font-medium " + (tab === k ? "bg-surface text-text shadow-sm" : "text-muted")} onClick={() => setTab(k)}>
+            {l}
+          </button>
+        ))}
       </div>
+      {tab === "blatt" && (
+        <div className="flex flex-col gap-3">
+          <FormatTiles sh={sh} onPick={(fm, o) => setSh({ ...sh, format: fm, orient: o, size: fm === "frei" ? (sh.size ?? [297, 210]) : sh.size })} />
+          {sh.format === "frei" && (
+            <div className="grid grid-cols-2 gap-2">
+              <NumIn label="Breite" value={(sh.size ?? [297, 210])[0]} onSet={(v) => v >= 50 && setSh({ ...sh, size: [v, (sh.size ?? [297, 210])[1]] })} />
+              <NumIn label="Höhe" value={(sh.size ?? [297, 210])[1]} onSet={(v) => v >= 50 && setSh({ ...sh, size: [(sh.size ?? [297, 210])[0], v] })} />
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              Maßstab
+              <ScaleSelect sh={sh} setSh={setSh} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted">
+              Liniengruppe (breit / schmal)
+              <select aria-label="Liniengruppe" className={inputCls} value={sh.group} onChange={(e) => setSh({ ...sh, group: Number(e.target.value) })}>
+                {GROUPS.map((g) => (
+                  <option key={g} value={g}>
+                    {fmtNum(g, 2)} / {fmtNum(g / 2, 3)} mm
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-col gap-1 text-xs text-muted">
+            Norm
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" className={chipCls(sh.norm === "din919")} onClick={() => setSh({ ...sh, norm: "din919", style: { ...st, term: "slash", extGap: 2 } })}>
+                DIN 919 Holz (Schrägstriche)
+              </button>
+              <button type="button" className={chipCls(sh.norm === "din406")} onClick={() => setSh({ ...sh, norm: "din406", style: { ...st, term: "arrow", extGap: 0 } })}>
+                DIN 406 allgemein (Pfeile)
+              </button>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-text">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={sh.frame !== false} onChange={(e) => setSh({ ...sh, frame: e.target.checked })} />
+            Zeichenrahmen nach DIN EN ISO 5457
+          </label>
+        </div>
+      )}
+      {tab === "feld" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex items-center gap-2 text-sm text-text sm:col-span-2">
+            <input type="checkbox" className="h-4 w-4 accent-[var(--color-accent)]" checked={sh.titleBlock} onChange={(e) => setSh({ ...sh, titleBlock: e.target.checked })} />
+            Schriftfeld anzeigen
+          </label>
+          <div className="sm:col-span-2">{field("title", "Benennung")}</div>
+          {field("number", "Zeichnungsnummer")}
+          {field("material", "Werkstoff")}
+          {field("name", "Name")}
+          {field("org", "Klasse / Firma")}
+          {field(
+            "date",
+            "Datum",
+            <button type="button" className={chipCls(false)} onClick={() => setF("date", new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }))}>
+              Heute
+            </button>,
+          )}
+          {field("sheet", "Blatt (leer = automatisch)")}
+        </div>
+      )}
+      {tab === "stil" && (
+        <div className="flex flex-col gap-3">
+          <p className="text-xs text-muted">Alle Werte sind Millimeter auf dem Blatt und gelten für dieses Blatt. Einzelne Maße und Texte lassen sich zusätzlich in der Auswahl ändern.</p>
+          <div className="flex flex-col gap-1 text-xs text-muted">
+            Maßbegrenzung
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["slash", "Schrägstrich"],
+                  ["arrow", "Pfeil"],
+                  ["dot", "Punkt"],
+                ] as const
+              ).map(([k, l]) => (
+                <button key={k} type="button" className={chipCls(st.term === k)} onClick={() => setSt({ term: k })}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <NumIn label="Maßzahl-Höhe" value={st.textH} onSet={(v) => v >= 1 && setSt({ textH: v })} />
+            <NumIn label="Pfeil / Strich" value={st.termLen} onSet={(v) => v >= 0.5 && setSt({ termLen: v })} />
+            <NumIn label="Nachkommastellen" value={st.dec} unit="" onSet={(v) => setSt({ dec: Math.min(3, Math.round(v)) })} />
+            <NumIn label="Hilfslinie: Abstand zur Kante" value={st.extGap} onSet={(v) => setSt({ extGap: v })} />
+            <NumIn label="Hilfslinie: Überstand" value={st.extOver} onSet={(v) => setSt({ extOver: v })} />
+            <NumIn label="Standard-Texthöhe" value={st.textDef} onSet={(v) => v >= 1 && setSt({ textDef: v })} />
+            <NumIn label="1. Maßlinie: Abstand" value={st.dimFirst} onSet={(v) => v >= 2 && setSt({ dimFirst: v })} />
+            <NumIn label="Weitere Maßlinien" value={st.dimNext} onSet={(v) => v >= 2 && setSt({ dimNext: v })} />
+            <NumIn label="Schraffur-Abstand" value={st.hatchSp} onSet={(v) => v >= 0.5 && setSt({ hatchSp: v })} />
+            <NumIn label="Strichlängen ×" value={st.dashScale} unit="" onSet={(v) => v >= 0.2 && setSt({ dashScale: v })} />
+          </div>
+          <button type="button" className={chipCls(false) + " self-start"} onClick={() => setSh({ ...sh, style: styleFor(sh.norm, sh.group) })}>
+            Auf Norm zurücksetzen
+          </button>
+        </div>
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" className={ghost + " border border-line px-3"} onClick={onClose}>
           Abbrechen
@@ -412,6 +549,52 @@ function SheetDialog({ onClose }: { onClose: () => void }) {
         <button type="button" className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11" onClick={apply}>
           Übernehmen
         </button>
+      </div>
+    </Modal>
+  );
+}
+
+function FormatPicker({ onDone }: { onDone: () => void }) {
+  const doc = useDraw((s) => s.doc);
+  const set = useDraw((s) => s.set);
+  const [sh, setSh] = useState<Sheet>(doc.sheet);
+  const go = () => {
+    const d = { ...doc, sheet: { ...sh, picked: true } };
+    const st = useDraw.getState();
+    set({ doc: d, sheets: st.sheets.map((x, i) => (i === st.active ? ({ ...x, ...d } as SheetDoc) : x)), rev: st.rev + 1 });
+    onDone();
+    setTimeout(() => window.dispatchEvent(new Event("nodra-draw-fit")), 30);
+  };
+  return (
+    <Modal title="Neues Blatt" onClose={go}>
+      <div className="flex flex-col gap-3">
+        <FormatTiles sh={sh} onPick={(fm, o) => setSh({ ...sh, format: fm, orient: o, size: fm === "frei" ? (sh.size ?? [297, 210]) : sh.size })} />
+        {sh.format === "frei" && (
+          <div className="grid grid-cols-2 gap-2">
+            <NumIn label="Breite" value={(sh.size ?? [297, 210])[0]} onSet={(v) => v >= 50 && setSh({ ...sh, size: [v, (sh.size ?? [297, 210])[1]] })} />
+            <NumIn label="Höhe" value={(sh.size ?? [297, 210])[1]} onSet={(v) => v >= 50 && setSh({ ...sh, size: [(sh.size ?? [297, 210])[0], v] })} />
+          </div>
+        )}
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Maßstab
+          <ScaleSelect sh={sh} setSh={setSh} />
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={chipCls(sh.frame !== false && sh.titleBlock)} onClick={() => setSh({ ...sh, frame: true, titleBlock: true })}>
+            Rahmen und Schriftfeld
+          </button>
+          <button type="button" className={chipCls(sh.frame !== false && !sh.titleBlock)} onClick={() => setSh({ ...sh, frame: true, titleBlock: false })}>
+            Nur Rahmen
+          </button>
+          <button type="button" className={chipCls(sh.frame === false)} onClick={() => setSh({ ...sh, frame: false, titleBlock: false })}>
+            Leeres Blatt
+          </button>
+        </div>
+        <div className="flex justify-end">
+          <button type="button" className="inline-flex h-10 items-center rounded-md bg-accent px-5 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11" onClick={go}>
+            Los geht’s
+          </button>
+        </div>
       </div>
     </Modal>
   );
@@ -801,7 +984,33 @@ function Props() {
           </button>
         </div>
       )}
+      {ents.some((e) => e.t === "dim" || e.t === "leader" || e.t === "text") && (
+        <div className="mb-1.5 flex flex-col gap-1 text-xs text-muted">
+          Schrifthöhe auf dem Blatt
+          <div className="flex flex-wrap gap-1" data-testid="text-height">
+            {(ents.some((e) => e.t !== "text") ? [0, 1.8, 2.5, 3.5, 5, 7] : [1.8, 2.5, 3.5, 5, 7, 10]).map((h) => {
+              const tx = ents.filter((e) => e.t === "dim" || e.t === "leader" || e.t === "text");
+              const cur = tx.map((e) => (e as { h?: number }).h ?? 0);
+              const active = cur.every((v) => v === h);
+              return (
+                <button
+                  key={h}
+                  type="button"
+                  data-h={h}
+                  className={chipCls(active)}
+                  onClick={() => s.update(tx.map((e) => (e.t === "text" ? { ...e, h: h || s.doc.sheet.style.textDef } : { ...e, h: h || undefined }) as Ent))}
+                >
+                  {h ? fmtNum(h, 1) : `Std. ${fmtNum(s.doc.sheet.style.textH, 1)}`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-0.5">
+        <button type="button" className={small} onClick={() => s.copySel()}>
+          <ClipboardCopy size={14} /> Kopieren
+        </button>
         <button type="button" className={small} onClick={() => s.setTool("move")}>
           <Move size={14} /> Verschieben
         </button>
@@ -887,28 +1096,111 @@ function GeoFields({ e }: { e: Ent }) {
   return null;
 }
 
+function SheetTabs() {
+  const sheets = useDraw((s) => s.sheets);
+  const active = useDraw((s) => s.active);
+  const st = useDraw.getState;
+  const [menu, setMenu] = useState<{ i: number; x: number; y: number } | null>(null);
+  const [rename, setRename] = useState<number | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => !(e.target as HTMLElement).closest?.("[data-sheet-menu]") && setMenu(null);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [menu]);
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scroll-thin">
+      {sheets.map((x, i) =>
+        rename === i ? (
+          <input
+            key={x.id}
+            autoFocus
+            aria-label="Blattname"
+            defaultValue={x.name}
+            className="h-7 w-28 rounded-md border border-accent bg-surface px-2 font-sans text-xs text-text outline-none"
+            onBlur={(e) => {
+              st().renameSheet(i, e.target.value);
+              setRename(null);
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") setRename(null);
+            }}
+          />
+        ) : (
+          <button
+            key={x.id}
+            type="button"
+            data-sheet={i}
+            aria-current={i === active}
+            className={"h-7 shrink-0 rounded-md px-2.5 font-sans text-xs font-medium [@media(pointer:coarse)]:h-9 " + (i === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
+            onClick={(e) => {
+              if (i === active) {
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                setMenu(menu ? null : { i, x: r.left, y: r.top });
+              } else st().switchSheet(i);
+            }}
+            onDoubleClick={() => setRename(i)}
+          >
+            {x.name}
+          </button>
+        ),
+      )}
+      <button type="button" aria-label="Neues Blatt" data-testid="add-sheet" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9" onClick={() => st().addSheet()}>
+        <Plus size={15} />
+      </button>
+      {menu &&
+        createPortal(
+          <div data-sheet-menu role="menu" className="pop fixed z-[95] w-48 rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow)]" style={{ left: Math.min(menu.x, window.innerWidth - 200), top: menu.y - 6, transform: "translateY(-100%)" }}>
+            {(
+              [
+                ["Umbenennen", () => setRename(menu.i)],
+                ["Duplizieren", () => st().addSheet(true)],
+                ["Nach links", () => st().moveSheet(menu.i, -1)],
+                ["Nach rechts", () => st().moveSheet(menu.i, 1)],
+                ["Löschen", () => sheets.length > 1 && st().delSheet(menu.i)],
+              ] as [string, () => void][]
+            ).map(([l, fn]) => (
+              <button
+                key={l}
+                type="button"
+                role="menuitem"
+                disabled={l === "Löschen" && sheets.length < 2}
+                className={"flex w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface2 disabled:opacity-40 [@media(pointer:coarse)]:py-3 " + (l === "Löschen" ? "text-danger" : "text-text")}
+                onClick={() => {
+                  setMenu(null);
+                  fn();
+                }}
+              >
+                {l}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
 function StatusBar() {
   const cursor = useDraw((s) => s.cursor);
-  const sh = useDraw((s) => s.doc.sheet);
   const z = useDraw((s) => s.view.z);
   const notice = useDraw((s) => s.notice);
   const info = useDraw((s) => s.noticeInfo);
   const f = (n: number) => fmtNum(n, 1);
   return (
-    <div className="flex h-8 shrink-0 items-center gap-3 border-t border-line bg-surface px-3 font-mono text-[11px] text-muted pb-[env(safe-area-inset-bottom)]">
-      <span data-testid="coords">{cursor ? `X ${f(cursor[0])} · Y ${f(cursor[1])} mm` : "X – · Y –"}</span>
-      <span>
-        {fmtNum(sh.scale[0], 2)}:{fmtNum(sh.scale[1], 2)} · {sh.format} {sh.orient}
-      </span>
+    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-line bg-surface px-2 font-mono text-[11px] text-muted pb-[env(safe-area-inset-bottom)] [@media(pointer:coarse)]:h-11">
+      <SheetTabs />
       {notice && (
-        <span role="status" data-testid="draw-notice" className={"truncate font-sans font-medium " + (info ? "text-accent" : "text-danger")}>
+        <span role="status" data-testid="draw-notice" className={"max-w-[45%] truncate font-sans font-medium " + (info ? "text-accent" : "text-danger")}>
           {notice}
         </span>
       )}
-      <div className="flex-1" />
-      <span className="hidden sm:inline">{Math.round((z / 3.7795) * 100)} %</span>
-      <button type="button" aria-label="Blatt einpassen" className="inline-flex h-7 items-center gap-1 rounded px-1.5 font-sans hover:bg-surface2 hover:text-text" onClick={() => window.dispatchEvent(new Event("nodra-draw-fit"))}>
-        <Maximize size={13} /> Einpassen
+      <span data-testid="coords" className="hidden shrink-0 sm:inline">{cursor ? `X ${f(cursor[0])} · Y ${f(cursor[1])}` : ""}</span>
+      <span className="hidden shrink-0 md:inline">{Math.round((z / 3.7795) * 100)} %</span>
+      <button type="button" aria-label="Blatt einpassen" className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 font-sans hover:bg-surface2 hover:text-text" onClick={() => window.dispatchEvent(new Event("nodra-draw-fit"))}>
+        <Maximize size={13} /> <span className="hidden sm:inline">Einpassen</span>
       </button>
     </div>
   );
@@ -998,40 +1290,271 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Kurzanleitung Zeichnen" onClose={onClose}>
       <div className="divide-y divide-line">
         <div className="pb-2">
-          {row("Maßstab und Blatt", "Oben „Blatt“: Format, Maßstab, Schriftfeld, Norm. Gezeichnet wird immer in echten Millimetern.")}
-          {row("Punkte setzen", "Tippen oder klicken. Am Finger zeigt eine Lupe die Stelle, gesetzt wird beim Loslassen.")}
-          {row("Genaue Maße", "Nach dem ersten Punkt Länge, Winkel, Breite oder Radius unten eintippen und Enter.")}
-          {row("Fang", "Grüne Marken zeigen Endpunkt, Mitte, Schnittpunkt usw. Raster, Ortho und Spur oben unter „Hilfen“.")}
+          {row("Werkzeuge", "Oben die Gruppen (Zeichnen, Bemaßen, Ändern …). Antippen zeigt darunter deren Werkzeuge, nochmal antippen blendet die Leiste aus.")}
+          {row("Blatt", "Der Knopf mit Format und Maßstab öffnet Format, Schriftfeld sowie Größen und Abstände (Schrifthöhe, Pfeile, Maßlinienabstände). Gezeichnet wird immer in echten Millimetern.")}
+          {row("Mehrere Blätter", "Unten die Blatt-Reiter. + legt ein neues an, das aktive Blatt antippen: umbenennen, duplizieren, verschieben, löschen. PDF-Export nimmt alle Blätter.")}
+          {row("Vollbild", "Pfeile oben rechts: nur Zeichnung und Werkzeuge.")}
         </div>
         <div className="py-2">
-          {row("Ansichten", "Spurlinien richten Draufsicht und Seitenansicht an der Vorderansicht aus, Projektionslinien helfen dabei.")}
+          {row("Punkte setzen", "Tippen oder klicken. Am Finger zeigt eine Lupe die Stelle, gesetzt wird beim Loslassen.")}
+          {row("Genaue Maße", "Nach dem ersten Punkt Länge, Winkel, Breite oder Radius unten eintippen und Enter.")}
+          {row("Fang", "Grüne Marken an Endpunkt, Mitte, Schnittpunkt. Kurz auf einem Punkt verweilen merkt ihn sich (grünes Kreuz), dann erscheinen gestrichelte Hinweislinien, sobald du auf gleicher Höhe, in Flucht oder im Winkel bist. Einrasten nur direkt auf der Linie.")}
+          {row("Fang aus", "Magnet oben (F3) schaltet alles ab, Alt gedrückt halten setzt frei. Fangradius und Winkelschritt unter „Fang“.")}
+        </div>
+        <div className="py-2">
+          {row("Ansichten", "Projektionslinien und Hinweislinien richten Draufsicht und Seitenansicht an der Vorderansicht aus.")}
           {row("Schnitt", "Schnittverlauf setzen, Fläche mit „Schraffur“ antippen, Muster wählen (Holz quer, längs, Holzwerkstoff).")}
-          {row("Bemaßen", "Zwei Punkte, dann die Lage. Rastet bei 10 mm und weiter alle 8 mm ein. „Kettenmaß“ bemaßt in Folge.")}
+          {row("Bemaßen", "Zwei Punkte, dann die Lage. Rastet beim eingestellten Abstand ein (Standard 10 mm, dann 8 mm).")}
+          {row("Einzelheit", "Teil auswählen, kopieren, „Skalieren“ mit Faktor 2 oder 5. Maße zeigen weiter das echte Maß.")}
         </div>
         <div className="py-2">
           {row("Verschieben, Zoomen", "Zwei Finger oder Mausrad. Mittlere Maustaste oder Leertaste + Ziehen verschiebt.")}
-          {row("Auswählen", "Antippen, Rahmen ziehen. Griffe an den Punkten verändern die Form.")}
+          {row("Auswählen", "Antippen, Rahmen ziehen. Griffe an den Punkten verändern die Form. Kopieren und Einfügen geht auch zwischen Blättern und Zeichnungen.")}
           {row("Drucken", "Export → PDF, dann mit 100 % bzw. „Tatsächliche Größe“ drucken.")}
         </div>
         <div className="pt-2">
-          {row("Tasten", "L Linie · P Polylinie · R Rechteck · C Kreis · A Bogen · T Text · D Maß · M Verschieben · K Kopieren · E Löschen · H Schraffur · S Auswahl · F Einpassen · F8 Ortho · Esc Abbrechen · Strg+Z")}
+          {row("Tasten", "L Linie · P Polylinie · R Rechteck · C Kreis · A Bogen · T Text · D Maß · M Verschieben · K Kopieren · G Skalieren · O Parallele · X Trimmen · E Löschen · H Schraffur · S Auswahl · F Einpassen · F3 Fang · F8 Ortho · Strg+C/X/V/A · Esc · Strg+Z")}
         </div>
       </div>
     </Modal>
   );
 }
 
-export function DrawingEditor({ initial, title, onChange, onClose, embedded }: { initial: DrawingDoc; title: string; onChange: (d: DrawingDoc) => void; onClose?: () => void; embedded?: boolean }) {
+type Cat = "auswahl" | "zeichnen" | "bemassen" | "aendern" | "ansichten" | "fang" | "layer";
+const CATS: [Cat, string, LucideIcon][] = [
+  ["auswahl", "Auswahl", MousePointer2],
+  ["zeichnen", "Zeichnen", PenTool],
+  ["bemassen", "Bemaßen", RulerDimensionLine],
+  ["aendern", "Ändern", Wrench],
+  ["ansichten", "Schnitte", Slice],
+  ["fang", "Fang", Magnet],
+  ["layer", "Layer", Layers],
+];
+const TOOL_CAT: Partial<Record<ToolId, Cat>> = {
+  erase: "auswahl",
+  line: "zeichnen", poly: "zeichnen", rect: "zeichnen", circle: "zeichnen", arc: "zeichnen", text: "zeichnen",
+  dim: "bemassen", dimd: "bemassen", dimr: "bemassen", dima: "bemassen", leader: "bemassen", measure: "bemassen",
+  move: "aendern", copy: "aendern", rotate: "aendern", mirror: "aendern", scale: "aendern", trim: "aendern", extend: "aendern", offset: "aendern", fillet: "aendern", chamfer: "aendern", array: "aendern",
+  xline: "ansichten", cmark: "ansichten", sect: "ansichten", hatch: "ansichten",
+};
+
+function CatTabs({ cat, setCat, open, setOpen, className }: { cat: Cat; setCat: (c: Cat) => void; open: boolean; setOpen: (o: boolean) => void; className?: string }) {
+  return (
+    <div role="tablist" aria-label="Werkzeuggruppen" className={"scroll-thin items-center gap-0.5 overflow-x-auto " + (className ?? "")}>
+      {CATS.map(([k, l, Icon]) => {
+        const active = cat === k && open;
+        return (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            data-cat={k}
+            aria-selected={cat === k}
+            className={
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-10 " +
+              (active ? "bg-accent text-accent-contrast" : cat === k ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")
+            }
+            onClick={() => {
+              if (cat === k) setOpen(!open);
+              else {
+                setCat(k);
+                setOpen(true);
+              }
+            }}
+          >
+            <Icon size={15} />
+            {l}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function FangStrip() {
+  const snap = useDraw((s) => s.snap);
+  const setSnap = useDraw((s) => s.setSnap);
+  const grid = useDraw((s) => s.grid);
+  const set = useDraw((s) => s.set);
+  const off = !snap.on;
+  return (
+    <>
+      <StripBtn icon={Magnet} label={snap.on ? "Fang an" : "Fang aus"} active={snap.on} testid="snap-master" onClick={() => setSnap({ on: !snap.on })} />
+      <Sep />
+      <div className={"flex items-center gap-0.5 " + (off ? "opacity-45" : "")}>
+        <StripBtn icon={CornerDownRight} label="Ortho F8" active={snap.ortho} testid="snap-ortho" onClick={() => setSnap({ ortho: !snap.ortho })} />
+        <StripBtn icon={Crosshair} label="Spur" active={snap.track} testid="snap-track" onClick={() => setSnap({ track: !snap.track })} />
+        <StripBtn icon={TriangleRight} label="Winkel" active={snap.polar} testid="snap-polar" onClick={() => setSnap({ polar: !snap.polar })} />
+        <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
+          <select aria-label="Winkelschritt" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text" value={snap.polarStep} onChange={(e) => setSnap({ polarStep: Number(e.target.value), polar: true })}>
+            {[5, 15, 30, 45, 90].map((v) => (
+              <option key={v} value={v}>
+                {v}°
+              </option>
+            ))}
+          </select>
+          <span className="text-[10.5px] text-muted">Schritt</span>
+        </div>
+        <Sep />
+        <StripBtn icon={Grid3x3} label="Raster" active={snap.grid} testid="snap-grid" onClick={() => setSnap({ grid: !snap.grid })} />
+        <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
+          <select aria-label="Rastermaß" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text" value={grid} onChange={(e) => set({ grid: Number(e.target.value) })}>
+            <option value={0}>auto</option>
+            {[1, 2, 5, 10, 20, 25, 50, 100].map((g) => (
+              <option key={g} value={g}>
+                {g} mm
+              </option>
+            ))}
+          </select>
+          <span className="text-[10.5px] text-muted">Raster</span>
+        </div>
+        <Sep />
+        <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
+          <div className="flex rounded-md border border-line p-0.5" role="radiogroup" aria-label="Fangradius">
+            {(
+              [
+                ["s", "klein"],
+                ["m", "mittel"],
+                ["l", "groß"],
+              ] as const
+            ).map(([k, l]) => (
+              <button key={k} type="button" role="radio" aria-checked={snap.radius === k} data-radius={k} className={"h-7 rounded px-2 text-xs " + (snap.radius === k ? "bg-accent-soft text-accent" : "text-muted")} onClick={() => setSnap({ radius: k })}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <span className="text-[10.5px] text-muted">Fangradius</span>
+        </div>
+        <SnapMenu />
+      </div>
+    </>
+  );
+}
+
+function LayerStrip() {
+  const doc = useDraw((s) => s.doc);
+  const commit = useDraw((s) => s.commit);
+  return (
+    <>
+      {LAYERS.map((l) => {
+        const st = doc.layers[l.id];
+        return (
+          <StripBtn
+            key={l.id}
+            icon={st.visible ? Eye : EyeOff}
+            label={l.label}
+            active={st.visible}
+            testid={"layer-" + l.id}
+            onClick={() => commit({ ...doc, layers: { ...doc.layers, [l.id]: { ...st, visible: !st.visible } } })}
+          />
+        );
+      })}
+      <Sep />
+      <LayerMenu />
+    </>
+  );
+}
+
+function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
+  const st = useDraw.getState;
+  const hasSel = useDraw((s) => s.sel.length > 0);
+  return (
+    <div role="toolbar" aria-label="Werkzeuge" data-testid="tool-strip" className="scroll-thin flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-surface px-1.5 py-1">
+      {cat === "auswahl" && (
+        <>
+          <ToolBtn id="select" icon={MousePointer2} label="Auswählen" />
+          <ToolBtn id="erase" icon={Eraser} label="Löschen" />
+          <Sep />
+          <StripBtn icon={BoxSelect} label="Alles" onClick={() => st().set({ tool: "select", sel: st().doc.ents.filter((e) => st().doc.layers[layerName(e)].visible).map((e) => e.id) })} />
+          <StripBtn icon={ClipboardCopy} label="Kopieren" testid="clip-copy" onClick={() => (hasSel ? st().copySel() : st().flash("Erst etwas auswählen."))} />
+          <StripBtn icon={ScissorsLineDashed} label="Ausschneiden" testid="clip-cut" onClick={() => (hasSel ? st().copySel(true) : st().flash("Erst etwas auswählen."))} />
+          <StripBtn icon={ClipboardPaste} label="Einfügen" testid="clip-paste" onClick={() => st().paste()} />
+        </>
+      )}
+      {cat === "zeichnen" && (
+        <>
+          <ToolBtn id="line" icon={Minus} label="Linie" />
+          <ToolBtn id="poly" icon={Waypoints} label="Polylinie" />
+          <ToolBtn id="rect" icon={Square} label="Rechteck" />
+          <ToolBtn id="circle" icon={Circle} label="Kreis" />
+          <ToolBtn id="arc" icon={Spline} label="Bogen" />
+          <ToolBtn id="text" icon={Type} label="Text" />
+          <Sep />
+          <div className="flex shrink-0 flex-col items-center gap-0.5">
+            <LineTypePicker />
+            <span className="text-[10.5px] text-muted">Linienart</span>
+          </div>
+        </>
+      )}
+      {cat === "bemassen" && (
+        <>
+          <ToolBtn id="dim" icon={RulerDimensionLine} label="Längenmaß" />
+          <ToolBtn id="dimd" icon={Diameter} label="Durchmesser" />
+          <ToolBtn id="dimr" icon={Radius} label="Radius" />
+          <ToolBtn id="dima" icon={TriangleRight} label="Winkel" />
+          <ToolBtn id="leader" icon={MoveUpRight} label="Hinweis" />
+          <ToolBtn id="measure" icon={Ruler} label="Messen" />
+        </>
+      )}
+      {cat === "aendern" && (
+        <>
+          <ToolBtn id="move" icon={Move} label="Verschieben" />
+          <ToolBtn id="copy" icon={Copy} label="Kopieren" />
+          <ToolBtn id="rotate" icon={RotateCw} label="Drehen" />
+          <ToolBtn id="mirror" icon={FlipHorizontal2} label="Spiegeln" />
+          <ToolBtn id="scale" icon={Scaling} label="Skalieren" />
+          <ToolBtn id="array" icon={Rows3} label="Reihe" />
+          <Sep />
+          <ToolBtn id="trim" icon={Scissors} label="Trimmen" />
+          <ToolBtn id="extend" icon={ArrowRightToLine} label="Verlängern" />
+          <ToolBtn id="offset" icon={Columns2} label="Parallele" />
+          <ToolBtn id="fillet" icon={SquareRoundCorner} label="Abrunden" />
+          <ToolBtn id="chamfer" icon={Combine} label="Fase" />
+        </>
+      )}
+      {cat === "ansichten" && (
+        <>
+          <ToolBtn id="xline" icon={DraftingCompass} label="Projektion" />
+          <ToolBtn id="cmark" icon={Crosshair} label="Mittelkreuz" />
+          <ToolBtn id="sect" icon={Slice} label="Schnittverlauf" />
+          <ToolBtn id="hatch" icon={PaintBucket} label="Schraffur" />
+          <Sep />
+          <StripBtn icon={TableProperties} label="Stückliste" testid="bom-open" onClick={onBom} />
+        </>
+      )}
+      {cat === "fang" && <FangStrip />}
+      {cat === "layer" && <LayerStrip />}
+    </div>
+  );
+}
+
+function sheetChip(sh: Sheet) {
+  const sc = `${fmtNum(sh.scale[0], 3)}:${fmtNum(sh.scale[1], 3)}`;
+  if (sh.format === "frei") {
+    const [w, h] = sh.size ?? [297, 210];
+    return `${fmtNum(w, 0)}×${fmtNum(h, 0)} · ${sc}`;
+  }
+  return `${sh.format} ${sh.orient} · ${sc}`;
+}
+
+export function DrawingEditor({ initial, title, onChange, onClose, embedded }: { initial: Book; title: string; onChange: (b: Book) => void; onClose?: () => void; embedded?: boolean }) {
   const [ready, setReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [bomOpen, setBomOpen] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
+  const [cat, setCat] = useState<Cat>("zeichnen");
+  const [stripOpen, setStripOpen] = useState(true);
+  const [full, setFull] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const s = useDrawUi();
   const cb = useRef(onChange);
   cb.current = onChange;
 
   useLayoutEffect(() => {
     useDraw.getState().load(initial);
+    const st = useDraw.getState();
+    if (st.sheets.length === 1 && !st.doc.ents.length && !st.doc.sheet.picked) setPickOpen(true);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1041,9 +1564,39 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
     return useDraw.subscribe((st) => {
       if (st.rev !== rev) {
         rev = st.rev;
-        cb.current(st.doc);
+        cb.current(st.book());
       }
     });
+  }, []);
+
+  // Werkzeug per Taste gewählt → passende Gruppe zeigen
+  useEffect(() => {
+    const c = TOOL_CAT[s.tool];
+    if (c) {
+      setCat((old) => (old === c ? old : c));
+      setStripOpen(true);
+    }
+  }, [s.tool]);
+
+  // Vollbild: Fullscreen-API, wo vorhanden; sonst nur das Overlay über der App
+  const toggleFull = () => {
+    const next = !full;
+    setFull(next);
+    try {
+      if (next && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {});
+      if (!next && document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+    } catch {}
+    setTimeout(() => window.dispatchEvent(new Event("nodra-draw-fit")), 120);
+  };
+  useEffect(() => {
+    const fc = () => {
+      if (!document.fullscreenElement) setFull(false);
+    };
+    document.addEventListener("fullscreenchange", fc);
+    return () => {
+      document.removeEventListener("fullscreenchange", fc);
+      if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+    };
   }, []);
 
   useEffect(() => {
@@ -1053,18 +1606,35 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       if (document.querySelector('[aria-modal="true"]')) return;
       const st = useDraw.getState();
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") {
+      const k = e.key.toLowerCase();
+      if (mod && k === "z") {
         e.preventDefault();
         if (e.shiftKey) st.redo();
         else st.undo();
         return;
       }
-      if (mod && e.key.toLowerCase() === "y") {
+      if (mod && k === "y") {
         e.preventDefault();
         st.redo();
         return;
       }
       if (typing) return;
+      if (mod && (k === "c" || k === "x")) {
+        if (!st.sel.length) return;
+        e.preventDefault();
+        st.copySel(k === "x");
+        return;
+      }
+      if (mod && k === "v") {
+        e.preventDefault();
+        st.paste();
+        return;
+      }
+      if (mod && k === "a") {
+        e.preventDefault();
+        st.set({ tool: "select", sel: st.doc.ents.filter((x) => st.doc.layers[layerName(x)].visible).map((x) => x.id) });
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         st.cancel();
@@ -1085,6 +1655,12 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
         st.setSnap({ ortho: !st.snap.ortho });
         return;
       }
+      if (e.key === "F3") {
+        e.preventDefault();
+        st.setSnap({ on: !st.snap.on });
+        st.flash(st.snap.on ? "Fang aus" : "Fang an", 1500, true);
+        return;
+      }
       if (mod || e.altKey) return;
       if (/^[0-9.,-]$/.test(e.key)) {
         const inp = document.querySelector<HTMLInputElement>('[data-testid="context-bar"] input[data-num]');
@@ -1095,13 +1671,13 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
         }
         return;
       }
-      const map: Record<string, ToolId> = { l: "line", p: "poly", r: "rect", c: "circle", a: "arc", t: "text", d: "dim", m: "move", k: "copy", e: "erase", h: "hatch", s: "select" };
-      const tl = map[e.key.toLowerCase()];
+      const map: Record<string, ToolId> = { l: "line", p: "poly", r: "rect", c: "circle", a: "arc", t: "text", d: "dim", m: "move", k: "copy", e: "erase", h: "hatch", s: "select", o: "offset", x: "trim", g: "scale" };
+      const tl = map[k];
       if (tl) {
         e.preventDefault();
         st.setTool(tl);
       }
-      if (e.key.toLowerCase() === "f") window.dispatchEvent(new Event("nodra-draw-fit"));
+      if (k === "f") window.dispatchEvent(new Event("nodra-draw-fit"));
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -1109,90 +1685,63 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
 
   if (!ready || !s.doc.sheet) return <div className="h-full" aria-busy="true" />;
 
+  const catTabs = (cls: string) => <CatTabs cat={cat} setCat={setCat} open={stripOpen} setOpen={setStripOpen} className={cls} />;
+
   return (
-    <div data-testid="drawing-editor" className="flex h-full min-h-0 flex-col bg-bg text-text">
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-surface px-2">
-        {!embedded && onClose && (
+    <div
+      ref={rootRef}
+      data-testid="drawing-editor"
+      data-full={full || undefined}
+      className={"@container flex min-h-0 flex-col bg-bg text-text " + (full ? "fixed inset-0 z-[70] pt-[env(safe-area-inset-top)]" : "h-full")}
+    >
+      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 [@media(pointer:coarse)]:h-14">
+        {!full && !embedded && onClose && (
           <button type="button" aria-label="Zeichnung schließen" className={ghost} onClick={onClose}>
             <X size={19} />
           </button>
         )}
-        <span className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">{s.doc.sheet.fields.title || title}</span>
+        {!full && <span className="hidden min-w-0 max-w-44 shrink truncate px-1 text-sm font-semibold @[1240px]:inline">{s.doc.sheet.fields.title || title}</span>}
+        {catTabs("hidden min-w-0 flex-1 @[1000px]:flex")}
+        <span className="flex-1 @[1000px]:hidden" />
         <button type="button" aria-label="Rückgängig" className={ghost} disabled={!s.past.length} onClick={s.undo}>
           <Undo2 size={18} />
         </button>
         <button type="button" aria-label="Wiederholen" className={ghost} disabled={!s.future.length} onClick={s.redo}>
           <Redo2 size={18} />
         </button>
-        <button type="button" aria-label="Blatt und Schriftfeld" className={ghost} onClick={() => setSheetOpen(true)}>
-          <Settings2 size={18} />
-          <span className="hidden text-sm sm:inline">Blatt</span>
+        <button
+          type="button"
+          aria-label={s.snap.on ? "Fang ausschalten (F3)" : "Fang einschalten (F3)"}
+          title={s.snap.on ? "Fang an (F3)" : "Fang aus (F3)"}
+          data-testid="snap-quick"
+          className={s.snap.on ? on : ghost}
+          onClick={() => s.setSnap({ on: !s.snap.on })}
+        >
+          <Magnet size={18} />
         </button>
-        <ExportMenu title={title} />
-        <button type="button" aria-label="Kurzanleitung" className={ghost} onClick={() => setHelpOpen(true)}>
-          <CircleHelp size={18} />
+        {!full && (
+          <>
+            <button type="button" data-testid="sheet-chip" aria-label="Blatt einrichten" className={ghost + " border border-line font-mono text-xs"} onClick={() => setSheetOpen(true)}>
+              <Settings2 size={15} />
+              <span className="hidden sm:inline">{sheetChip(s.doc.sheet)}</span>
+            </button>
+            <ExportMenu title={title} />
+            <button type="button" aria-label="Kurzanleitung" className={ghost} onClick={() => setHelpOpen(true)}>
+              <CircleHelp size={18} />
+            </button>
+          </>
+        )}
+        <button type="button" data-testid="fullscreen" aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild: nur Zeichnung und Werkzeuge"} className={full ? on : ghost} onClick={toggleFull}>
+          {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
         </button>
-        {!embedded && onClose && (
+        {!full && !embedded && onClose && (
           <button type="button" className="ml-1 inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11" onClick={onClose}>
             Fertig
           </button>
         )}
       </div>
-      <div role="toolbar" aria-label="Zeichenwerkzeuge" className="scroll-thin flex shrink-0 gap-2 gap-y-1.5 overflow-x-auto border-b border-line bg-surface px-2 py-1.5 md:flex-wrap md:overflow-visible">
-        <Group label="Auswahl">
-          <ToolBtn id="select" icon={MousePointer2} label="Auswählen" />
-          <ToolBtn id="erase" icon={Eraser} label="Löschen" />
-        </Group>
-        <Group label="Zeichnen">
-          <ToolBtn id="line" icon={Minus} label="Linie" />
-          <ToolBtn id="poly" icon={Waypoints} label="Polylinie" />
-          <ToolBtn id="rect" icon={Square} label="Rechteck" />
-          <ToolBtn id="circle" icon={Circle} label="Kreis" />
-          <ToolBtn id="arc" icon={Spline} label="Bogen" />
-          <ToolBtn id="text" icon={Type} label="Text" />
-        </Group>
-        <Group label="Linienart">
-          <LineTypePicker />
-        </Group>
-        <Group label="Bemaßung">
-          <ToolBtn id="dim" icon={RulerDimensionLine} label="Längenmaß" />
-          <ToolBtn id="dimd" icon={Diameter} label="Durchmesser" />
-          <ToolBtn id="dimr" icon={Radius} label="Radius" />
-          <ToolBtn id="dima" icon={TriangleRight} label="Winkel" />
-          <ToolBtn id="leader" icon={MoveUpRight} label="Hinweislinie" />
-          <ToolBtn id="measure" icon={Ruler} label="Messen" />
-        </Group>
-        <Group label="Ändern">
-          <ToolBtn id="move" icon={Move} label="Verschieben" />
-          <ToolBtn id="copy" icon={Copy} label="Kopieren" />
-          <ToolBtn id="rotate" icon={RotateCw} label="Drehen" />
-          <ToolBtn id="mirror" icon={FlipHorizontal2} label="Spiegeln" />
-          <ToolBtn id="trim" icon={Scissors} label="Trimmen" />
-          <ToolBtn id="extend" icon={ArrowRightToLine} label="Verlängern" />
-          <ToolBtn id="offset" icon={Columns2} label="Parallele" />
-          <ToolBtn id="fillet" icon={SquareRoundCorner} label="Abrunden" />
-          <ToolBtn id="chamfer" icon={Combine} label="Fase" />
-          <ToolBtn id="array" icon={Rows3} label="Reihe" />
-        </Group>
-        <Group label="Ansichten und Schnitte">
-          <ToolBtn id="xline" icon={DraftingCompass} label="Projektionslinie" />
-          <ToolBtn id="cmark" icon={Crosshair} label="Mittellinienkreuz" />
-          <ToolBtn id="sect" icon={Slice} label="Schnittverlauf" />
-          <ToolBtn id="hatch" icon={PaintBucket} label="Schraffur" />
-          <button type="button" aria-label="Stückliste" title="Stückliste" className={ghost} onClick={() => setBomOpen(true)}>
-            <TableProperties size={18} />
-          </button>
-        </Group>
-        <Group label="Hilfen">
-          <Toggle active={s.snap.grid} icon={Grid3x3} label="Raster" onClick={() => s.setSnap({ grid: !s.snap.grid })} />
-          <Toggle active={s.snap.ortho} icon={CornerDownRight} label="Ortho (F8)" text="Ortho" onClick={() => s.setSnap({ ortho: !s.snap.ortho })} />
-          <Toggle active={s.snap.track} icon={Crosshair} label="Spurlinien" text="Spur" onClick={() => s.setSnap({ track: !s.snap.track })} />
-          <SnapMenu />
-        </Group>
-        <Group label="Layer">
-          <LayerMenu />
-        </Group>
-      </div>
+      <div className="flex shrink-0 border-b border-line bg-surface px-1.5 py-1 @[1000px]:hidden">{catTabs("flex min-w-0 flex-1")}</div>
+      {stripOpen && <ToolStrip cat={cat} onBom={() => setBomOpen(true)} />}
       <div className="relative min-h-0 flex-1">
         <Canvas onEditText={(id) => {
           const e = useDraw.getState().doc.ents.find((x) => x.id === id);
@@ -1206,6 +1755,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       {sheetOpen && <SheetDialog onClose={() => setSheetOpen(false)} />}
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
       {bomOpen && <BomDialog onClose={() => setBomOpen(false)} />}
+      {pickOpen && <FormatPicker onDone={() => setPickOpen(false)} />}
     </div>
   );
 }

@@ -219,3 +219,5 @@ html { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) {
   #nodra-splash *, #nodra-splash .ns-logo { animation: none !important; opacity: 1 !important; transform: none !important; stroke-dashoffset: 0 !important; }
 }
+.nodra-drawing-sheet { position: relative; }
+.nodra-drawing-count { position: absolute; right: 8px; top: 8px; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; background: var(--color-accent); color: var(--color-accent-contrast); }

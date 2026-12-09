@@ -1,18 +1,18 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { add, angOf, dist, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
+import { add, angOf, dist, entBox, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
 import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
 import { centerMark, corner, explode, extend, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
-import { eid, isGeo, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P } from "@/lib/draw/types";
+import { eid, isGeo, newSheet, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc } from "@/lib/draw/types";
 
 export type ToolId =
   | "select" | "line" | "poly" | "rect" | "circle" | "arc" | "text"
   | "dim" | "dimd" | "dimr" | "dima"
-  | "move" | "copy" | "rotate" | "mirror" | "trim" | "extend" | "offset" | "fillet" | "chamfer" | "array" | "erase"
+  | "move" | "copy" | "rotate" | "mirror" | "scale" | "trim" | "extend" | "offset" | "fillet" | "chamfer" | "array" | "erase"
   | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure";
 
-export const NEEDS_SEL: ToolId[] = ["move", "copy", "rotate", "mirror", "array"];
+export const NEEDS_SEL: ToolId[] = ["move", "copy", "rotate", "mirror", "scale", "array"];
 
 export type Opts = {
   lt: LineType;
@@ -58,6 +58,9 @@ export type DrawState = {
   chain: { o: P; k: "h" | "v" } | null;
   cursor: P | null;
   rev: number;
+  sheets: SheetDoc[];
+  active: number;
+  hist: Record<string, { past: DrawingDoc[]; future: DrawingDoc[] }>;
 };
 
 const initialOpts = (): Opts => ({
@@ -84,7 +87,15 @@ const initialOpts = (): Opts => ({
 export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain">;
 
 type Actions = {
-  load: (doc: DrawingDoc) => void;
+  load: (book: Book) => void;
+  book: () => Book;
+  switchSheet: (i: number) => void;
+  addSheet: (dup?: boolean) => void;
+  delSheet: (i: number) => void;
+  renameSheet: (i: number, name: string) => void;
+  moveSheet: (i: number, d: -1 | 1) => void;
+  copySel: (cut?: boolean) => void;
+  paste: () => void;
   set: (p: Partial<DrawState>) => void;
   setOpts: (p: Partial<Opts>) => void;
   setSnap: (p: Partial<SnapSettings>) => void;
@@ -103,6 +114,7 @@ type Actions = {
 };
 
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
+let clip: { ents: Ent[]; sheet: string } | null = null;
 
 export const useDraw = create<DrawState & Actions>((set, get) => ({
   doc: { v: 1, sheet: undefined as never, ents: [], layers: undefined as never },
@@ -123,8 +135,107 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   chain: null,
   cursor: null,
   rev: 0,
+  sheets: [],
+  active: 0,
+  hist: {},
 
-  load: (doc) => set({ doc, past: [], future: [], sel: [], tool: "select", pts: [], picks: [], phase: "run", textDraft: null, chain: null, notice: null, rev: 0 }),
+  load: (book) =>
+    set({
+      sheets: book.sheets,
+      active: 0,
+      hist: {},
+      doc: book.sheets[0]!,
+      opts: { ...get().opts, textH: book.sheets[0]!.sheet.style.textDef },
+      past: [],
+      future: [],
+      sel: [],
+      tool: "select",
+      pts: [],
+      picks: [],
+      phase: "run",
+      textDraft: null,
+      chain: null,
+      notice: null,
+      rev: 0,
+    }),
+  book: () => {
+    const s = get();
+    return { v: 2, sheets: s.sheets.map((x, i) => (i === s.active ? ({ ...(s.doc as SheetDoc), id: x.id, name: x.name } as SheetDoc) : x)) };
+  },
+  switchSheet: (i) => {
+    const s = get();
+    if (i === s.active || i < 0 || i >= s.sheets.length) return;
+    const sheets = get().book().sheets;
+    const cur = sheets[s.active]!;
+    const hist = { ...s.hist, [cur.id]: { past: s.past, future: s.future } };
+    const next = sheets[i]!;
+    const h = hist[next.id] ?? { past: [], future: [] };
+    set({ sheets, active: i, hist, doc: next, past: h.past, future: h.future, sel: [], pts: [], picks: [], chain: null, tool: s.tool === "select" ? "select" : s.tool });
+    window.dispatchEvent(new Event("nodra-draw-fit"));
+  },
+  addSheet: (dup) => {
+    const s = get();
+    const sheets = get().book().sheets;
+    const cur = sheets[s.active]!;
+    const base: DrawingDoc = dup ? { ...cur, ents: cur.ents.map((e) => ({ ...e, id: eid() })) } : { ...cur, ents: [] };
+    const ns = newSheet({ ...base, sheet: { ...base.sheet, fields: { ...base.sheet.fields, sheet: "" } } }, dup ? `${cur.name} (Kopie)` : `Blatt ${sheets.length + 1}`);
+    const all = [...sheets.slice(0, s.active + 1), ns, ...sheets.slice(s.active + 1)];
+    set({ sheets: all, active: s.active + 1, hist: { ...s.hist, [cur.id]: { past: s.past, future: s.future } }, doc: ns, past: [], future: [], sel: [], pts: [], picks: [], chain: null, rev: s.rev + 1 });
+    window.dispatchEvent(new Event("nodra-draw-fit"));
+  },
+  delSheet: (i) => {
+    const s = get();
+    if (s.sheets.length < 2) return;
+    const sheets = get().book().sheets.filter((_, j) => j !== i);
+    const active = Math.min(i === s.active ? Math.max(0, i - 1) : i < s.active ? s.active - 1 : s.active, sheets.length - 1);
+    const next = sheets[active]!;
+    const h = s.hist[next.id] ?? { past: [], future: [] };
+    set({ sheets, active, doc: next, past: i === s.active ? h.past : s.past, future: i === s.active ? h.future : s.future, sel: [], pts: [], picks: [], rev: s.rev + 1 });
+    window.dispatchEvent(new Event("nodra-draw-fit"));
+  },
+  renameSheet: (i, name) => {
+    const s = get();
+    const sheets = s.sheets.map((x, j) => (j === i ? { ...x, name: name.trim() || x.name } : x));
+    set({ sheets, rev: s.rev + 1 });
+  },
+  moveSheet: (i, d) => {
+    const s = get();
+    const j = i + d;
+    if (j < 0 || j >= s.sheets.length) return;
+    const sheets = get().book().sheets;
+    [sheets[i], sheets[j]] = [sheets[j]!, sheets[i]!];
+    const active = s.active === i ? j : s.active === j ? i : s.active;
+    set({ sheets, active, rev: s.rev + 1 });
+  },
+  copySel: (cut) => {
+    const s = get();
+    const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+    if (!ents.length) return;
+    clip = { ents: JSON.parse(JSON.stringify(ents)) as Ent[], sheet: (s.doc as SheetDoc).id };
+    try {
+      localStorage.setItem("nodra-draw-clip", JSON.stringify(clip));
+    } catch {}
+    if (cut) get().change([], s.sel, []);
+    get().flash(`${ents.length} ${ents.length === 1 ? "Objekt" : "Objekte"} ${cut ? "ausgeschnitten" : "kopiert"}`, 2500, true);
+  },
+  paste: () => {
+    let c = clip;
+    if (!c) {
+      try {
+        const raw = localStorage.getItem("nodra-draw-clip");
+        if (raw) c = JSON.parse(raw) as typeof clip;
+      } catch {}
+    }
+    if (!c || !c.ents.length) return get().flash("Die Zwischenablage ist leer.");
+    const s = get();
+    const sc = scaleOf(s);
+    const same = c.sheet === (s.doc as SheetDoc).id;
+    const d: P = same ? [10 / sc, -10 / sc] : [0, 0];
+    const copies = c.ents.map((e) => ({ ...translate(e, d), id: eid() }));
+    if (same) clip = { ...c, ents: copies };
+    get().setTool("select");
+    get().change(copies, [], copies.map((e) => e.id));
+  },
   set: (p) => set(p),
   setOpts: (p) => set((s) => ({ opts: { ...s.opts, ...p } })),
   setSnap: (p) => set((s) => ({ snap: { ...s.snap, ...p } })),
@@ -209,11 +320,11 @@ export function dimKindFor(a: P, b: P, o: P, pref: Opts["dimKind"]): "h" | "v" |
   return Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? "h" : "v";
 }
 
-export function snapDimOffset(a: P, b: P, o: P, k: "h" | "v" | "al", s: number): P {
+export function snapDimOffset(a: P, b: P, o: P, k: "h" | "v" | "al", s: number, first = 10, next = 8): P {
   const steps = (d: number) => {
     const paper = Math.abs(d) * s;
     for (let n = 0; n < 12; n++) {
-      const t = 10 + 8 * n;
+      const t = first + next * n;
       if (Math.abs(paper - t) < 1.6) return (Math.sign(d) * t) / s;
     }
     return d;
@@ -239,7 +350,7 @@ export function makeDim(st: ToolState, o: P): DimEnt | null {
   if (t === "dim" && st.pts.length === 2) {
     const [a, b] = st.pts as [P, P];
     const k = dimKindFor(a, b, o, st.opts.dimKind);
-    return { id: eid(), t: "dim", k, a, b, o: snapDimOffset(a, b, o, k, scaleOf(st)) };
+    return { id: eid(), t: "dim", k, a, b, o: snapDimOffset(a, b, o, k, scaleOf(st), st.doc.sheet.style.dimFirst, st.doc.sheet.style.dimNext) };
   }
   if ((t === "dimd" || t === "dimr") && st.picks.length === 1) {
     const e = st.doc.ents.find((x) => x.id === st.picks[0]!.id);
@@ -286,7 +397,7 @@ function lineOf(doc: DrawingDoc, pk: PickRef): LineEnt | null {
 export function hatchFor(st: ToolState, loops: P[][]): Ent {
   const o = st.opts;
   let ang = 45;
-  let sp = 3;
+  let sp = st.doc.sheet.style.hatchSp;
   let free = true;
   if (o.pat === "holz-laengs") ang = 0;
   if (o.pat === "metall") {
@@ -431,6 +542,18 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       {
         const a = angOf(sub(p, s.pts[0]!));
         applyRotate(get, set, a);
+      }
+      return;
+    case "scale":
+      if (!s.pts.length) return set({ pts: [p] });
+      {
+        const c = s.pts[0]!;
+        const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+        const b = ents.map(entBox).reduce((a, x) => [Math.min(a[0], x[0]), Math.min(a[1], x[1]), Math.max(a[2], x[2]), Math.max(a[3], x[3])]);
+        const ref = Math.max(1e-9, Math.hypot(b[2] - b[0], b[3] - b[1]) / 2);
+        const k = Math.max(0.01, dist(p, c) / ref);
+        get().update(ents.map((e) => scaleEnt(e, c, k)));
+        set({ pts: [], tool: "select" });
       }
       return;
     case "mirror":
@@ -606,6 +729,17 @@ function runNumeric(get: G, set: S, v: Record<string, number>) {
     case "rotate":
       if (s.pts.length && v.W !== undefined) applyRotate(get, set, (v.W * Math.PI) / 180);
       return;
+    case "scale": {
+      if (!s.pts.length || !v.F || v.F <= 0) return;
+      const c = s.pts[0]!;
+      const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+      if (v.K === 1) {
+        const copies = ents.map((e) => ({ ...scaleEnt(e, c, v.F!), id: eid() }));
+        get().change(copies, [], copies.map((e) => e.id));
+      } else get().update(ents.map((e) => scaleEnt(e, c, v.F!)));
+      set({ pts: [], tool: "select" });
+      return;
+    }
     case "offset":
       if (v.D && v.D > 0) get().setOpts({ offsetD: v.D });
       return;
@@ -642,6 +776,7 @@ export const TOOL_FIELDS: Partial<Record<ToolId, (s: ToolState) => { key: string
   circle: (s) => (s.pts.length ? [{ key: "R", label: "Radius", unit: "mm" }, { key: "D", label: "Ø", unit: "mm" }] : []),
   arc: (s) => (s.pts.length === 1 ? [{ key: "R", label: "Radius", unit: "mm" }] : s.pts.length === 2 ? [{ key: "W", label: "Winkel", unit: "°" }] : []),
   rotate: (s) => (s.phase === "run" && s.pts.length ? [{ key: "W", label: "Winkel", unit: "°" }] : []),
+  scale: (s) => (s.phase === "run" && s.pts.length ? [{ key: "F", label: "Faktor", unit: "×", def: 2 }] : []),
   offset: (s) => [{ key: "D", label: "Abstand", unit: "mm", def: s.opts.offsetD }],
   fillet: (s) => [{ key: "R", label: "Radius", unit: "mm", def: s.opts.filletR }],
   chamfer: (s) => [{ key: "D", label: "Fase", unit: "mm", def: s.opts.chamferD }],
@@ -694,6 +829,8 @@ export function prompt(s: ToolState): string {
       return n ? "Winkel eingeben oder Richtung tippen" : "Drehpunkt tippen";
     case "mirror":
       return n ? "Zweiten Punkt der Spiegelachse tippen" : "Ersten Punkt der Spiegelachse tippen";
+    case "scale":
+      return n ? "Faktor eingeben (z. B. 2 für 2:1). Maße zeigen weiter das echte Maß." : "Bezugspunkt tippen";
     case "trim":
       return "Das Stück antippen, das weg soll";
     case "extend":

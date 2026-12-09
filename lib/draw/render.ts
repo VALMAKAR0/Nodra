@@ -11,13 +11,17 @@ export const FRAME = { left: 20, other: 10 };
 export const TB = { w: 180, h: 31 };
 
 export function sheetSize(sh: Sheet): [number, number] {
+  if (sh.format === "frei") return sh.size ?? [297, 210];
   const [a, b] = FORMATS[sh.format];
   return sh.orient === "quer" ? [b, a] : [a, b];
 }
 
+export const frameOn = (sh: Sheet) => sh.frame !== false;
+
 export function sheetXf(sh: Sheet): Xf {
   const [W, H] = sheetSize(sh);
-  return { s: sh.scale[0] / sh.scale[1], ox: FRAME.left, oy: FRAME.other, W, H };
+  const f = frameOn(sh);
+  return { s: sh.scale[0] / sh.scale[1], ox: f ? FRAME.left : 0, oy: f ? FRAME.other : 0, W, H };
 }
 
 export const toPaper = (xf: Xf, p: P): P => [xf.ox + p[0] * xf.s, xf.H - (xf.oy + p[1] * xf.s)];
@@ -34,8 +38,9 @@ const DASH: Partial<Record<LineType, number[]>> = {
   zweipunkt: [10, 1, 1, 1, 1, 1],
 };
 
-export function lineStyle(lt: LineType, g: number): { w: number; dash?: number[] } {
+export function lineStyle(lt: LineType, g: number, k = 1): { w: number; dash?: number[] } {
   const W = widths(g);
+  const dash = DASH[lt];
   switch (lt) {
     case "breit":
       return { w: W.breit };
@@ -44,7 +49,7 @@ export function lineStyle(lt: LineType, g: number): { w: number; dash?: number[]
     case "hilfs":
       return { w: 0.13 };
     default:
-      return { w: W.schmal, dash: DASH[lt] };
+      return { w: W.schmal, dash: dash && k !== 1 ? dash.map((x) => x * k) : dash };
   }
 }
 
@@ -115,6 +120,10 @@ export const readable = (a: number) => {
 };
 
 export function dimValue(e: DimEnt): number {
+  return e.k === "ang" ? rawDim(e) : rawDim(e) / (e.scl ?? 1);
+}
+
+function rawDim(e: DimEnt): number {
   switch (e.k) {
     case "h":
       return Math.abs(e.b[0] - e.a[0]);
@@ -154,22 +163,24 @@ export function angSector(e: DimEnt) {
   return { c, a0: angN(start), sw: end - start };
 }
 
-export function dimText(e: DimEnt): string {
+export function dimText(e: DimEnt, dec = 1): string {
   const v = dimValue(e);
-  const val = e.k === "ang" ? fmtNum(v, 1) + "°" : (e.k === "d" ? "Ø" : e.k === "r" ? "R" : "") + fmtNum(v, 1);
+  const val = e.k === "ang" ? fmtNum(v, Math.max(dec, 1)) + "°" : (e.k === "d" ? "Ø" : e.k === "r" ? "R" : "") + fmtNum(v, dec);
   if (e.txt === undefined || e.txt === "") return val;
   return e.txt.includes("<>") ? e.txt.replace("<>", val) : e.txt;
 }
 
 function renderDim(o: Out, xf: Xf, sh: Sheet, e: DimEnt) {
   const W = widths(sh.group);
-  const th = W.text;
+  const st = sh.style;
+  const th = e.h ?? st.textH;
   const thin = W.schmal;
-  const slash = sh.norm === "din919";
-  const gap = slash ? 2 : 0;
-  const over = 2;
-  const AL = sh.group >= 0.7 ? 3 : 2.5;
-  const label = dimText(e);
+  const slash = st.term === "slash";
+  const dotT = st.term === "dot";
+  const gap = st.extGap;
+  const over = st.extOver;
+  const AL = st.termLen;
+  const label = dimText(e, st.dec);
   const tw = textWidth(label, th);
   const putText = (center: P, dirAng: number, side?: P) => {
     const deg = readable(dirAng);
@@ -183,8 +194,10 @@ function renderDim(o: Out, xf: Xf, sh: Sheet, e: DimEnt) {
     if (slash && !forceArrow) {
       const d = norm(inward);
       const s = rot(d, [0, 0], Math.PI / 4);
-      o.path([sub(tip, mul(s, 1.5)), add(tip, mul(s, 1.5))], W.breit * 0.7);
-    } else o.arrow(tip, mul(inward, -1), AL);
+      const h = AL * 0.6;
+      o.path([sub(tip, mul(s, h)), add(tip, mul(s, h))], W.breit * 0.7);
+    } else if (dotT && !forceArrow) o.path(arcPts(tip, Math.max(0.35, AL * 0.2), 0, TAU, 0.02), 0.05, { closed: true, fill: true });
+    else o.arrow(tip, mul(inward, -1), AL);
   };
 
   if (e.k === "h" || e.k === "v" || e.k === "al") {
@@ -310,7 +323,7 @@ function renderSect(o: Out, xf: Xf, sh: Sheet, e: SectEnt) {
 
 function renderLeader(o: Out, xf: Xf, sh: Sheet, e: LeaderEnt) {
   const W = widths(sh.group);
-  const th = W.text;
+  const th = e.h ?? sh.style.textH;
   const A = up(xf, e.a);
   const B = up(xf, e.b);
   const dir = B[0] >= A[0] ? 1 : -1;
@@ -318,7 +331,7 @@ function renderLeader(o: Out, xf: Xf, sh: Sheet, e: LeaderEnt) {
   const C: P = [B[0] + dir * (tw + 2), B[1]];
   o.path([A, B, C], W.schmal);
   if (dist(A, B) > 0.01) {
-    if (e.end === "arrow") o.arrow(A, sub(A, B), sh.group >= 0.7 ? 3 : 2.5);
+    if (e.end === "arrow") o.arrow(A, sub(A, B), sh.style.termLen);
     else o.path(arcPts(A, 0.6, 0, TAU, 0.02), 0.05, { closed: true, fill: true });
   }
   o.text(e.s, [Math.min(B[0], C[0]) + 1, B[1] + 0.8], th, 0, "l");
@@ -383,7 +396,7 @@ export function entPrims(e: Ent, xf: Xf, sh: Sheet): Prim[] {
     case "poly":
     case "circle":
     case "arc": {
-      const st = lineStyle(e.lt, g);
+      const st = lineStyle(e.lt, g, sh.style.dashScale);
       let pts: P[] =
         e.t === "line" ? [e.a, e.b] : e.t === "poly" ? (e.closed ? [...e.pts, e.pts[0]!] : e.pts) : e.t === "circle" ? arcPts(e.c, e.r, 0, TAU, 0.02 / xf.s) : arcPts(e.c, e.r, e.a0, e.a1, 0.02 / xf.s);
       pts = pts.map((p) => up(xf, p));
@@ -422,48 +435,59 @@ export function entPrims(e: Ent, xf: Xf, sh: Sheet): Prim[] {
   return o.prims;
 }
 
-export function frameLines(sh: Sheet): Prim[] {
+export function frameLines(sh: Sheet, sheetLabel = ""): Prim[] {
   const [Wd, Ht] = sheetSize(sh);
   const W = widths(sh.group);
   const o = new Out(Ht);
+  if (!frameOn(sh)) return o.prims;
   const x0 = FRAME.left;
   const y0 = FRAME.other;
   const x1 = Wd - FRAME.other;
   const y1 = Ht - FRAME.other;
   o.path([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Math.max(0.7, W.breit), { closed: true });
   if (!sh.titleBlock) return o.prims;
-  const tx = x1 - TB.w;
-  const ty = y0;
+  const ot = new Out(TB.h);
+  const tx = 0;
+  const ty = 0;
   const f = sh.fields;
   const thinW = W.schmal;
-  o.path([[tx, ty], [x1, ty], [x1, ty + TB.h], [tx, ty + TB.h]], W.breit, { closed: true });
+  ot.path([[tx, ty], [TB.w, ty], [TB.w, ty + TB.h], [tx, ty + TB.h]], W.breit, { closed: true });
   const r1 = ty + 9;
   const r2 = ty + 22;
-  o.path([[tx, r1], [x1, r1]], thinW);
-  o.path([[tx, r2], [x1, r2]], thinW);
+  ot.path([[tx, r1], [TB.w, r1]], thinW);
+  ot.path([[tx, r2], [TB.w, r2]], thinW);
   const cols = [50, 100, 130, 155];
-  for (const c of cols) o.path([[tx + c, ty], [tx + c, r1]], thinW);
-  o.path([[tx + 90, r2], [tx + 90, ty + TB.h]], thinW);
-  const lab = (s: string, x: number, yTop: number) => o.text(s, [x + 1.2, yTop - 2.6], 1.8, 0, "l");
-  const val = (s: string, x: number, yBot: number, h = 3.5) => o.text(s, [x + 1.5, yBot + 1.6], h, 0, "l");
+  for (const c of cols) ot.path([[tx + c, ty], [tx + c, r1]], thinW);
+  ot.path([[tx + 90, r2], [tx + 90, ty + TB.h]], thinW);
+  const lab = (s: string, x: number, yTop: number) => ot.text(s, [x + 1.2, yTop - 2.6], 1.8, 0, "l");
+  const val = (s: string, x: number, yBot: number, h = 3.5) => ot.text(s, [x + 1.5, yBot + 1.6], h, 0, "l");
   const scaleTxt = `${fmtNum(sh.scale[0], 2)}:${fmtNum(sh.scale[1], 2)}`;
   const cells: [string, string, number, number][] = [
     ["Name", f.name, 0, 50],
     ["Klasse / Firma", f.org, 50, 50],
     ["Datum", f.date, 100, 30],
     ["Maßstab", scaleTxt, 130, 25],
-    ["Blatt", f.sheet, 155, 25],
+    ["Blatt", f.sheet || sheetLabel, 155, 25],
   ];
   for (const [l, v, x, w] of cells) {
     lab(l, tx + x, r1);
-    o.text(fit(v, w - 3, 3.5), [tx + x + 1.5, ty + 1.6], fitH(v, w - 3, 3.5), 0, "l");
+    ot.text(fit(v, w - 3, 3.5), [tx + x + 1.5, ty + 1.6], fitH(v, w - 3, 3.5), 0, "l");
   }
   lab("Benennung", tx, r2);
-  o.text(fit(f.title, TB.w - 3, 5), [tx + 1.5, r1 + 2.6], fitH(f.title, TB.w - 3, 5), 0, "l");
+  ot.text(fit(f.title, TB.w - 3, 5), [tx + 1.5, r1 + 2.6], fitH(f.title, TB.w - 3, 5), 0, "l");
   lab("Werkstoff", tx, ty + TB.h);
   val(fit(f.material, 87, 3.5), tx, r2, fitH(f.material, 87, 3.5));
   lab("Zeichnungsnummer", tx + 90, ty + TB.h);
   val(fit(f.number, 87, 3.5), tx + 90, r2, fitH(f.number, 87, 3.5));
+  const k = Math.min(1, (x1 - x0) / TB.w, (y1 - y0) / (TB.h * 2));
+  for (const p of ot.prims) {
+    const a = p.pts;
+    for (let i = 0; i + 1 < a.length; i += 2) {
+      a[i] = x1 - TB.w * k + a[i]! * k;
+      a[i + 1] = Ht - y0 - TB.h * k + a[i + 1]! * k;
+    }
+    o.prims.push(p);
+  }
   return o.prims;
 }
 
@@ -473,9 +497,9 @@ const fitH = (s: string, w: number, h: number) => {
 };
 const fit = (s: string, w: number, h: number) => (textWidth(s, fitH(s, w, h)) <= w + 0.01 ? s : s.slice(0, Math.max(1, Math.floor(s.length * (w / textWidth(s, fitH(s, w, h)))))));
 
-export function docPrims(doc: DrawingDoc, mode: "print" | "screen"): { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] {
+export function docPrims(doc: DrawingDoc, mode: "print" | "screen", sheetLabel = ""): { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] {
   const xf = sheetXf(doc.sheet);
-  const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [{ layer: "frame", prims: frameLines(doc.sheet) }];
+  const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [{ layer: "frame", prims: frameLines(doc.sheet, sheetLabel) }];
   for (const e of doc.ents) {
     const ly = layerOf(e);
     const st = doc.layers[ly];
@@ -488,7 +512,9 @@ export function docPrims(doc: DrawingDoc, mode: "print" | "screen"): { layer: La
 
 export function drawArea(sh: Sheet) {
   const [W, H] = sheetSize(sh);
-  return { x0: FRAME.left, y0: FRAME.other + (sh.titleBlock ? TB.h : 0), x1: W - FRAME.other, y1: H - FRAME.other };
+  if (!frameOn(sh)) return { x0: 0, y0: 0, x1: W, y1: H };
+  const k = Math.min(1, (W - FRAME.left - FRAME.other) / TB.w);
+  return { x0: FRAME.left, y0: FRAME.other + (sh.titleBlock ? TB.h * k : 0), x1: W - FRAME.other, y1: H - FRAME.other };
 }
 
 export { onArc, sweep };

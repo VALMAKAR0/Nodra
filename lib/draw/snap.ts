@@ -15,6 +15,9 @@ export type SnapSettings = {
   ortho: boolean;
   polar: boolean;
   track: boolean;
+  on: boolean;
+  radius: "s" | "m" | "l";
+  polarStep: number;
 };
 
 export const defaultSnap = (): SnapSettings => ({
@@ -29,9 +32,13 @@ export const defaultSnap = (): SnapSettings => ({
   ortho: false,
   polar: true,
   track: true,
+  on: true,
+  radius: "m",
+  polarStep: 15,
 });
 
-export type SnapResult = { p: P; kind: SnapKind; guides: [P, P][] };
+export type Hint = { a: P; b: P; label: string };
+export type SnapResult = { p: P; kind: SnapKind; guides: [P, P][]; hints?: Hint[]; label?: string };
 
 const PRIO: Record<SnapKind, number> = { end: 0, int: 0, cen: 1, mid: 1, quad: 1, perp: 2, near: 4, track: 5, ortho: 5, polar: 5, grid: 6, free: 9 };
 
@@ -58,7 +65,8 @@ export function snapPoints(doc: DrawingDoc, exclude?: Set<string>): P[] {
   return out;
 }
 
-export function snap(doc: DrawingDoc, raw: P, tol: number, st: SnapSettings, opts: { from?: P | null; grid: number; exclude?: Set<string>; noObj?: boolean; dir?: boolean }): SnapResult {
+export function snap(doc: DrawingDoc, raw: P, tol: number, st: SnapSettings, opts: { from?: P | null; grid: number; exclude?: Set<string>; noObj?: boolean; dir?: boolean; acq?: P[]; alignTol?: number }): SnapResult {
+  if (!st.on) return { p: raw, kind: "free", guides: [] };
   type Cand = { p: P; kind: SnapKind; d: number };
   const cands: Cand[] = [];
   const near: { e: Ent; c: Curve; d: number }[] = [];
@@ -145,87 +153,97 @@ export function snap(doc: DrawingDoc, raw: P, tol: number, st: SnapSettings, opt
     }
   }
 
+  return align(raw, st, opts, tol);
+}
+
+type Line = { o: P; d: P; label: string; src: P };
+
+function align(raw: P, st: SnapSettings, opts: { from?: P | null; grid: number; dir?: boolean; acq?: P[]; alignTol?: number }, tol: number): SnapResult {
+  const at = opts.alignTol ?? tol * 0.6;
+  const from = opts.from && opts.dir !== false ? opts.from : null;
+  // Raster an: auf Führungslinien die Länge in Rasterschritten einrasten
+  const g = st.grid && opts.grid > 0 ? opts.grid : 0;
+  const q = (t: number) => (g ? Math.round(t / g) * g : t);
+  const lines: Line[] = [];
+  const hints: Hint[] = [];
   let p: P = raw;
   let kind: SnapKind = "free";
-  const guides: [P, P][] = [];
-  let ray: { o: P; d: P } | null = null;
-  const from = opts.from;
-  if (from && opts.dir !== false && dist(from, raw) > 1e-9) {
-    if (st.ortho) {
-      const dx = Math.abs(raw[0] - from[0]);
-      const dy = Math.abs(raw[1] - from[1]);
-      ray = { o: from, d: dx >= dy ? [1, 0] : [0, 1] };
-      kind = "ortho";
-    } else if (st.polar) {
-      const a = angOf(sub(raw, from));
-      const step = Math.PI / 12;
-      const k = Math.round(a / step) * step;
-      if (Math.abs(a - k) < (3.5 * Math.PI) / 180) {
-        ray = { o: from, d: [Math.cos(k), Math.sin(k)] };
-        kind = "polar";
+  let label = "";
+  if (from && st.ortho && dist(from, raw) > 1e-9) {
+    const h = Math.abs(raw[0] - from[0]) >= Math.abs(raw[1] - from[1]);
+    const d: P = h ? [1, 0] : [0, 1];
+    p = add(from, mul(d, q(dot(sub(raw, from), d))));
+    kind = "ortho";
+    label = h ? "Ortho waagrecht" : "Ortho senkrecht";
+    hints.push({ a: from, b: p, label: "" });
+    if (st.track) {
+      for (const c of opts.acq ?? []) {
+        if (dist(c, from) < 1e-9) continue;
+        const dd = h ? Math.abs(p[0] - c[0]) : Math.abs(p[1] - c[1]);
+        if (dd < at) {
+          p = h ? [c[0], from[1]] : [from[0], c[1]];
+          kind = "track";
+          label = h ? "Ortho, senkrecht über Punkt" : "Ortho, waagrecht zu Punkt";
+          hints.push({ a: c, b: p, label: "" });
+          break;
+        }
       }
     }
-    if (ray) {
-      const t = dot(sub(raw, ray.o), ray.d);
-      p = add(ray.o, mul(ray.d, t));
+    return { p, kind, guides: [], hints, label };
+  }
+  if (st.track) {
+    for (const c of opts.acq ?? []) {
+      lines.push({ o: c, d: [1, 0], label: "waagrecht zum Punkt", src: c });
+      lines.push({ o: c, d: [0, 1], label: "senkrecht zum Punkt", src: c });
     }
   }
-  let lockX = false;
-  let lockY = false;
-  if (st.track && !opts.noObj) {
-    const pts = snapPoints(doc, opts.exclude);
-    let bx: P | null = null;
-    let by: P | null = null;
-    for (const q of pts) {
-      if (from && dist(q, from) < 1e-9) continue;
-      const dx = Math.abs(q[0] - p[0]);
-      const dy = Math.abs(q[1] - p[1]);
-      if (dx < tol && (!bx || dx < Math.abs(bx[0] - p[0]))) bx = q;
-      if (dy < tol && (!by || dy < Math.abs(by[1] - p[1]))) by = q;
-    }
-    if (ray) {
-      const vertical = Math.abs(ray.d[0]) < 1e-9;
-      const horizontal = Math.abs(ray.d[1]) < 1e-9;
-      if (bx && !vertical) {
-        const t = (bx[0] - ray.o[0]) / ray.d[0];
-        p = add(ray.o, mul(ray.d, t));
-        if (horizontal) p = [bx[0], ray.o[1]];
-        guides.push([bx, p]);
-        kind = "track";
-        lockX = lockY = true;
-      } else if (by && !horizontal) {
-        const t = (by[1] - ray.o[1]) / ray.d[1];
-        p = add(ray.o, mul(ray.d, t));
-        if (vertical) p = [ray.o[0], by[1]];
-        guides.push([by, p]);
-        kind = "track";
-        lockX = lockY = true;
+  if (from && st.polar && dist(from, raw) > 1e-9) {
+    const step = ((st.polarStep || 15) * Math.PI) / 180;
+    const a = angOf(sub(raw, from));
+    const k = Math.round(a / step) * step;
+    let deg = Math.round((k * 180) / Math.PI) % 360;
+    if (deg < 0) deg += 360;
+    lines.push({ o: from, d: [Math.cos(k), Math.sin(k)], label: deg === 0 || deg === 180 ? "waagrecht" : deg === 90 || deg === 270 ? "senkrecht" : `${deg}°`, src: from });
+  }
+  const near = lines
+    .map((l) => {
+      const t = dot(sub(raw, l.o), l.d);
+      const pt = add(l.o, mul(l.d, t));
+      return { l, q: add(l.o, mul(l.d, q(t))), d: dist(pt, raw), t };
+    })
+    .filter((x) => x.d < at)
+    .sort((a, b) => a.d - b.d);
+  if (near.length) {
+    const a = near[0]!;
+    let hit: { p: P; label: string; extra?: typeof a } | null = null;
+    for (const b of near.slice(1)) {
+      const cr = a.l.d[0] * b.l.d[1] - a.l.d[1] * b.l.d[0];
+      if (Math.abs(cr) < 1e-9) continue;
+      const w = sub(b.l.o, a.l.o);
+      const t = (w[0] * b.l.d[1] - w[1] * b.l.d[0]) / cr;
+      const x = add(a.l.o, mul(a.l.d, t));
+      if (dist(x, raw) < at * 1.5) {
+        hit = { p: x, label: "Schnitt der Spuren", extra: b };
+        break;
       }
+    }
+    if (hit) {
+      p = hit.p;
+      label = hit.label;
+      hints.push({ a: a.l.src, b: p, label: "" }, { a: hit.extra!.l.src, b: p, label: "" });
     } else {
-      if (bx) {
-        p = [bx[0], p[1]];
-        lockX = true;
-      }
-      if (by) {
-        p = [p[0], by[1]];
-        lockY = true;
-      }
-      if (bx) guides.push([bx, p]);
-      if (by) guides.push([by, p]);
-      if (bx || by) kind = "track";
+      p = a.q;
+      label = a.l.label;
+      hints.push({ a: a.l.src, b: p, label: "" });
     }
+    kind = "track";
+    return { p, kind, guides: [], hints, label };
   }
-  if (st.grid && opts.grid > 0 && !(lockX && lockY)) {
-    const g = opts.grid;
-    const r = (v: number) => Math.round(v / g) * g;
-    if (ray) {
-      if (Math.abs(ray.d[1]) < 1e-9) p = [r(p[0]), ray.o[1]];
-      else if (Math.abs(ray.d[0]) < 1e-9) p = [ray.o[0], r(p[1])];
-      else p = add(ray.o, mul(norm(sub(p, ray.o)), r(dist(ray.o, p))));
-    } else p = [lockX ? p[0] : r(p[0]), lockY ? p[1] : r(p[1])];
-    if (kind === "free") kind = "grid";
+  if (g) {
+    p = [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g];
+    kind = "grid";
   }
-  return { p, kind, guides };
+  return { p, kind, guides: [], hints, label };
 }
 
 export const SNAP_LABEL: Record<SnapKind, string> = {

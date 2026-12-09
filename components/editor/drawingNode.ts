@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/react";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { toSvg } from "@/lib/draw/export";
 import { sheetSize } from "@/lib/draw/render";
-import { eid, newDrawing, parseDrawing } from "@/lib/draw/types";
+import { eid, newBook, parseBook } from "@/lib/draw/types";
 import { useEditorStore } from "@/store/editor";
 
 export const DrawingNode = Node.create({
@@ -40,10 +40,16 @@ export const DrawingNode = Node.create({
       let data = "";
       const paint = (json: string) => {
         data = json;
-        const d = parseDrawing(json);
+        const b = parseBook(json);
+        const d = b.sheets[0]!;
         const [W, H] = sheetSize(d.sheet);
         sheet.style.aspectRatio = `${W} / ${H}`;
-        sheet.innerHTML = toSvg(d, { bg: "#fff" }).replace(/width="[^"]+mm" height="[^"]+mm"/, 'width="100%" height="100%"');
+        // Hochformat nicht breiter als nötig, sonst wird es von max-height beschnitten
+        sheet.style.maxWidth = H > W ? `calc(78vh * ${W} / ${H})` : "";
+        const n = b.sheets.length;
+        sheet.innerHTML =
+          toSvg(d, { bg: "#fff", label: n > 1 ? `1/${n}` : undefined }).replace(/width="[^"]+mm" height="[^"]+mm"/, 'width="100%" height="100%"') +
+          (n > 1 ? `<span class="nodra-drawing-count">${n} Blätter</span>` : "");
       };
       paint(node.attrs.data as string);
       let id = node.attrs.id as string | null;
@@ -68,8 +74,8 @@ export const DrawingNode = Node.create({
 
 export function insertDrawing(editor: Editor, title = "") {
   const id = eid();
-  const doc = newDrawing();
-  doc.sheet.fields.title = title;
+  const doc = newBook();
+  doc.sheets[0]!.sheet.fields.title = title;
   editor.chain().focus().insertContent({ type: "drawing", attrs: { id, data: JSON.stringify(doc) } }).run();
   let pos: number | null = null;
   editor.state.doc.descendants((n, p) => {

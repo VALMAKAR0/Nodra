@@ -11,12 +11,12 @@ export function primPath(p: Prim) {
   return d;
 }
 
-export function toSvg(doc: DrawingDoc, opts?: { mode?: "print" | "screen"; color?: string; bg?: string; minW?: number }): string {
+export function toSvg(doc: DrawingDoc, opts?: { mode?: "print" | "screen"; color?: string; bg?: string; minW?: number; label?: string }): string {
   const [W, H] = sheetSize(doc.sheet);
   const color = opts?.color ?? "#000";
   const parts: string[] = [];
   const mw = opts?.minW ?? 0;
-  for (const g of docPrims(doc, opts?.mode ?? "print")) {
+  for (const g of docPrims(doc, opts?.mode ?? "print", opts?.label)) {
     for (const q of g.prims) {
       const p = mw && q.w < mw ? { ...q, w: mw } : q;
       const dash = p.dash ? ` stroke-dasharray="${p.dash.join(" ")}"` : "";
@@ -44,13 +44,13 @@ async function deflate(data: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
-export function pdfContent(doc: DrawingDoc): string {
+export function pdfContent(doc: DrawingDoc, label = ""): string {
   const [, H] = sheetSize(doc.sheet);
   const k = 72 / 25.4;
   const ops: string[] = [`${f3(k)} 0 0 ${f3(-k)} 0 ${f3(H * k)} cm`, "1 J 1 j 0 0 0 RG 0 0 0 rg"];
   let lw = -1;
   let dash = "";
-  for (const g of docPrims(doc, "print")) {
+  for (const g of docPrims(doc, "print", label)) {
     for (const p of g.prims) {
       if (p.w !== lw) {
         ops.push(`${f3(p.w)} w`);
@@ -71,12 +71,9 @@ export function pdfContent(doc: DrawingDoc): string {
   return ops.join("\n");
 }
 
-export async function toPdf(doc: DrawingDoc, title: string): Promise<Blob> {
-  const [W, H] = sheetSize(doc.sheet);
+export async function toPdf(docs: DrawingDoc | DrawingDoc[], title: string): Promise<Blob> {
+  const list = Array.isArray(docs) ? docs : [docs];
   const k = 72 / 25.4;
-  const raw = enc.encode(pdfContent(doc));
-  const z = await deflate(raw);
-  const body = z ?? raw;
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
   let pos = 0;
@@ -90,27 +87,37 @@ export async function toPdf(doc: DrawingDoc, title: string): Promise<Blob> {
     push(`${n} 0 obj\n${s}\nendobj\n`);
   };
   const esc = (s: string) => s.replace(/[\\()]/g, (c) => "\\" + c).replace(/[^\x20-\x7e]/g, "?");
+  const n = list.length;
+  const pageNum = (i: number) => 3 + i * 2;
+  const total = 3 + n * 2;
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
   obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f3(W * k)} ${f3(H * k)}] /Contents 4 0 R /Resources << >> >>`);
-  offsets[4] = pos;
-  push(`4 0 obj\n<< /Length ${body.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`);
-  push(body);
-  push("\nendstream\nendobj\n");
-  obj(5, `<< /Title (${esc(title)}) /Producer (Nodra) /Creator (Nodra) >>`);
+  obj(2, `<< /Type /Pages /Kids [${list.map((_, i) => `${pageNum(i)} 0 R`).join(" ")}] /Count ${n} >>`);
+  for (let i = 0; i < n; i++) {
+    const d = list[i]!;
+    const [W, H] = sheetSize(d.sheet);
+    obj(pageNum(i), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f3(W * k)} ${f3(H * k)}] /Contents ${pageNum(i) + 1} 0 R /Resources << >> >>`);
+    const raw = enc.encode(pdfContent(d, n > 1 ? `${i + 1}/${n}` : "1/1"));
+    const z = await deflate(raw);
+    const body = z ?? raw;
+    offsets[pageNum(i) + 1] = pos;
+    push(`${pageNum(i) + 1} 0 obj\n<< /Length ${body.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`);
+    push(body);
+    push("\nendstream\nendobj\n");
+  }
+  obj(total, `<< /Title (${esc(title)}) /Producer (Nodra) /Creator (Nodra) >>`);
   const xref = pos;
-  let x = "xref\n0 6\n0000000000 65535 f \n";
-  for (let i = 1; i <= 5; i++) x += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  let x = `xref\n0 ${total + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= total; i++) x += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
   push(x);
-  push(`trailer\n<< /Size 6 /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  push(`trailer\n<< /Size ${total + 1} /Root 1 0 R /Info ${total} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(chunks as BlobPart[], { type: "application/pdf" });
 }
 
-export async function toPng(doc: DrawingDoc, dpi = 200): Promise<Blob> {
+export async function toPng(doc: DrawingDoc, dpi = 200, label = ""): Promise<Blob> {
   const [W, H] = sheetSize(doc.sheet);
   const px = (mm: number) => Math.round((mm / 25.4) * dpi);
-  const svg = toSvg(doc, { bg: "#fff" });
+  const svg = toSvg(doc, { bg: "#fff", label });
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
   try {
     const img = new Image();

@@ -243,6 +243,14 @@ export function mapEnt(e: Ent, f: (p: P) => P, angF: (a: number) => number, mirr
   }
 }
 
+export function scaleEnt(e: Ent, c: P, k: number): Ent {
+  const f = (p: P): P => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k];
+  const m = mapEnt(e, f, (a) => a, false);
+  if (m.t === "circle" || m.t === "arc") return { ...m, r: m.r * k };
+  if (m.t === "dim" && m.k !== "ang") return { ...m, scl: (m.scl ?? 1) * k };
+  return m;
+}
+
 export const translate = (e: Ent, d: P) => mapEnt(e, (p) => add(p, d), (a) => a, false);
 export const rotate = (e: Ent, c: P, a: number) => mapEnt(e, (p) => rot(p, c, a), (x) => x + a, false);
 export function mirror(e: Ent, a: P, b: P): Ent {

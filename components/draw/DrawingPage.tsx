@@ -5,7 +5,7 @@ import * as Y from "yjs";
 import { DrawingEditor } from "@/components/draw/DrawingEditor";
 import type { Page } from "@/lib/db";
 import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
-import { eid, newDrawing, parseDrawing, type DrawingDoc } from "@/lib/draw/types";
+import { eid, newBook, parseBook, type Book } from "@/lib/draw/types";
 import { toThumb } from "@/lib/draw/export";
 import { db } from "@/lib/db";
 import { fmtNum } from "@/lib/draw/geom";
@@ -16,17 +16,19 @@ function findEl(frag: Y.XmlFragment): Y.XmlElement | null {
   return null;
 }
 
-const previewOf = (d: DrawingDoc) => {
-  const parts = [d.sheet.fields.title, `${d.sheet.format} ${d.sheet.orient}`, `${fmtNum(d.sheet.scale[0], 2)}:${fmtNum(d.sheet.scale[1], 2)}`, `${d.ents.length} Objekte`];
+const previewOf = (b: Book) => {
+  const d = b.sheets[0]!;
+  const n = b.sheets.reduce((a, x) => a + x.ents.length, 0);
+  const parts = [d.sheet.fields.title, b.sheets.length > 1 ? `${b.sheets.length} Blätter` : d.sheet.format === "frei" ? "Freies Format" : `${d.sheet.format} ${d.sheet.orient}`, `${fmtNum(d.sheet.scale[0], 2)}:${fmtNum(d.sheet.scale[1], 2)}`, `${n} Objekte`];
   return parts.filter(Boolean).join(" · ");
 };
 
 export function DrawingPage({ page }: { page: Page }) {
-  const [state, setState] = useState<{ ydoc: Y.Doc; el: Y.XmlElement; doc: DrawingDoc } | null>(null);
+  const [state, setState] = useState<{ ydoc: Y.Doc; el: Y.XmlElement; doc: Book } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const pending = useRef<DrawingDoc | null>(null);
+  const pending = useRef<Book | null>(null);
   const flushRef = useRef<(hiding?: boolean) => Promise<void>>(async () => {});
-  const lastDoc = useRef<DrawingDoc | null>(null);
+  const lastDoc = useRef<Book | null>(null);
   const setSaving = useEditorStore((s) => s.setSaving);
 
   useEffect(() => {
@@ -35,15 +37,15 @@ export function DrawingPage({ page }: { page: Page }) {
       const frag = ydoc.getXmlFragment("default");
       let el = findEl(frag);
       if (!el) {
-        const d = newDrawing();
-        d.sheet.fields.title = page.title === "Neue Zeichnung" ? "" : page.title;
+        const d = newBook();
+        d.sheets[0]!.sheet.fields.title = page.title === "Neue Zeichnung" ? "" : page.title;
         el = new Y.XmlElement("drawing");
         el.setAttribute("id", eid());
         el.setAttribute("data", JSON.stringify(d));
         frag.insert(0, [el]);
         await saveDoc(page.id, ydoc, previewOf(d));
       }
-      if (alive) setState({ ydoc, el, doc: parseDrawing(el.getAttribute("data") as string) });
+      if (alive) setState({ ydoc, el, doc: parseBook(el.getAttribute("data") as string) });
     });
     return () => {
       alive = false;
@@ -70,7 +72,7 @@ export function DrawingPage({ page }: { page: Page }) {
       const d = lastDoc.current;
       if (!d) return;
       lastDoc.current = null;
-      void toThumb(d)
+      void toThumb(d.sheets[0]!)
         .then((t) => db.pages.update(page.id, { thumb: t }))
         .catch(() => {});
     };

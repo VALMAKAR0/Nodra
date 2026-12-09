@@ -21,11 +21,13 @@ export type DimEnt = Base & {
   c?: P;
   o: P;
   txt?: string;
+  h?: number;
+  scl?: number;
 };
 export type HatchEnt = Base & { t: "hatch"; loops: P[][]; pat: HatchPattern; ang: number; sp: number; free: boolean };
 export type SectEnt = Base & { t: "sect"; a: P; b: P; lab: string; side: 1 | -1 };
 export type XlineEnt = Base & { t: "xline"; p: P; ang: number };
-export type LeaderEnt = Base & { t: "leader"; a: P; b: P; s: string; end: "arrow" | "dot" };
+export type LeaderEnt = Base & { t: "leader"; a: P; b: P; s: string; end: "arrow" | "dot"; h?: number };
 
 export type BomEnt = Base & { t: "bom"; p: P; rows: string[][] };
 export const BOM_HEAD = ["Pos.", "Menge", "Benennung", "Werkstoff", "Maße L × B × D"];
@@ -34,7 +36,7 @@ export const BOM_COLS = [12, 14, 52, 42, 60];
 export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt;
 export type Geo = LineEnt | PolyEnt | CircleEnt | ArcEnt;
 
-export type Format = "A4" | "A3" | "A2" | "A1" | "A0";
+export type Format = "A5" | "A4" | "A3" | "A2" | "A1" | "A0" | "frei";
 export type Norm = "din919" | "din406";
 
 export type Fields = {
@@ -47,15 +49,48 @@ export type Fields = {
   sheet: string;
 };
 
+export type Style = {
+  textH: number;
+  term: "slash" | "arrow" | "dot";
+  termLen: number;
+  extGap: number;
+  extOver: number;
+  dimFirst: number;
+  dimNext: number;
+  dec: number;
+  dashScale: number;
+  hatchSp: number;
+  textDef: number;
+};
+
 export type Sheet = {
   format: Format;
   orient: "quer" | "hoch";
+  size?: [number, number];
   scale: [number, number];
-  group: 0.35 | 0.5 | 0.7;
+  group: number;
   norm: Norm;
   titleBlock: boolean;
+  frame?: boolean;
+  /** Format wurde beim Anlegen bewusst gewählt */
+  picked?: boolean;
   fields: Fields;
+  style: Style;
 };
+
+export const styleFor = (norm: Norm, group = 0.5): Style => ({
+  textH: group <= 0.35 ? 2.5 : group >= 0.7 ? 5 : 3.5,
+  term: norm === "din919" ? "slash" : "arrow",
+  termLen: group >= 0.7 ? 3 : 2.5,
+  extGap: norm === "din919" ? 2 : 0,
+  extOver: 2,
+  dimFirst: 10,
+  dimNext: 8,
+  dec: 1,
+  dashScale: 1,
+  hatchSp: 3,
+  textDef: 3.5,
+});
 
 export type LayerState = { visible: boolean; print: boolean };
 
@@ -66,13 +101,20 @@ export type DrawingDoc = {
   layers: Record<LayerId, LayerState>;
 };
 
+export type SheetDoc = DrawingDoc & { id: string; name: string };
+export type Book = { v: 2; sheets: SheetDoc[] };
+
 export const FORMATS: Record<Format, [number, number]> = {
+  A5: [148, 210],
   A4: [210, 297],
   A3: [297, 420],
   A2: [420, 594],
   A1: [594, 841],
   A0: [841, 1189],
+  frei: [210, 297],
 };
+
+export const GROUPS = [0.25, 0.35, 0.5, 0.7, 1];
 
 export const SCALES: [number, number][] = [
   [10, 1], [5, 1], [2, 1], [1, 1], [1, 2], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100],
@@ -106,7 +148,7 @@ export const PATTERNS: { id: HatchPattern; label: string; hint: string }[] = [
   { id: "metall", label: "Allgemein / Metall", hint: "Gerade, 45°" },
 ];
 
-export const emptyFields = (): Fields => ({ title: "", number: "", name: "", org: "", date: "", material: "", sheet: "1/1" });
+export const emptyFields = (): Fields => ({ title: "", number: "", name: "", org: "", date: "", material: "", sheet: "" });
 
 export const defaultLayers = (): Record<LayerId, LayerState> => ({
   kanten: { visible: true, print: true },
@@ -128,7 +170,9 @@ export function newDrawing(opts?: Partial<Sheet>): DrawingDoc {
       group: 0.5,
       norm: "din919",
       titleBlock: true,
+      frame: true,
       fields: emptyFields(),
+      style: styleFor(opts?.norm ?? "din919", opts?.group ?? 0.5),
       ...opts,
     },
     ents: [],
@@ -136,20 +180,43 @@ export function newDrawing(opts?: Partial<Sheet>): DrawingDoc {
   };
 }
 
-export function parseDrawing(json: string | null | undefined): DrawingDoc {
-  if (!json) return newDrawing();
+export function normDoc(d: Partial<DrawingDoc>): DrawingDoc {
+  const base = newDrawing();
+  const sh = (d.sheet ?? {}) as Partial<Sheet>;
+  const norm = sh.norm ?? "din919";
+  return {
+    v: 1,
+    sheet: {
+      ...base.sheet,
+      ...sh,
+      fields: { ...base.sheet.fields, ...(sh.fields ?? {}) },
+      style: { ...styleFor(norm, sh.group ?? 0.5), ...(sh.style ?? {}) },
+    },
+    ents: Array.isArray(d.ents) ? d.ents : [],
+    layers: { ...base.layers, ...(d.layers ?? {}) },
+  };
+}
+
+export const newSheet = (d: DrawingDoc, name: string): SheetDoc => ({ ...d, id: eid(), name });
+
+export function newBook(opts?: Partial<Sheet>): Book {
+  return { v: 2, sheets: [newSheet(newDrawing(opts), "Blatt 1")] };
+}
+
+export function parseBook(json: string | null | undefined): Book {
+  if (!json) return newBook();
   try {
-    const d = JSON.parse(json) as Partial<DrawingDoc>;
-    const base = newDrawing();
-    return {
-      v: 1,
-      sheet: { ...base.sheet, ...(d.sheet ?? {}), fields: { ...base.sheet.fields, ...(d.sheet?.fields ?? {}) } },
-      ents: Array.isArray(d.ents) ? d.ents : [],
-      layers: { ...base.layers, ...(d.layers ?? {}) },
-    };
+    const d = JSON.parse(json) as Partial<Book> & Partial<DrawingDoc>;
+    if (d.v === 2 && Array.isArray(d.sheets) && d.sheets.length)
+      return { v: 2, sheets: d.sheets.map((x, i) => ({ ...normDoc(x), id: x.id || eid(), name: x.name || `Blatt ${i + 1}` })) };
+    return { v: 2, sheets: [newSheet(normDoc(d), "Blatt 1")] };
   } catch {
-    return newDrawing();
+    return newBook();
   }
+}
+
+export function parseDrawing(json: string | null | undefined): DrawingDoc {
+  return parseBook(json).sheets[0]!;
 }
 
 export function layerOf(e: Ent): LayerId {

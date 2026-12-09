@@ -41,6 +41,9 @@ export function Shell() {
       setTimeout(() => el.classList.add("is-done"), wait);
     };
     void ensureSeed()
+      .then((seeded) => {
+        if (seeded) useUi.getState().openPage(seeded.start, "text");
+      })
       .catch(() => {})
       .then(done)
       .then(requestPersistentStorage)

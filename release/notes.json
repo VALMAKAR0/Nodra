@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.11.1",
+    "date": "2026-12-09",
+    "notes": [
+      "Willkommen-Ordner für neue Nutzer: Anleitung, Lernzettel und Beispiel-Zeichnung (Korpus nach DIN 919)",
+      "Beispielseiten jederzeit neu anlegen: Einstellungen → Über",
+      "Alle Daten sichern und einspielen (Einstellungen → Daten & Sync), zusammenführen oder ersetzen",
+      "In der App: Exporte und Sicherungen landen unter Dokumente/Nodra, Dateien öffnen über Teilen",
+      "Updates kommen jetzt direkt aus dem Nodra-Repo"
+    ]
+  },
+  {
     "version": "0.11.0",
     "date": "2026-12-09",
     "notes": [

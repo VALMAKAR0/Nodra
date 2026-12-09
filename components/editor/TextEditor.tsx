@@ -22,10 +22,12 @@ import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
 import { SlashCommand } from "@/components/editor/slash";
 import { welcomeDoc } from "@/lib/welcome";
+import type { JSONContent } from "@tiptap/react";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 
 function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: boolean }) {
+  const seedDoc = useRef(page.seedDoc);
   const spellcheck = useUi((s) => s.spellcheck);
   const setEditor = useEditorStore((s) => s.setEditor);
   const setWords = useEditorStore((s) => s.setWords);
@@ -119,7 +121,10 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     if (!editor) return;
     setEditor(editor);
     setWords(editor.storage.characterCount.words());
-    if (page.seed === "welcome" && !hasStored && editor.isEmpty) editor.commands.setContent(welcomeDoc);
+    if (!hasStored && editor.isEmpty) {
+      if (seedDoc.current) editor.commands.setContent(seedDoc.current as JSONContent);
+      else if (page.seed === "welcome") editor.commands.setContent(welcomeDoc);
+    }
 
     const onYUpdate = (_u: Uint8Array, origin: unknown) => {
       if (origin === "load") return;

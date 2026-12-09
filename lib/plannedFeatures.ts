@@ -47,7 +47,6 @@ export const features = {
   exportMarkdown: f("Export als Markdown", "Seite als Markdown-Datei exportieren.", "V0.11"),
   exportText: f("Export als Text oder HTML", "Seite als einfache Textdatei oder als HTML-Datei exportieren.", "V0.11"),
   importFiles: f("Import", "Text-, Markdown- oder HTML-Dateien als Seiten importieren.", "V0.11"),
-  fullBackup: f("Alle Daten sichern", "Den ganzen Workspace als Datei sichern und wieder einspielen.", "V0.11"),
 
   // V0.12 Claude
   aiAsk: f("Claude fragen", "Text zusammenfassen, umformulieren, erklären oder Fragen dazu stellen.", "V0.12"),

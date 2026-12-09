@@ -56,6 +56,7 @@ export async function saveDoc(pageId: string, ydoc: Y.Doc, preview: string, inde
         page.text = index.text;
         page.links = index.links;
         page.htags = index.htags;
+        delete page.seedDoc;
       }
       delete page.seed;
     });

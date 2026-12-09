@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11 (V0.10 plus Knowledge Core aus V0.5 und Organisation aus V0.7). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11.1 (V0.10 plus Knowledge Core aus V0.5 und Organisation aus V0.7). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 09.12.2026 (0.11.0). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System), vorgezogen V0.10 (Technisches Zeichnen) und mit 0.11 der Knowledge Core aus V0.5 sowie die Organisation aus V0.7 (Ordner, Archiv, Suche, Filter, Command Palette). Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“ (Abschnitt „Seit 0.11.0“). Offen sind Offline-Anzeige (V0.6), Seitenverlauf (V0.7), Freihand (V0.8) und Mindmaps (V0.9). Der erste Prototyp wurde verworfen.
+**Stand:** 09.12.2026 (0.11.1). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System), vorgezogen V0.10 (Technisches Zeichnen) und mit 0.11 der Knowledge Core aus V0.5 sowie die Organisation aus V0.7 (Ordner, Archiv, Suche, Filter, Command Palette). Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“ (Abschnitt „Seit 0.11.0“). Offen sind Offline-Anzeige (V0.6), Seitenverlauf (V0.7), Freihand (V0.8) und Mindmaps (V0.9). Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -500,6 +500,17 @@ Bewusst so gelöst: Ordner sind alphabetisch sortiert und lassen sich per Menü 
 
 Noch nicht geprüft: Update-Installation in der echten APK (das Plugin ist gegen die Capacitor-Schnittstellen geprüft, aber hier nicht mit dem Android-SDK gebaut), Statusleisten-Abstand auf deinem Tablet, Ziehen in Ordner mit echtem Finger.
 
+**Seit 0.11.1:**
+- *Willkommen-Ordner:* Neue Installationen starten direkt auf der Seite „Willkommen in Nodra“ (Anleitung mit Checkliste, Links, Tags, Toggles), dazu „Lernzettel: Holzverbindungen“ (Tabelle, Formeln, Tags, Rückverweis) und „Beispiel: Korpus“ (A3, M 1:5, Vorderansicht und Schnitt A–A, Werkstoff MFB P2 19 und HDF 3, Positionen, Stückliste, Aufgabe). Neu anlegen jederzeit unter Einstellungen → Über → Beispielseiten. Die alte Beispielseite bleibt bei bestehenden Installationen, wie sie ist.
+- *Alle Daten sichern:* Einstellungen → Daten & Sync → „Sichern“ schreibt alle Workspaces, Ordner, Seiten, Zeichnungen und Anhänge in eine `.nodra`-Datei (gzip-JSON). „Datei wählen“ spielt sie ein: *Zusammenführen* behält alles Lokale, Neueres gewinnt, Seiteninhalte werden über Yjs vereint (nichts geht verloren); *Ersetzen* löscht alles auf dem Gerät vorher. Danach lädt die App neu. Das ist die Brücke zwischen Tablet und PC, bis es Sync gibt.
+- *Dateien in der APK:* Sicherung und Zeichnungs-Exporte (PDF, SVG, PNG, DXF) landen in der App unter „Dokumente/Nodra“, klappt das nicht, öffnet sich Teilen. Dateien in Seiten öffnen sich über Teilen. Dafür die offiziellen Plugins `@capacitor/filesystem` und `@capacitor/share`. Im Browser bleibt es ein normaler Download.
+
+Bewusst so gelöst: Zusammenführen auf zwei frisch installierten Geräten ergibt zwei Willkommen-Ordner, weil jede Installation eigene IDs hat. Endgültig Gelöschtes kann durch Zusammenführen zurückkommen (es gibt noch keinen Löschvermerk, siehe V0.2).
+
+1 Registry-Eintrag ist ersetzt, übrig sind 36.
+
+Noch nicht geprüft: Speichern unter „Dokumente/Nodra“ und Teilen in der echten APK.
+
 **Ansichten benennen (Werkzeug „Benennen“, Taste B):** in eine Ansicht tippen, Bezeichnung wählen. Vorschläge: alle Schnitte der Zeichnung („Schnitt A–A“, noch nicht benutzte zuerst), Vorderansicht, Draufsicht, Seitenansichten, Rückansicht, Untersicht, Einzelheit. Die Ansicht wird aus zusammenhängenden Kanten erkannt, die Bezeichnung steht mittig darunter (5 mm hoch), unter den Maßen.
 
 **Stückliste:** Knopf in der Werkzeugleiste. Tabelle mit Pos., Menge, Benennung, Werkstoff, Maße L × B × D, Kopfzeile unten, sitzt bündig über dem Schriftfeld (180 mm breit) und lässt sich verschieben. Zu lange Einträge werden kleiner geschrieben und notfalls gekürzt.
@@ -539,6 +550,7 @@ Erst jetzt KI-Integration, ausschließlich Claude, kein Provider-Abstraktionslay
 - Schule: Lernkarten, Quiz, Prüfungsfragen, Lernzusammenfassung
 - Knowledge: verwandte Seiten finden, Tags und Links vorschlagen
 - Notiz → Mindmap
+- Zeichnen: Hilfe zur Aufgabe (Aufgabe erklären, Zeichnung prüfen: fehlende Maße, Linienarten, Werkstoffangaben) und Entwurf zeichnen lassen (Claude schreibt Linien, Maße und Schraffuren als Daten, Nodra zeichnet sie normgerecht). Einfache Teile klappen gut, mehrere exakt zusammenpassende Ansichten muss man nachprüfen. Kostet wie alle Claude-Funktionen ein paar Cent pro Anfrage.
 
 Standardmäßig geht nur der markierte Text an die KI. Ganze Seite oder ganzer Workspace nur auf ausdrückliche Einstellung.
 
@@ -624,7 +636,6 @@ Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Di
 | Export als Markdown | Seite als Markdown-Datei exportieren. | V0.11 |
 | Export als Text oder HTML | Seite als einfache Textdatei oder als HTML-Datei exportieren. | V0.11 |
 | Import | Text-, Markdown- oder HTML-Dateien als Seiten importieren. | V0.11 |
-| Alle Daten sichern | Den ganzen Workspace als Datei sichern und wieder einspielen. | V0.11 |
 | Claude fragen | Text zusammenfassen, umformulieren, erklären oder Fragen dazu stellen. | V0.12 |
 | Lernkarten erstellen | Aus einer Notiz automatisch Lernkarten generieren lassen. | V0.12 |
 | Quiz erstellen | Aus einer Notiz automatisch ein Quiz zur Prüfungsvorbereitung erstellen. | V0.12 |

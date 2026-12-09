@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { db } from "@/lib/db";
 import { gcAttachments } from "@/lib/attachments";
-import { requestPersistentStorage } from "@/lib/actions";
+import { requestPersistentStorage, seedDemo } from "@/lib/actions";
+import { useWorkspaces } from "@/lib/hooks";
 import { ghostBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
@@ -15,6 +16,8 @@ import { Logo } from "@/components/ui/Logo";
 import { APP_VERSION } from "@/lib/version";
 import { readTopExtra, setTopExtra, TOP_EXTRA } from "@/lib/insets";
 import { useUpdate } from "@/lib/update";
+import { makeBackup, readBackup, restoreBackup, summary, type BackupFile } from "@/lib/backup";
+import { canShare, saveFile, shareFile } from "@/lib/saveFile";
 
 const tabs: { id: SettingsTab; label: string }[] = [
   { id: "erscheinung", label: "Erscheinung" },
@@ -236,9 +239,147 @@ function DatenTab() {
       <Row title="Automatisch speichern" desc="Änderungen werden sofort gesichert.">
         <span className="text-sm text-muted">Immer an</span>
       </Row>
-      <Row title="Alle Daten sichern"><Select k="fullBackup" value="Sichern" /></Row>
+      <BackupRows />
       <Row title="Cloud-Sync" desc="Geräteübergreifend, lokal bleibt die Grundlage."><Select k="cloudSync" value="Aus" /></Row>
     </>
+  );
+}
+
+function BackupRows() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<{ blob: Blob; name: string } | null>(null);
+  const [incoming, setIncoming] = useState<BackupFile | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    setMsg("Sicherung wird erstellt …");
+    try {
+      const b = await makeBackup();
+      const r = await saveFile(b.blob, b.name);
+      setLast({ blob: b.blob, name: b.name });
+      setMsg(`${b.pages} Seiten, ${b.attachments} Anhänge, ${formatBytes(b.blob.size)}. ${r?.where === "Teilen" ? "Zum Speichern geteilt." : `Gespeichert unter ${r?.where}: ${b.name}`}`);
+    } catch (e) {
+      setMsg(null);
+      setErr(e instanceof Error ? e.message : "Sichern hat nicht geklappt.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pick = async (f: File) => {
+    setErr(null);
+    setMsg(null);
+    try {
+      setIncoming(await readBackup(f));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Die Datei ließ sich nicht lesen.");
+    }
+  };
+
+  const restore = async (mode: "merge" | "replace") => {
+    if (!incoming) return;
+    setBusy(true);
+    useUi.getState().setView("library");
+    await new Promise((r) => setTimeout(r, 400));
+    try {
+      await restoreBackup(incoming, mode);
+      location.reload();
+    } catch (e) {
+      setBusy(false);
+      setErr(e instanceof Error ? e.message : "Einspielen hat nicht geklappt.");
+    }
+  };
+
+  const sum = incoming ? summary(incoming) : null;
+  return (
+    <>
+      <Row title="Alle Daten sichern" desc="Alle Workspaces, Seiten, Zeichnungen und Anhänge in einer Datei, zum Beispiel für den Umzug aufs andere Gerät.">
+        <div className="flex gap-2">
+          {last && canShare() && (
+            <button type="button" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => void shareFile(last.blob, last.name)}>
+              Teilen
+            </button>
+          )}
+          <button type="button" data-testid="backup-save" className={ghostBtn + " !py-1.5 text-xs"} disabled={busy} onClick={() => void save()}>
+            Sichern
+          </button>
+        </div>
+      </Row>
+      <Row title="Sicherung einspielen" desc="Eine .nodra-Datei von diesem oder einem anderen Gerät laden.">
+        <button type="button" data-testid="backup-pick" className={ghostBtn + " !py-1.5 text-xs"} disabled={busy} onClick={() => input.current?.click()}>
+          Datei wählen
+        </button>
+        <input
+          ref={input}
+          type="file"
+          hidden
+          data-testid="backup-file"
+          accept=".nodra,application/gzip,application/json,application/octet-stream"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void pick(f);
+          }}
+        />
+      </Row>
+      {(msg || err) && <p className={"-mt-1 mb-3 text-sm " + (err ? "text-danger" : "text-muted")} data-testid="backup-msg">{err ?? msg}</p>}
+      {sum && (
+        <div className="mb-4 rounded-lg border border-accent bg-accent-soft/40 p-3.5 text-sm" data-testid="backup-confirm">
+          <p>
+            Sicherung vom <b>{sum.date}</b> (Nodra {sum.version}): {sum.workspaces} Workspace{sum.workspaces === 1 ? "" : "s"}, {sum.pages} Seiten, {sum.attachments} Anhänge.
+          </p>
+          <p className="mt-2 text-xs text-muted">
+            <b>Zusammenführen</b> behält alles hier und ergänzt die Sicherung. Bei gleichen Seiten werden beide Stände vereint, nichts geht verloren.{" "}
+            <b>Ersetzen</b> löscht alles auf diesem Gerät und spielt nur die Sicherung ein.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => setIncoming(null)} disabled={busy}>
+              Abbrechen
+            </button>
+            <button type="button" data-testid="backup-replace" className={ghostBtn + " !py-1.5 text-xs hover:!text-danger"} onClick={() => void restore("replace")} disabled={busy}>
+              Ersetzen
+            </button>
+            <button type="button" data-testid="backup-merge" className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-accent-contrast" onClick={() => void restore("merge")} disabled={busy}>
+              Zusammenführen
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function DemoRow() {
+  const { active } = useWorkspaces();
+  const setDialog = useUi((s) => s.setDialog);
+  const openFolder = useUi((s) => s.openFolder);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-3">
+      <p className="min-w-0 text-sm">
+        Beispielseiten
+        <span className="block text-xs text-muted">Legt den Ordner „Willkommen“ mit Anleitung, Lernzettel und Beispiel-Zeichnung neu an.</span>
+      </p>
+      <button
+        type="button"
+        data-testid="demo-seed"
+        className={ghostBtn + " !py-1.5 text-xs"}
+        disabled={busy || !active}
+        onClick={async () => {
+          if (!active) return;
+          setBusy(true);
+          const r = await seedDemo(active.id);
+          setDialog(null);
+          openFolder(r.folder);
+        }}
+      >
+        Anlegen
+      </button>
+    </div>
   );
 }
 
@@ -285,6 +426,7 @@ function UeberTab() {
         </div>
       </div>
       <UpdateRow />
+      <DemoRow />
       <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>
       <p className="mb-3 text-xs text-muted">Alles, was noch ein Platzhalter ist, nach Version sortiert.</p>
       <div className="space-y-2">

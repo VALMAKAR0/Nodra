@@ -78,6 +78,11 @@ export function watchAttachmentUrl(id: string, cb: (url: string | null) => void)
 export async function openAttachment(id: string) {
   const a = await db.attachments.get(id);
   if (!a) return;
+  const { canShare, shareFile } = await import("@/lib/saveFile");
+  if (canShare()) {
+    await shareFile(a.blob, a.name);
+    return;
+  }
   const url = URL.createObjectURL(a.blob);
   const link = document.createElement("a");
   link.href = url;

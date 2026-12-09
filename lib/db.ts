@@ -21,6 +21,7 @@ export type Page = Base & {
   favorite: boolean;
   order: number;
   seed?: "welcome";
+  seedDoc?: unknown;
   preview?: string;
   thumb?: string;
   folder_id?: string | null;

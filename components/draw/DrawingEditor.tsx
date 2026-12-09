@@ -277,11 +277,18 @@ function ExportMenu({ title }: { title: string }) {
     const base = safeName(doc.sheet.fields.title || title);
     const name = n > 1 && kind !== "pdf" ? `${base} ${safeName(book.sheets[st.active]!.name)}` : base;
     try {
-      if (kind === "pdf") download(await toPdf(book.sheets, doc.sheet.fields.title || title), base + ".pdf");
-      if (kind === "pdfone") download(await toPdf([doc], doc.sheet.fields.title || title), name + ".pdf");
-      if (kind === "svg") download(new Blob([toSvg(doc, { label })], { type: "image/svg+xml" }), name + ".svg");
-      if (kind === "png") download(await toPng(doc, 200, label), name + ".png");
-      if (kind === "dxf") download(new Blob([toDxf(doc, label)], { type: "application/dxf" }), name + ".dxf");
+      const out: [Blob, string] | null =
+        kind === "pdf"
+          ? [await toPdf(book.sheets, doc.sheet.fields.title || title), base + ".pdf"]
+          : kind === "pdfone"
+            ? [await toPdf([doc], doc.sheet.fields.title || title), name + ".pdf"]
+            : kind === "svg"
+              ? [new Blob([toSvg(doc, { label })], { type: "image/svg+xml" }), name + ".svg"]
+              : kind === "png"
+                ? [await toPng(doc, 200, label), name + ".png"]
+                : [new Blob([toDxf(doc, label)], { type: "application/dxf" }), name + ".dxf"];
+      const m = await download(out[0], out[1]);
+      if (m) flash(m);
     } catch (e) {
       flash(e instanceof Error ? e.message : "Export fehlgeschlagen.");
     }

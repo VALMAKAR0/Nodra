@@ -5,26 +5,58 @@ const uid = () => crypto.randomUUID();
 const now = () => Date.now();
 
 export async function ensureSeed() {
-  await db.transaction("rw", db.workspaces, db.pages, db.meta, async () => {
+  let wsId: string | null = null;
+  await db.transaction("rw", db.workspaces, db.meta, async () => {
     if ((await db.workspaces.count()) > 0) return;
     const t = now();
     const ws: Workspace = { id: uid(), name: "Mein Workspace", order: 1, created_at: t, updated_at: t, deleted_at: null };
-    const page: Page = {
-      id: uid(),
-      workspace_id: ws.id,
-      title: "Beispiel: Verbindungen im Möbelbau",
-      kind: "text",
-      favorite: true,
-      order: 1,
-      seed: "welcome",
-      created_at: t,
-      updated_at: t,
-      deleted_at: null,
-    };
     await db.workspaces.add(ws);
-    await db.pages.add(page);
     await db.meta.put({ key: "activeWorkspace", value: ws.id });
+    wsId = ws.id;
   });
+  return wsId ? seedDemo(wsId) : null;
+}
+
+// Willkommen-Ordner mit Startseite, Lernzettel und Beispiel-Zeichnung
+export async function seedDemo(workspaceId: string) {
+  const { DEMO_TITLES, demoBook, linksIn, notesDoc, plainText, startDoc } = await import("@/lib/demo");
+  const { hashtagsOf } = await import("@/components/editor/links");
+  const Y = await import("yjs");
+  const t = now();
+  const ids = { start: uid(), notes: uid(), drawing: uid() };
+  const folder: Folder = { id: uid(), workspace_id: workspaceId, parent_id: null, name: "Willkommen", created_at: t, updated_at: t, deleted_at: null };
+  const order = await nextOrder(workspaceId);
+  const textPage = (id: string, title: string, doc: ReturnType<typeof startDoc>, i: number, tags: string[], fav = false): Page => {
+    const text = plainText(doc);
+    return {
+      id, workspace_id: workspaceId, title, kind: "text", favorite: fav, order: order + i, folder_id: folder.id, seedDoc: doc,
+      preview: text.replace(/\s+/g, " ").slice(0, 200), text, links: linksIn(doc), htags: hashtagsOf(text), tags,
+      created_at: t + i, updated_at: t + i, deleted_at: null,
+    };
+  };
+  const book = demoBook();
+  const ydoc = new Y.Doc();
+  const el = new Y.XmlElement("drawing");
+  el.setAttribute("id", uid());
+  el.setAttribute("data", JSON.stringify(book));
+  ydoc.getXmlFragment("default").insert(0, [el]);
+  const update = Y.encodeStateAsUpdate(ydoc);
+  ydoc.destroy();
+  const drawing: Page = {
+    id: ids.drawing, workspace_id: workspaceId, title: DEMO_TITLES.drawing, kind: "drawing", favorite: false, order: order + 2, folder_id: folder.id,
+    preview: "Korpus Beistellschrank, M 1:5", text: "Korpus Beistellschrank Vorderansicht Schnitt A–A Stückliste", tags: ["Zeichnen"],
+    created_at: t + 2, updated_at: t + 2, deleted_at: null,
+  };
+  await db.transaction("rw", db.folders, db.pages, db.docs, async () => {
+    await db.folders.add(folder);
+    await db.pages.bulkAdd([
+      textPage(ids.start, DEMO_TITLES.start, startDoc(ids), 0, [], true),
+      textPage(ids.notes, DEMO_TITLES.notes, notesDoc(ids), 1, ["Schule"]),
+      drawing,
+    ]);
+    await db.docs.put({ page_id: ids.drawing, update, updated_at: t });
+  });
+  return { ...ids, folder: folder.id };
 }
 
 export async function setActiveWorkspace(id: string) {

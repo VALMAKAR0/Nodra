@@ -4,10 +4,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { add, angN, angOf, dist, keyPoints, mirror as mirrorEnt, polar, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
 import { cachedPrims, boxSelect, hitTest } from "@/lib/draw/ops";
 import { primPath } from "@/lib/draw/export";
-import { fromPaper, frameLines, hatchLabelGrips, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
+import { fastLabelPoint, fromPaper, frameLines, hatchLabelGrips, titleFields, type TitleField, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
 import { SNAP_LABEL, snap, type SnapResult } from "@/lib/draw/snap";
 import { isGeo, layerOf, type DrawingDoc, type Ent, type P } from "@/lib/draw/types";
-import { fastFrom, makeDim, NEEDS_SEL, nextPos, rowDims, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
+import { fastFrom, fastOneClick, makeDim, surfFrom, NEEDS_SEL, nextPos, rowDims, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
 
 const ACC = "var(--color-accent)";
 
@@ -98,17 +98,16 @@ function grips(doc: DrawingDoc, sel: string[]): Grip[] {
         out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
         break;
       case "fast": {
-        out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
-        if (e.lp) out.push({ id: e.id, key: "lp", p: e.lp });
-        else {
-          const xf = sheetXf(doc.sheet);
-          const u = [(e.b[0] - e.a[0]) / e.L, (e.b[1] - e.a[1]) / e.L];
-          out.push({ id: e.id, key: "lp", p: [e.a[0] + (-u[0]! * 8 - u[1]! * 6) / xf.s, e.a[1] + (-u[1]! * 8 + u[0]! * 6) / xf.s] });
-        }
+        out.push({ id: e.id, key: "a", p: e.a });
+        if (e.view !== "bohrung" || (e.n ?? 1) > 1) out.push({ id: e.id, key: "b", p: e.b });
+        out.push({ id: e.id, key: "lp", p: fastLabelPoint(e, doc.sheet) });
         break;
       }
       case "grain":
         out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        break;
+      case "surf":
+        out.push({ id: e.id, key: "p", p: e.p });
         break;
     }
   }
@@ -156,10 +155,13 @@ function applyGrip(e: Ent, key: string, p: P): Ent {
       const dx = p[0] - e.a[0];
       const dy = p[1] - e.a[1];
       const l = Math.hypot(dx, dy);
-      return l < 1e-9 ? e : { ...e, b: [e.a[0] + (dx / l) * e.L, e.a[1] + (dy / l) * e.L] };
+      const len = e.view === "bohrung" ? (e.sp ?? 32) * Math.max(0, (e.n ?? 1) - 1) : e.L;
+      return l < 1e-9 ? e : { ...e, b: [e.a[0] + (dx / l) * len, e.a[1] + (dy / l) * len] };
     }
     case "grain":
       return key === "a" ? { ...e, a: p } : { ...e, b: p };
+    case "surf":
+      return { ...e, p };
     default:
       return e;
   }
@@ -229,12 +231,20 @@ function preview(s: ToolState, cur: P): Ent[] {
     case "pos":
       return pts.length ? [{ id: "pv", t: "pos", a: pts[0]!, b: cur, n: nextPos(s.doc) }] : [];
     case "fast": {
-      if (!pts.length) return [];
+      if (!pts.length) {
+        const e0 = fastOneClick(s) ? fastFrom(s, cur, null) : null;
+        return e0 ? [{ ...e0, id: "pv" }] : [];
+      }
       const e = fastFrom(s, pts[0]!, cur);
       return e ? [{ ...e, id: "pv" }] : [];
     }
     case "grain":
       return pts.length && dist(cur, pts[0]!) > 1e-6 ? [{ id: "pv", t: "grain", a: pts[0]!, b: cur, face: o.grainFace }] : [];
+    case "surf": {
+      if (!pts.length) return [];
+      const e = surfFrom(s, pts[0]!, cur);
+      return e ? [{ ...e, id: "pv" }] : [];
+    }
     case "dimrow":
       if (s.place) return rowDims(s, pts, cur).map((e, i) => ({ ...e, id: "pv" + i }));
       return pts.length ? [{ id: "pv", t: "poly", pts: [...pts, cur], closed: false, lt: "hilfs" }] : [];
@@ -297,6 +307,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
   const [boxSel, setBoxSel] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [live, setLive] = useState<{ ents: Ent[]; hide: Set<string> } | null>(null);
   const [touchActive, setTouchActive] = useState(false);
+  const [tbEdit, setTbEdit] = useState<TitleField | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number; type: string }>());
   const press = useRef<Press | null>(null);
   const pinch = useRef<{ d0: number; z0: number; mx: number; my: number; x0: number; y0: number } | null>(null);
@@ -658,7 +669,18 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
       return;
     }
     lastTap.current = id ? { t: now, id } : null;
-    if (!id) return s.set({ sel: p.additive ? s.sel : [] });
+    if (!id) {
+      // Schriftfeld direkt bearbeiten
+      const q = toPaperS(p.sx, p.sy);
+      const fld = titleFields(s.doc.sheet).find((f) => q[0] >= f.r[0] && q[0] <= f.r[2] && q[1] >= f.r[1] && q[1] <= f.r[3]);
+      if (fld && !p.additive) {
+        s.set({ sel: [] });
+        if (fld.key === "scale") window.dispatchEvent(new Event("nodra-sheet-dialog"));
+        else setTbEdit(fld);
+        return;
+      }
+      return s.set({ sel: p.additive ? s.sel : [] });
+    }
     if (p.additive) s.set({ sel: s.sel.includes(id) ? s.sel.filter((x) => x !== id) : [...s.sel, id] });
     else s.set({ sel: [id] });
   };
@@ -698,7 +720,8 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
 
   const minW = 0.7 / view.z;
   const cursorP = cur?.snap.p ?? null;
-  const pv = cursorP && tool !== "select" ? preview(st, cursorP) : [];
+  const typedCur = st.typed ? typedPoint(st, cursorP) : null;
+  const pv = (typedCur ?? cursorP) && tool !== "select" ? preview(st, (typedCur ?? cursorP)!) : [];
   const gl = tool === "select" ? grips(doc, sel) : [];
   const showGrid = snapSet.grid && gridMm * xf.s * view.z >= 6;
   const hiddenSet = live?.hide ?? EMPTY;
@@ -743,6 +766,23 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
           {pv.map((e) => (
             <EntView key={e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.2} />
           ))}
+          {st.hl && (
+            <g data-testid="highlight" pointerEvents="none">
+              {st.hl.segs.map(([a, b], i) => {
+                const pa = toPaper(xf, a);
+                const pb = toPaper(xf, b);
+                return <line key={"hs" + i} x1={pa[0]} y1={pa[1]} x2={pb[0]} y2={pb[1]} stroke="#f59e0b" strokeOpacity={0.75} strokeWidth={6 / view.z} strokeLinecap="round" />;
+              })}
+              {st.hl.circles?.map((c, i) => {
+                const pc = toPaper(xf, c.c);
+                return <circle key={"hc" + i} cx={pc[0]} cy={pc[1]} r={c.r * xf.s} fill="none" stroke="#f59e0b" strokeOpacity={0.75} strokeWidth={6 / view.z} />;
+              })}
+              {st.hl.pts?.map((q, i) => {
+                const pq = toPaper(xf, q);
+                return <circle key={"hp" + i} cx={pq[0]} cy={pq[1]} r={5 / view.z} fill="#f59e0b" stroke="#fff" strokeWidth={1.5 / view.z} />;
+              })}
+            </g>
+          )}
           {tool !== "select" &&
             acq.current.map((q, i) => {
               const pq = toPaper(xf, q);
@@ -794,6 +834,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
         )}
         {marker && scr && <SnapMarker kind={marker} x={scr[0]} y={scr[1]} />}
       </svg>
+      {tbEdit && <TitleInput f={tbEdit} view={view} onDone={() => setTbEdit(null)} />}
       {marker && scr && (cur?.snap.label || SNAP_LABEL[marker]) && (
         <div data-testid="snap-label" className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>
           {cur?.snap.label || SNAP_LABEL[marker]}
@@ -898,3 +939,92 @@ function Loupe({ x, y, paper, z, marker, w }: { x: number; y: number; paper: P; 
   );
 }
 
+
+/** Punkt aus den getippten Zahlen der unteren Leiste, damit die Vorschau zeigt, was entsteht */
+function typedPoint(s: ToolState, cur: P | null): P | null {
+  const t = s.typed;
+  if (!t) return null;
+  const last = s.pts[s.pts.length - 1];
+  if (!last) return null;
+  const dirTo = (from: P): P => {
+    if (t.W !== undefined) return [Math.cos((t.W * Math.PI) / 180), Math.sin((t.W * Math.PI) / 180)];
+    if (cur && dist(cur, from) > 1e-9) {
+      const d = sub(cur, from);
+      const l = Math.hypot(d[0], d[1]);
+      return [d[0] / l, d[1] / l];
+    }
+    return [1, 0];
+  };
+  switch (s.tool) {
+    case "line":
+    case "poly":
+    case "leader":
+    case "measure":
+      if (t.L !== undefined) return add(last, [dirTo(last)[0] * t.L, dirTo(last)[1] * t.L]);
+      if (t.W !== undefined) return add(last, [dirTo(last)[0] * (cur ? dist(cur, last) : 50), dirTo(last)[1] * (cur ? dist(cur, last) : 50)]);
+      return null;
+    case "rect": {
+      const sx = cur && cur[0] < last[0] ? -1 : 1;
+      const sy = cur && cur[1] < last[1] ? -1 : 1;
+      const w = t.B ?? (cur ? Math.abs(cur[0] - last[0]) : undefined);
+      const h = t.H ?? (cur ? Math.abs(cur[1] - last[1]) : undefined);
+      if (w === undefined || h === undefined) return null;
+      return [last[0] + sx * w, last[1] + sy * h];
+    }
+    case "circle": {
+      const r = t.R ?? (t.D !== undefined ? t.D / 2 : undefined);
+      if (r === undefined) return null;
+      const d = dirTo(last);
+      return add(last, [d[0] * r, d[1] * r]);
+    }
+    default:
+      return null;
+  }
+}
+
+/** Randloses Eingabefeld direkt im Schriftfeld */
+function TitleInput({ f, view, onDone }: { f: TitleField; view: { x: number; y: number; z: number }; onDone: () => void }) {
+  const doc = useDraw((s) => s.doc);
+  const key = f.key as Exclude<TitleField["key"], "scale">;
+  const ref = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }, []);
+  const commit = (v: string) => {
+    if (done.current) return;
+    done.current = true;
+    const st = useDraw.getState();
+    if (v !== st.doc.sheet.fields[key]) st.commit({ ...st.doc, sheet: { ...st.doc.sheet, fields: { ...st.doc.sheet.fields, [key]: v } } });
+    onDone();
+  };
+  const [x0, y0, x1, y1] = f.r;
+  const pad = 0.35 * view.z;
+  const fs = Math.max(11, f.h * view.z * 1.35);
+  return (
+    <input
+      ref={ref}
+      data-testid="tb-input"
+      data-field={key}
+      aria-label={f.label}
+      defaultValue={doc.sheet.fields[key] || (key === "date" ? new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "")}
+      placeholder={key === "date" ? new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : f.label}
+      className="absolute m-0 rounded-none border-0 bg-white p-0 text-black outline-none placeholder:text-neutral-400"
+      style={{ left: view.x + x0 * view.z + pad, top: view.y + y0 * view.z + pad, width: (x1 - x0) * view.z - 2 * pad, height: (y1 - y0) * view.z - 2 * pad, fontSize: fs, paddingLeft: 1.2 * view.z, paddingTop: Math.max(0, (y1 - y0) * view.z * 0.25) }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
+        if (e.key === "Escape") {
+          done.current = true;
+          onDone();
+        }
+      }}
+      onBlur={(e) => commit(e.target.value)}
+    />
+  );
+}

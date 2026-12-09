@@ -12,7 +12,7 @@ export type ToolId =
   | "dim" | "dimd" | "dimr" | "dima"
   | "move" | "copy" | "rotate" | "mirror" | "scale" | "trim" | "extend" | "offset" | "fillet" | "chamfer" | "array" | "erase"
   | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure" | "mat" | "vlabel"
-  | "pos" | "fast" | "grain" | "dimpart" | "dimrow";
+  | "pos" | "fast" | "grain" | "dimpart" | "dimrow" | "surf";
 
 export const NEEDS_SEL: ToolId[] = ["move", "copy", "rotate", "mirror", "scale", "array"];
 
@@ -37,7 +37,11 @@ export type Opts = {
   dimChain: boolean;
   lastMat: Mat | null;
   lastFast: Partial<FastEnt> & { kind: FastKind };
+  /** zuletzt benutzte Einstellungen je Art */
+  fastMem: Partial<Record<FastKind, Partial<FastEnt>>>;
   grainFace: "oben" | "unten";
+  surfKind: "grund" | "abtrag" | "auftrag";
+  surfText: string;
   rowTotal: boolean;
 };
 
@@ -66,6 +70,10 @@ export type DrawState = {
   fastDraft: boolean | string;
   /** Maßkette: Punkte gesetzt, jetzt die Lage der Maßlinie */
   place: boolean;
+  /** Hervorhebung beim Ändern einer Zahl: betroffene Kanten (Modell-mm) */
+  hl: Highlight | null;
+  /** gerade getippte Zahlen in der unteren Leiste (Vorschau) */
+  typed: Record<string, number> | null;
   chain: { o: P; k: "h" | "v" } | null;
   cursor: P | null;
   rev: number;
@@ -95,11 +103,15 @@ const initialOpts = (): Opts => ({
   dimChain: false,
   lastMat: null,
   lastFast: { kind: "duebel", ...FAST_DEFAULT.duebel },
+  fastMem: {},
   grainFace: "oben",
+  surfKind: "abtrag",
+  surfText: "geschliffen",
   rowTotal: true,
 });
 
-export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain" | "place">;
+export type Highlight = { segs: [P, P][]; pts?: P[]; circles?: { c: P; r: number }[] };
+export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain" | "place" | "typed">;
 
 type Actions = {
   load: (book: Book) => void;
@@ -150,6 +162,8 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   matDraft: null,
   fastDraft: false,
   place: false,
+  hl: null,
+  typed: null,
   chain: null,
   cursor: null,
   rev: 0,
@@ -288,7 +302,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   setTool: (t) => {
     const s = get();
     const needs = NEEDS_SEL.includes(t);
-    set({ tool: t, pts: [], picks: [], textDraft: null, matDraft: null, place: false, fastDraft: t === "fast", chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
+    set({ tool: t, pts: [], picks: [], textDraft: null, matDraft: null, place: false, fastDraft: false, typed: null, hl: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
   },
   cancel: () => {
     const s = get();
@@ -433,17 +447,65 @@ export function hatchFor(st: ToolState, loops: P[][], seed?: P): Ent {
   return { id: eid(), t: "hatch", loops, pat: o.pat, ang, sp, free, ...(seed ? { seed } : {}) };
 }
 
+/** Oberflächenzeichen: steht senkrecht auf der Kante unter dem ersten Punkt, zur Seite des zweiten */
+export function surfFrom(st: ToolState, p: P, side: P): Ent | null {
+  const e = hitTest(st.doc, p, 1 / scaleOf(st), (x) => x.t === "line" || x.t === "poly" || x.t === "arc" || x.t === "circle");
+  let ang = Math.PI / 2;
+  if (e && (e.t === "line" || e.t === "poly")) {
+    const segs: [P, P][] = e.t === "line" ? [[e.a, e.b]] : e.pts.map((q, i) => [q, e.pts[(i + 1) % e.pts.length]!] as [P, P]).slice(0, e.closed ? e.pts.length : e.pts.length - 1);
+    let best: [P, P] | null = null;
+    let bd = Infinity;
+    for (const [a, b] of segs) {
+      const d = sub(b, a);
+      const l2 = d[0] * d[0] + d[1] * d[1];
+      if (l2 < 1e-12) continue;
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2));
+      const q: P = [a[0] + d[0] * t, a[1] + d[1] * t];
+      const dd = dist(q, p);
+      if (dd < bd) {
+        bd = dd;
+        best = [a, b];
+      }
+    }
+    if (best) {
+      const d = sub(best[1], best[0]);
+      const nrm: P = [-d[1], d[0]];
+      const sgn = (side[0] - p[0]) * nrm[0] + (side[1] - p[1]) * nrm[1] >= 0 ? 1 : -1;
+      ang = Math.atan2(nrm[1] * sgn, nrm[0] * sgn);
+    }
+  } else if (e && (e.t === "arc" || e.t === "circle")) {
+    const out = dist(side, e.c) >= e.r ? 1 : -1;
+    ang = Math.atan2((p[1] - e.c[1]) * out, (p[0] - e.c[0]) * out);
+  } else if (dist(side, p) > 1e-9) ang = Math.atan2(side[1] - p[1], side[0] - p[0]);
+  return { id: eid(), t: "surf", p, ang, kind: st.opts.surfKind, ...(st.opts.surfText ? { s: st.opts.surfText } : {}) };
+}
+
 export function nextPos(doc: DrawingDoc) {
   return doc.ents.reduce((m, e) => (e.t === "pos" ? Math.max(m, e.n) : m), 0) + 1;
 }
 
-export function fastFrom(st: ToolState, a: P, toward: P): Ent | null {
-  const f = st.opts.lastFast;
+/** Bohrbild braucht nur bei einer Reihe eine Richtung */
+export const fastOneClick = (st: ToolState) => st.opts.lastFast.view === "bohrung" && (st.opts.lastFast.n ?? 1) <= 1;
+
+export function fastFrom(st: ToolState, a: P, toward: P | null): Ent | null {
+  const f = { ...FAST_DEFAULT[st.opts.lastFast.kind], ...st.opts.lastFast };
+  if (!f.L) return null;
+  if (f.view === "bohrung") {
+    const n = Math.max(1, f.n ?? 1);
+    let b = a;
+    if (n > 1 && toward) {
+      const d = sub(toward, a);
+      const l = Math.hypot(d[0], d[1]);
+      if (l < 1e-9) return null;
+      b = add(a, mul(d, ((f.sp ?? 32) * (n - 1)) / l));
+    }
+    return { id: eid(), t: "fast", ...f, a, b, L: f.L } as Ent;
+  }
+  if (!toward) return null;
   const d = sub(toward, a);
   const l = Math.hypot(d[0], d[1]);
-  if (l < 1e-9 || !f.L) return null;
-  const b = add(a, mul(d, f.L / l));
-  return { id: eid(), t: "fast", a, b, ...FAST_DEFAULT[f.kind], ...f, L: f.L } as Ent;
+  if (l < 1e-9) return null;
+  return { id: eid(), t: "fast", ...f, a, b: add(a, mul(d, f.L / l)), L: f.L } as Ent;
 }
 
 /** Gesamtmaße eines Teils: Länge unten, Breite rechts, im ersten Maßlinienabstand */
@@ -594,7 +656,7 @@ export function viewSpot(doc: DrawingDoc, raw: P, scale: number): P | null {
     const b = entBox(e);
     if (b[2] >= box[0]! && b[0] <= box[2]! && b[3] <= box[1]! + gap && b[1] >= box[1]! - 40 / scale) ymin = Math.min(ymin, b[1]);
   }
-  return [(box[0]! + box[2]!) / 2, ymin - 11 / scale];
+  return [(box[0]! + box[2]!) / 2, ymin - (doc.sheet.style.viewH + 6) / scale];
 }
 
 export function viewPresets(doc: DrawingDoc): string[] {
@@ -662,8 +724,20 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       return;
     }
     case "fast": {
+      if (!s.pts.length && fastOneClick(s)) {
+        const e1 = fastFrom(s, p, null);
+        if (e1) get().change([e1]);
+        return;
+      }
       if (!s.pts.length) return set({ pts: [p] });
       const e = fastFrom(s, s.pts[0]!, p);
+      if (e) get().change([e]);
+      set({ pts: [] });
+      return;
+    }
+    case "surf": {
+      if (!s.pts.length) return set({ pts: [p] });
+      const e = surfFrom(s, s.pts[0]!, p);
       if (e) get().change([e]);
       set({ pts: [] });
       return;
@@ -904,7 +978,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
     case "cmark": {
       const e = hit((x) => x.t === "circle" || x.t === "arc");
       if (!e) return get().flash("Tippe auf einen Kreis oder Bogen.");
-      get().change(centerMark(e, scaleOf(s)));
+      get().change(centerMark(e, scaleOf(s), s.doc.sheet.style.cmarkOver));
       return;
     }
     case "sect":
@@ -1076,9 +1150,12 @@ export function prompt(s: ToolState): string {
     case "pos":
       return n ? "Stelle für die Nummer tippen" : "In das Teil tippen, auf das die Positionsnummer zeigt";
     case "fast":
+      if (s.opts.lastFast.view === "bohrung") return n ? "Richtung der Reihe tippen" : "Mitte der Bohrung tippen";
       return n ? "Richtung tippen (ins Material)" : "Punkt an der Oberfläche tippen";
     case "grain":
       return n ? "Ende des Richtungspfeils tippen" : "Anfang des Richtungspfeils tippen";
+    case "surf":
+      return n ? "Seite tippen, auf der das Zeichen steht" : "Punkt auf der Kante tippen";
     case "dimpart":
       return "In ein Teil tippen: Länge und Breite werden bemaßt";
     case "dimrow":

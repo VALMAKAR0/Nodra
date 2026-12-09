@@ -316,9 +316,9 @@ export function corner(l1: LineEnt, q1: P, l2: LineEnt, q2: P, r: number, mode: 
   return out;
 }
 
-export function centerMark(e: Ent, s: number): Ent[] {
+export function centerMark(e: Ent, s: number, over = 3): Ent[] {
   if (e.t !== "circle" && e.t !== "arc") return [];
-  const ext = e.r + 3 / s;
+  const ext = e.r + over / s;
   const c = e.c;
   return [
     { id: eid(), t: "line", a: [c[0] - ext, c[1]], b: [c[0] + ext, c[1]], lt: "mittel" },
@@ -397,4 +397,120 @@ export function filletCurved(e1: Round, q1: P, e2: Round, q2: P, r: number): Ent
   if (sweep(a, b) > Math.PI) [a, b] = [b, a];
   const arc: ArcEnt = { id: eid(), t: "arc", c: C, r, a0: angN(a), a1: angN(b), lt: e1.lt };
   return [cut(e1, T1, q1), cut(e2, T2, q2), arc];
+}
+
+const VIEW_SKIP = new Set(["dim", "text", "leader", "bom", "sect", "xline", "pos", "fast", "grain"]);
+
+/** Zusammenhängende Ansicht um einen Punkt (Kanten, deren Umrisse sich berühren) */
+export function clusterAt(doc: DrawingDoc, p: P, scale: number): Set<string> {
+  const ents = doc.ents.filter((e) => !VIEW_SKIP.has(e.t) && isGeo(e));
+  const boxes = ents.map(entBoxLocal);
+  const gap = 0.5 / scale;
+  let seed = -1;
+  let best = Infinity;
+  boxes.forEach((b, i) => {
+    const dx = Math.max(b[0] - p[0], 0, p[0] - b[2]);
+    const dy = Math.max(b[1] - p[1], 0, p[1] - b[3]);
+    const d = Math.hypot(dx, dy);
+    if (d < best) {
+      best = d;
+      seed = i;
+    }
+  });
+  const out = new Set<string>();
+  if (seed < 0 || best > 2 / scale) return out;
+  const inC = new Set([seed]);
+  let grown = true;
+  while (grown) {
+    grown = false;
+    boxes.forEach((b, i) => {
+      if (inC.has(i)) return;
+      for (const j of inC) {
+        const c = boxes[j]!;
+        if (b[0] <= c[2] + gap && b[2] >= c[0] - gap && b[1] <= c[3] + gap && b[3] >= c[1] - gap) {
+          inC.add(i);
+          grown = true;
+          break;
+        }
+      }
+    });
+  }
+  for (const i of inC) out.add(ents[i]!.id);
+  return out;
+}
+
+function entBoxLocal(e: Ent): [number, number, number, number] {
+  const pts: P[] = e.t === "line" ? [e.a, e.b] : e.t === "poly" ? e.pts : e.t === "circle" || e.t === "arc" ? [[e.c[0] - e.r, e.c[1] - e.r], [e.c[0] + e.r, e.c[1] + e.r]] : [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) {
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  return [x0, y0, x1, y1];
+}
+
+export type DriveResult = { ents: Ent[]; segs: [P, P][]; pts: P[]; circles: { c: P; r: number }[] };
+
+/**
+ * Maß ändert das Teil: verschiebt alle Eckpunkte der Ansicht, die auf der bewegten Maßgrenze liegen
+ * (Strecken wie in CAD). side „b“ bewegt die zweite Maßgrenze, „a“ die erste.
+ */
+export function dimDrive(doc: DrawingDoc, dim: Extract<Ent, { t: "dim" }>, value: number | null, side: "a" | "b", scale: number): DriveResult | null {
+  const tol = Math.max(1e-6, 0.05 / scale);
+  const scl = dim.scl ?? 1;
+  if (dim.k === "d" || dim.k === "r") {
+    const c = dim.c ?? dim.a;
+    const r0 = dist(c, dim.a);
+    const tgt = doc.ents.find((e) => (e.t === "circle" || e.t === "arc") && dist(e.c, c) < tol && Math.abs(e.r - r0) < tol);
+    if (!tgt || (tgt.t !== "circle" && tgt.t !== "arc")) return null;
+    const r1 = value === null ? r0 : (dim.k === "d" ? value / 2 : value) * scl;
+    if (r1 <= 1e-9) return null;
+    const k = r1 / r0;
+    const na: P = [c[0] + (dim.a[0] - c[0]) * k, c[1] + (dim.a[1] - c[1]) * k];
+    return { ents: [{ ...tgt, r: r1 }, { ...dim, a: na, b: na }], segs: [], pts: [], circles: [{ c, r: r1 }] };
+  }
+  if (dim.k === "ang") return null;
+  const u: P = dim.k === "h" ? [1, 0] : dim.k === "v" ? [0, 1] : norm(sub(dim.b, dim.a));
+  const coord = (p: P) => dot(sub(p, dim.a), u);
+  const mv = side === "b" ? dim.b : dim.a;
+  const fx = side === "b" ? dim.a : dim.b;
+  const T = coord(mv);
+  const old = Math.abs(T - coord(fx));
+  const want = value === null ? old : value * scl;
+  if (want <= 1e-9) return null;
+  const sgn = T >= coord(fx) ? 1 : -1;
+  const delta = coord(fx) + sgn * want - T;
+  const d: P = mul(u, delta);
+  const ids = clusterAt(doc, mv, scale);
+  const on = (p: P) => Math.abs(coord(p) - T) < tol;
+  const move = (p: P): P => (on(p) ? add(p, d) : p);
+  const segs: [P, P][] = [];
+  const pts: P[] = [];
+  const out: Ent[] = [];
+  for (const e of doc.ents) {
+    if (ids.has(e.id)) {
+      if (e.t === "line") {
+        if (on(e.a) || on(e.b)) {
+          out.push({ ...e, a: move(e.a), b: move(e.b) });
+          segs.push([e.a, e.b]);
+        }
+      } else if (e.t === "poly") {
+        if (e.pts.some(on)) {
+          out.push({ ...e, pts: e.pts.map(move) });
+          const n = e.pts.length;
+          for (let i = 0; i < n; i++) {
+            const j = i + 1 < n ? i + 1 : e.closed ? 0 : -1;
+            if (j >= 0 && (on(e.pts[i]!) || on(e.pts[j]!))) segs.push([e.pts[i]!, e.pts[j]!]);
+          }
+        }
+      } else if ((e.t === "circle" || e.t === "arc") && on(e.c)) {
+        out.push({ ...e, c: add(e.c, d) });
+        pts.push(e.c);
+      }
+      if (e.t === "line" || e.t === "poly") for (const p of e.t === "line" ? [e.a, e.b] : e.pts) if (on(p)) pts.push(p);
+    } else if (e.t === "dim" && e.k !== "ang" && e.id !== dim.id && (on(e.a) || on(e.b))) {
+      out.push({ ...e, a: move(e.a), b: move(e.b) });
+    }
+  }
+  out.push({ ...dim, ...(side === "b" ? { b: add(dim.b, d) } : { a: add(dim.a, d) }), ...(dim.k === "al" ? {} : {}) });
+  return { ents: out, segs, pts, circles: [] };
 }

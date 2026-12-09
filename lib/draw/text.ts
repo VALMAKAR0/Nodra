@@ -48,25 +48,61 @@ EXTRA["’"] = GLYPHS["'"] ?? [8, []];
 
 const glyph = (ch: string): Glyph => EXTRA[ch] ?? GLYPHS[ch] ?? GLYPHS["?"] ?? [16, []];
 
+// Abstände nach DIN EN ISO 3098-1, Schriftform B (h = Schrifthöhe):
+// Strichbreite d = h/10 (beim Zeichnen), Zeichenabstand a = 0,2 h, Wortabstand e = 0,6 h.
+// Die Zeichenformen stammen aus der Hershey-Strichschrift, die Abstände werden je Zeichen aus der Tintenbreite neu gesetzt.
+const UNIT = 21;
+const A_GAP = 0.2 * UNIT;
+const E_GAP = 0.6 * UNIT;
+const metrics = new Map<string, { x0: number; w: number }>();
+function metric(ch: string) {
+  let m = metrics.get(ch);
+  if (m) return m;
+  const [adv, strokes] = glyph(ch);
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  for (const st of strokes)
+    for (let i = 0; i < st.length; i += 2) {
+      x0 = Math.min(x0, st[i]!);
+      x1 = Math.max(x1, st[i]!);
+    }
+  m = Number.isFinite(x0) ? { x0, w: x1 - x0 } : { x0: 0, w: ch === " " ? E_GAP - 2 * A_GAP : adv * 0.5 };
+  metrics.set(ch, m);
+  return m;
+}
+
 export const textWidth = (s: string, h: number) => {
-  const k = h / 21;
+  const k = h / UNIT;
   let w = 0;
-  for (const ch of s) w += glyph(ch)[0];
-  return Math.max(0, w - 2) * k;
+  let n = 0;
+  for (const ch of s) {
+    w += metric(ch).w;
+    n++;
+  }
+  return Math.max(0, w + Math.max(0, n - 1) * A_GAP) * k;
 };
 
-export function textStrokes(s: string, h: number): { lines: P[][]; width: number } {
-  const k = h / 21;
+const SLANT = Math.tan((15 * Math.PI) / 180);
+
+export function textStrokes(s: string, h: number, slant = false): { lines: P[][]; width: number } {
+  const k = h / UNIT;
   const lines: P[][] = [];
   let x = 0;
+  let first = true;
   for (const ch of s) {
-    const [adv, strokes] = glyph(ch);
+    if (!first) x += A_GAP;
+    first = false;
+    const [, strokes] = glyph(ch);
+    const m = metric(ch);
     for (const st of strokes) {
       const pts: P[] = [];
-      for (let i = 0; i + 1 < st.length; i += 2) pts.push([(x + st[i]!) * k, (22 - st[i + 1]!) * k]);
+      for (let i = 0; i + 1 < st.length; i += 2) {
+        const yy = (22 - st[i + 1]!) * k;
+        pts.push([(x + st[i]! - m.x0) * k + (slant ? yy * SLANT : 0), yy]);
+      }
       if (pts.length > 1) lines.push(pts);
     }
-    x += adv;
+    x += m.w;
   }
-  return { lines, width: Math.max(0, x - 2) * k };
+  return { lines, width: Math.max(0, x) * k };
 }

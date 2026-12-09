@@ -207,6 +207,8 @@ export function keyPoints(e: Ent): P[] {
       return [e.a, e.b];
     case "grain":
       return [e.a, e.b];
+    case "surf":
+      return [e.p];
   }
 }
 
@@ -261,6 +263,11 @@ export function mapEnt(e: Ent, f: (p: P) => P, angF: (a: number) => number, mirr
       return { ...e, a: f(e.a), b: f(e.b), ...(e.lp ? { lp: f(e.lp) } : {}) };
     case "grain":
       return { ...e, a: f(e.a), b: f(e.b) };
+    case "surf": {
+      const q = f(e.p);
+      const t = f([e.p[0] + Math.cos(e.ang), e.p[1] + Math.sin(e.ang)]);
+      return { ...e, p: q, ang: Math.atan2(t[1] - q[1], t[0] - q[0]) };
+    }
   }
 }
 

@@ -34,16 +34,43 @@ export type LeaderEnt = Base & { t: "leader"; a: P; b: P; s: string; end: "arrow
 
 export type BomEnt = Base & { t: "bom"; p: P; rows: string[][] };
 /** Positionsnummer: a im Teil (Punkt), b Mitte des Kreises; hid verknüpft die Werkstoff-Schraffur */
-export type PosEnt = Base & { t: "pos"; a: P; b: P; n: number; hid?: string };
-export type FastKind = "duebel" | "schraube" | "nagel" | "flach" | "domino" | "topf";
+export type PosEnt = Base & { t: "pos"; a: P; b: P; n: number; hid?: string; h?: number };
+export type FastKind = "duebel" | "schraube" | "nagel" | "flach" | "domino" | "topf" | "exzenter" | "konfirmat" | "muffe" | "boden";
 /** Verbindungsmittel: a an der Oberfläche, b am Ende (Länge L), lp Knick der Hinweislinie */
-export type FastEnt = Base & { t: "fast"; a: P; b: P; kind: FastKind; d?: number; L: number; art?: string; sort?: string; drive?: string; nr?: string; n?: number; lp?: P };
+/**
+ * Verbindungsmittel. view „achse“: a an der Oberfläche, b am Ende (Länge L), Strichpunktlinie.
+ * view „bohrung“: a Mitte der ersten Bohrung, b Mitte der letzten (Reihe aus n Bohrungen im Abstand sp).
+ */
+export type FastEnt = Base & {
+  t: "fast";
+  a: P;
+  b: P;
+  kind: FastKind;
+  view?: "achse" | "bohrung";
+  norm?: string;
+  d?: number;
+  L: number;
+  depth?: number;
+  art?: string;
+  sort?: string;
+  drive?: string;
+  mat?: string;
+  form?: string;
+  nr?: string;
+  n?: number;
+  sp?: number;
+  lp?: P;
+  h?: number;
+};
 /** Furnier- bzw. Faserrichtung in der Ansicht */
-export type GrainEnt = Base & { t: "grain"; a: P; b: P; face: "oben" | "unten"; s?: string };
+export type GrainEnt = Base & { t: "grain"; a: P; b: P; face: "oben" | "unten"; s?: string; h?: number };
 export const BOM_HEAD = ["Pos.", "Menge", "Benennung", "Werkstoff", "Maße L × B × D"];
 export const BOM_COLS = [12, 14, 52, 42, 60];
 
-export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt | PosEnt | FastEnt | GrainEnt;
+/** Oberflächenangabe nach DIN EN ISO 1302: p Spitze auf der Fläche, ang Richtung nach außen (rad) */
+export type SurfEnt = Base & { t: "surf"; p: P; ang: number; kind: "grund" | "abtrag" | "auftrag"; s?: string; h?: number };
+
+export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt | PosEnt | FastEnt | GrainEnt | SurfEnt;
 export type Geo = LineEnt | PolyEnt | CircleEnt | ArcEnt;
 
 export type Format = "A5" | "A4" | "A3" | "A2" | "A1" | "A0" | "frei";
@@ -71,6 +98,26 @@ export type Style = {
   dashScale: number;
   hatchSp: number;
   textDef: number;
+  /** Abstand Maßzahl zur Maßlinie */
+  dimGap: number;
+  /** Hinweistexte (Hinweislinien, Werkstoff-, Furnier-, Kantenhinweise, Verbinder) */
+  noteH: number;
+  noteGap: number;
+  /** Abstand der Hinweise vom Teil */
+  noteOff: number;
+  /** Kurzzeichen im Schnitt */
+  matH: number;
+  posH: number;
+  viewH: number;
+  coatLen: number;
+  coatOff: number;
+  /** Verbindungsmittel: Vorlauf vor dem Werkstück */
+  fastPre: number;
+  cmarkOver: number;
+  tbH: number;
+  tbTitleH: number;
+  /** Schrift kursiv (ISO 3098 Schriftform B, 15°) */
+  slant: boolean;
 };
 
 export type Sheet = {
@@ -100,6 +147,20 @@ export const styleFor = (norm: Norm, group = 0.5): Style => ({
   dashScale: 1,
   hatchSp: 3,
   textDef: 3.5,
+  dimGap: 0.8,
+  noteH: group <= 0.35 ? 2.5 : group >= 0.7 ? 5 : 3.5,
+  noteGap: 0.8,
+  noteOff: 6,
+  matH: group <= 0.35 ? 2.5 : group >= 0.7 ? 5 : 3.5,
+  posH: 5,
+  viewH: 5,
+  coatLen: 30,
+  coatOff: 1,
+  fastPre: 2,
+  cmarkOver: 3,
+  tbH: 3.5,
+  tbTitleH: 5,
+  slant: false,
 });
 
 export type LayerState = { visible: boolean; print: boolean };
@@ -243,6 +304,7 @@ export function layerOf(e: Ent): LayerId {
     case "bom":
     case "pos":
     case "grain":
+    case "surf":
       return "text";
     case "fast":
       return "mittel";

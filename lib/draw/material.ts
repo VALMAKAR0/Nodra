@@ -20,6 +20,8 @@ export type Mat = {
   lside?: 1 | 2;
   /** verschobene Hinweise (Knickpunkt), Modell-mm */
   lp?: { main?: P; coat?: P; e1?: P; e2?: P };
+  /** eigene Schrifthöhe der Hinweise */
+  h?: number;
 };
 
 export const HOLZARTEN: [string, string][] = [
@@ -171,39 +173,93 @@ export function matHatch(m: Mat, f: Frame | null, scale: number, hatchSp: number
 
 export const roundThick = (t: number) => Math.round(t * 2) / 2;
 
-// Verbindungsmittel (DIN 919-1: Angabe mit Norm bzw. Maßen, nicht mit Handelsnamen)
+// Verbindungsmittel: Angabe nach Norm (DIN 919-1: Norm statt Handelsname, wo es eine gibt)
 export const FAST_KINDS: [FastKind, string][] = [
-  ["duebel", "Runddübel"], ["schraube", "Schraube"], ["nagel", "Nagel"], ["flach", "Flachdübel"], ["domino", "Domino"], ["topf", "Topfband"],
+  ["duebel", "Runddübel"], ["schraube", "Schraube"], ["nagel", "Nagel"], ["flach", "Flachdübel"], ["domino", "Domino"],
+  ["topf", "Topfband"], ["exzenter", "Exzenter"], ["konfirmat", "Konfirmat"], ["muffe", "Muffe"], ["boden", "Bodenträger"],
 ];
-export const SCREWS: [string, string][] = [
-  ["Spanplattenschraube", "Spanplattenschraube"], ["Senkholzschraube DIN 7997", "Senkholzschraube DIN 7997"], ["Halbrundholzschraube DIN 7996", "Halbrundholzschraube DIN 7996"],
+/** Holzschrauben nach DIN: Kopf und Antrieb stecken in der Norm */
+export const SCREW_NORMS: [string, string, string[]][] = [
+  ["DIN 7997", "Senkkopf, Kreuzschlitz", ["Z", "H"]],
+  ["DIN 7996", "Halbrundkopf, Kreuzschlitz", ["Z", "H"]],
+  ["DIN 7995", "Linsensenkkopf, Kreuzschlitz", ["Z", "H"]],
+  ["DIN 97", "Senkkopf, Schlitz", []],
+  ["DIN 96", "Halbrundkopf, Schlitz", []],
+  ["DIN 95", "Linsensenkkopf, Schlitz", []],
+  ["DIN 571", "Sechskant", []],
+  ["Spanplattenschraube", "ohne DIN, Herstellerangabe", ["PZ", "TX", "PH"]],
 ];
-export const FAST_DEFAULT: Record<FastKind, Partial<FastEnt>> = {
-  duebel: { d: 8, L: 40, art: "BU" },
-  schraube: { d: 4, L: 30, sort: "Spanplattenschraube", drive: "PZ" },
-  nagel: { d: 2, L: 40, sort: "DIN 1151" },
-  flach: { nr: "20", L: 20 },
-  domino: { d: 8, L: 40 },
-  topf: { d: 35, L: 13 },
+export const NAIL_NORMS: [string, string][] = [
+  ["DIN 1151 A", "Flachkopf, glatt"],
+  ["DIN 1151 B", "Senkkopf, geriffelt"],
+  ["DIN 1152", "Stauchkopf"],
+];
+export const FAST_MATS = ["St", "St verzinkt", "A2", "Ms"];
+export const FAST_SIZES: Record<FastKind, { d?: number[]; L?: number[] }> = {
+  duebel: { d: [5, 6, 8, 10, 12, 14, 16], L: [25, 30, 35, 40, 50, 60, 80] },
+  schraube: { d: [2.5, 3, 3.5, 4, 4.5, 5, 6, 8], L: [12, 16, 20, 25, 30, 35, 40, 50, 60, 70, 80] },
+  nagel: { d: [1.4, 1.6, 2, 2.2, 2.5, 2.8, 3.1], L: [20, 25, 30, 35, 40, 50, 60, 70] },
+  flach: {},
+  domino: { d: [4, 5, 6, 8, 10, 12, 14], L: [20, 30, 36, 40, 50, 60, 70, 100, 140] },
+  topf: { d: [26, 35, 40] },
+  exzenter: { d: [12, 15, 25] },
+  konfirmat: { d: [5, 6.3, 7], L: [40, 50, 60, 70] },
+  muffe: { d: [5, 6, 8, 10], L: [10, 13, 15, 20] },
+  boden: { d: [5, 8] },
 };
+export const FAST_DEFAULT: Record<FastKind, Partial<FastEnt>> = {
+  duebel: { d: 8, L: 40, art: "BU", view: "achse" },
+  schraube: { norm: "DIN 7997", d: 4, L: 30, drive: "Z", mat: "St", view: "achse" },
+  nagel: { norm: "DIN 1151 A", d: 2.2, L: 45, mat: "St", view: "achse" },
+  flach: { nr: "20", L: 20, view: "achse" },
+  domino: { d: 8, L: 40, view: "achse" },
+  topf: { d: 35, L: 13, view: "bohrung" },
+  exzenter: { d: 15, L: 13.5, view: "bohrung" },
+  konfirmat: { d: 7, L: 50, view: "achse" },
+  muffe: { d: 6, L: 13, view: "achse" },
+  boden: { d: 5, L: 12, n: 1, sp: 32, view: "bohrung" },
+};
+/** Bohrungsdurchmesser im Bohrbild */
+export function fastHole(e: Pick<FastEnt, "kind" | "d" | "nr">): number {
+  if (e.kind === "flach") return e.nr === "0" ? 4 : 4;
+  return e.d ?? 8;
+}
 
 const n1c = (x: number) => x.toFixed(1).replace(".", ",");
 const nn = (x: number) => fmtNum(x, 1);
+const dd = (x: number) => (Number.isInteger(x) ? String(x) : n1c(x));
 
-export function fastLabel(e: Pick<FastEnt, "kind" | "d" | "L" | "art" | "sort" | "drive" | "nr" | "n">): string {
+export function fastLabel(e: Pick<FastEnt, "kind" | "d" | "L" | "art" | "norm" | "drive" | "mat" | "nr" | "n" | "sp" | "view" | "depth">): string {
   const pre = e.n && e.n > 1 ? `${e.n}x ` : "";
+  const tail = e.view === "bohrung" && e.n && e.n > 1 && e.sp ? `, Abstand ${nn(e.sp)}` : "";
+  const m = e.mat ? ` – ${e.mat}` : "";
   switch (e.kind) {
     case "duebel":
-      return `${pre}Dübel Ø ${nn(e.d ?? 8)} x ${nn(e.L)}${e.art ? " - " + e.art : ""}`;
-    case "schraube":
-      return `${pre}${e.sort ?? "Spanplattenschraube"} ${n1c(e.d ?? 4)} x ${nn(e.L)}${e.drive ? " " + e.drive : ""}`;
-    case "nagel":
-      return `${pre}Nagel ${e.sort ?? "DIN 1151"} ${n1c(e.d ?? 2)} x ${nn(e.L)}`;
+      return `${pre}Holzdübel DIN 68150 – ${dd(e.d ?? 8)} x ${nn(e.L)}${e.art ? " – " + e.art : ""}${tail}`;
+    case "schraube": {
+      const nm = e.norm ?? "DIN 7997";
+      if (nm === "Spanplattenschraube") return `${pre}Spanplattenschraube ${n1c(e.d ?? 4)} x ${nn(e.L)}${e.drive ? " – " + e.drive : ""}${m}${tail}`;
+      const kind = nm === "DIN 571" ? "Sechskant-Holzschraube" : "Holzschraube";
+      return `${pre}${kind} ${nm} – ${dd(e.d ?? 4)} x ${nn(e.L)}${e.drive ? " – " + e.drive : ""}${m}${tail}`;
+    }
+    case "nagel": {
+      const nm = e.norm ?? "DIN 1151 A";
+      const form = nm.endsWith(" A") ? "A " : nm.endsWith(" B") ? "B " : "";
+      return `${pre}Drahtstift ${nm.replace(/ [AB]$/, "")} – ${form}${n1c(e.d ?? 2.2)} x ${nn(e.L)}${m}${tail}`;
+    }
     case "flach":
-      return `${pre}Flachdübel Nr. ${e.nr ?? "20"}`;
+      return `${pre}Flachdübel Gr. ${e.nr ?? "20"}${tail}`;
     case "domino":
-      return `${pre}Domino ${nn(e.d ?? 8)} x ${nn(e.L)}`;
+      return `${pre}Domino ${dd(e.d ?? 8)} x ${nn(e.L)}${tail}`;
     case "topf":
-      return `${pre}Topfband Ø ${nn(e.d ?? 35)}`;
+      return `${pre}Topfbandbohrung Ø ${dd(e.d ?? 35)} x ${nn(e.L)}${tail}`;
+    case "exzenter":
+      return `${pre}Exzenterverbinder Ø ${dd(e.d ?? 15)} x ${nn(e.L)}${tail}`;
+    case "konfirmat":
+      return `${pre}Konfirmat ${dd(e.d ?? 7)} x ${nn(e.L)}${tail}`;
+    case "muffe":
+      return `${pre}Einschraubmuffe M${dd(e.d ?? 6)} x ${nn(e.L)}${tail}`;
+    case "boden":
+      return `${pre}Bodenträgerbohrung Ø ${dd(e.d ?? 5)} x ${nn(e.L)}${tail}`;
   }
 }

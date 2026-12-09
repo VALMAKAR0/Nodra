@@ -2,7 +2,14 @@ import type { PageKind } from "@/lib/db";
 
 export type ThumbKind = PageKind | "empty";
 
-export function PageThumb({ kind }: { kind: ThumbKind }) {
+export function PageThumb({ kind, src }: { kind: ThumbKind; src?: string }) {
+  if (src)
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-[var(--surface-2)] p-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" className="max-h-full max-w-full rounded-sm bg-white shadow-sm" draggable={false} />
+      </div>
+    );
   return (
     <svg viewBox="0 0 200 120" className="h-full w-full" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
       <rect width="200" height="120" fill="var(--surface-2)" />

@@ -3,6 +3,8 @@ import type { Editor } from "@tiptap/react";
 
 export type ImageTarget = { pos: number; att: string };
 
+export type DrawTarget = { pos: number; id: string };
+
 export type FormulaEdit = { pos: number | null; latex: string; block: boolean };
 
 type EditorState = {
@@ -12,11 +14,13 @@ type EditorState = {
   notice: string | null;
   formula: FormulaEdit | null;
   imageEdit: ImageTarget | null;
+  drawEdit: DrawTarget | null;
   setEditor: (e: Editor | null) => void;
   setWords: (n: number) => void;
   setSaving: (s: boolean) => void;
   setFormula: (f: FormulaEdit | null) => void;
   setImageEdit: (t: ImageTarget | null) => void;
+  setDrawEdit: (t: DrawTarget | null) => void;
   showNotice: (msg: string) => void;
 };
 
@@ -29,11 +33,13 @@ export const useEditorStore = create<EditorState>((set) => ({
   notice: null,
   formula: null,
   imageEdit: null,
+  drawEdit: null,
   setEditor: (editor) => set({ editor }),
   setWords: (words) => set({ words }),
   setSaving: (saving) => set({ saving }),
   setFormula: (formula) => set({ formula }),
   setImageEdit: (imageEdit) => set({ imageEdit }),
+  setDrawEdit: (drawEdit) => set({ drawEdit }),
   showNotice: (notice) => {
     set({ notice });
     clearTimeout(noticeTimer);

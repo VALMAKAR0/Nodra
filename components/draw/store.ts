@@ -1,0 +1,729 @@
+import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
+import { add, angOf, dist, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
+import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
+import { centerMark, corner, explode, extend, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
+import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
+import { eid, isGeo, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P } from "@/lib/draw/types";
+
+export type ToolId =
+  | "select" | "line" | "poly" | "rect" | "circle" | "arc" | "text"
+  | "dim" | "dimd" | "dimr" | "dima"
+  | "move" | "copy" | "rotate" | "mirror" | "trim" | "extend" | "offset" | "fillet" | "chamfer" | "array" | "erase"
+  | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure";
+
+export const NEEDS_SEL: ToolId[] = ["move", "copy", "rotate", "mirror", "array"];
+
+export type Opts = {
+  lt: LineType;
+  textH: number;
+  textRot: number;
+  pat: HatchPattern;
+  hatchFlip: boolean;
+  hatchSp: number | null;
+  dimKind: "auto" | "h" | "v" | "al";
+  xmode: "h" | "v" | "45" | "135";
+  keep: boolean;
+  filletR: number;
+  chamferD: number;
+  offsetD: number;
+  arrN: number;
+  arrDx: number;
+  arrDy: number;
+  arcFlip: boolean;
+  leaderEnd: "arrow" | "dot";
+  dimChain: boolean;
+};
+
+export type View = { z: number; x: number; y: number };
+
+type PickRef = { id: string; q: P };
+
+export type DrawState = {
+  doc: DrawingDoc;
+  past: DrawingDoc[];
+  future: DrawingDoc[];
+  sel: string[];
+  tool: ToolId;
+  pts: P[];
+  picks: PickRef[];
+  phase: "pick" | "run";
+  opts: Opts;
+  snap: SnapSettings;
+  grid: number;
+  view: View;
+  notice: string | null;
+  noticeInfo: boolean;
+  textDraft: { p: P; s: string; id?: string; leader?: { a: P; end: "arrow" | "dot" } } | null;
+  chain: { o: P; k: "h" | "v" } | null;
+  cursor: P | null;
+  rev: number;
+};
+
+const initialOpts = (): Opts => ({
+  lt: "breit",
+  textH: 3.5,
+  textRot: 0,
+  pat: "holz-quer",
+  hatchFlip: false,
+  hatchSp: null,
+  dimKind: "auto",
+  xmode: "h",
+  keep: true,
+  filletR: 5,
+  chamferD: 3,
+  offsetD: 10,
+  arrN: 3,
+  arrDx: 50,
+  arrDy: 0,
+  arcFlip: false,
+  leaderEnd: "arrow",
+  dimChain: false,
+});
+
+export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain">;
+
+type Actions = {
+  load: (doc: DrawingDoc) => void;
+  set: (p: Partial<DrawState>) => void;
+  setOpts: (p: Partial<Opts>) => void;
+  setSnap: (p: Partial<SnapSettings>) => void;
+  commit: (doc: DrawingDoc) => void;
+  change: (add: Ent[], remove?: string[], select?: string[]) => void;
+  update: (ents: Ent[]) => void;
+  undo: () => void;
+  redo: () => void;
+  setTool: (t: ToolId) => void;
+  cancel: () => void;
+  click: (p: P, raw: P, tol: number) => void;
+  numeric: (vals: Record<string, number>) => void;
+  finish: (close?: boolean) => void;
+  deleteSel: () => void;
+  flash: (msg: string, ms?: number, info?: boolean) => void;
+};
+
+let flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+export const useDraw = create<DrawState & Actions>((set, get) => ({
+  doc: { v: 1, sheet: undefined as never, ents: [], layers: undefined as never },
+  past: [],
+  future: [],
+  sel: [],
+  tool: "select",
+  pts: [],
+  picks: [],
+  phase: "run",
+  opts: initialOpts(),
+  snap: defaultSnap(),
+  grid: 0,
+  view: { z: 2, x: 0, y: 0 },
+  notice: null,
+  noticeInfo: false,
+  textDraft: null,
+  chain: null,
+  cursor: null,
+  rev: 0,
+
+  load: (doc) => set({ doc, past: [], future: [], sel: [], tool: "select", pts: [], picks: [], phase: "run", textDraft: null, chain: null, notice: null, rev: 0 }),
+  set: (p) => set(p),
+  setOpts: (p) => set((s) => ({ opts: { ...s.opts, ...p } })),
+  setSnap: (p) => set((s) => ({ snap: { ...s.snap, ...p } })),
+  commit: (doc) => set((s) => ({ doc, past: [...s.past.slice(-199), s.doc], future: [], rev: s.rev + 1 })),
+  change: (addE, remove = [], select) => {
+    const s = get();
+    const rm = new Set(remove);
+    const ents = [...s.doc.ents.filter((e) => !rm.has(e.id)), ...addE];
+    get().commit({ ...s.doc, ents });
+    if (select) set({ sel: select });
+    else if (remove.length) set({ sel: s.sel.filter((id) => !rm.has(id)) });
+  },
+  update: (upd) => {
+    const s = get();
+    const m = new Map(upd.map((e) => [e.id, e]));
+    get().commit({ ...s.doc, ents: s.doc.ents.map((e) => m.get(e.id) ?? e) });
+  },
+  undo: () => {
+    const s = get();
+    const prev = s.past[s.past.length - 1];
+    if (!prev) return;
+    const ids = new Set(prev.ents.map((e) => e.id));
+    set({ doc: prev, past: s.past.slice(0, -1), future: [s.doc, ...s.future], sel: s.sel.filter((id) => ids.has(id)), pts: [], picks: [], rev: s.rev + 1 });
+  },
+  redo: () => {
+    const s = get();
+    const next = s.future[0];
+    if (!next) return;
+    const ids = new Set(next.ents.map((e) => e.id));
+    set({ doc: next, past: [...s.past, s.doc], future: s.future.slice(1), sel: s.sel.filter((id) => ids.has(id)), pts: [], picks: [], rev: s.rev + 1 });
+  },
+  setTool: (t) => {
+    const s = get();
+    const needs = NEEDS_SEL.includes(t);
+    set({ tool: t, pts: [], picks: [], textDraft: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
+  },
+  cancel: () => {
+    const s = get();
+    if (s.pts.length || s.picks.length || s.chain) set({ pts: [], picks: [], chain: null });
+    else if (s.tool !== "select") set({ tool: "select", phase: "run" });
+    else set({ sel: [] });
+  },
+  flash: (msg, ms = 4000, info = false) => {
+    set({ notice: msg, noticeInfo: info });
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => set({ notice: null }), ms);
+  },
+  deleteSel: () => {
+    const s = get();
+    if (s.sel.length) get().change([], s.sel, []);
+  },
+  finish: (close) => {
+    const s = get();
+    if (s.tool === "poly") {
+      if (s.pts.length >= (close ? 3 : 2)) get().change([{ id: eid(), t: "poly", pts: s.pts, closed: !!close, lt: s.opts.lt }]);
+      set({ pts: [] });
+    } else if (s.tool === "line" && close && s.pts.length) {
+      set({ pts: [] });
+    } else if (NEEDS_SEL.includes(s.tool) && s.phase === "pick") {
+      if (s.sel.length) set({ phase: "run" });
+    } else set({ pts: [], picks: [], chain: null });
+  },
+  numeric: (v) => runNumeric(get, set, v),
+  click: (p, raw, tol) => runClick(get, set, p, raw, tol),
+}));
+
+type G = () => DrawState & Actions;
+type S = (p: Partial<DrawState>) => void;
+
+const scaleOf = (s: ToolState) => s.doc.sheet.scale[0] / s.doc.sheet.scale[1];
+
+export function dimKindFor(a: P, b: P, o: P, pref: Opts["dimKind"]): "h" | "v" | "al" {
+  if (pref !== "auto") return pref;
+  const x0 = Math.min(a[0], b[0]);
+  const x1 = Math.max(a[0], b[0]);
+  const y0 = Math.min(a[1], b[1]);
+  const y1 = Math.max(a[1], b[1]);
+  const outX = o[0] < x0 || o[0] > x1;
+  const outY = o[1] < y0 || o[1] > y1;
+  if (outX && !outY) return "v";
+  if (outY && !outX) return "h";
+  return Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? "h" : "v";
+}
+
+export function snapDimOffset(a: P, b: P, o: P, k: "h" | "v" | "al", s: number): P {
+  const steps = (d: number) => {
+    const paper = Math.abs(d) * s;
+    for (let n = 0; n < 12; n++) {
+      const t = 10 + 8 * n;
+      if (Math.abs(paper - t) < 1.6) return (Math.sign(d) * t) / s;
+    }
+    return d;
+  };
+  if (k === "h") {
+    const edge = o[1] >= Math.max(a[1], b[1]) ? Math.max(a[1], b[1]) : o[1] <= Math.min(a[1], b[1]) ? Math.min(a[1], b[1]) : null;
+    return edge === null ? o : [o[0], edge + steps(o[1] - edge)];
+  }
+  if (k === "v") {
+    const edge = o[0] >= Math.max(a[0], b[0]) ? Math.max(a[0], b[0]) : o[0] <= Math.min(a[0], b[0]) ? Math.min(a[0], b[0]) : null;
+    return edge === null ? o : [edge + steps(o[0] - edge), o[1]];
+  }
+  const L = dist(a, b);
+  if (L < 1e-9) return o;
+  const n: P = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
+  const d = (o[0] - a[0]) * n[0] + (o[1] - a[1]) * n[1];
+  const d2 = steps(d);
+  return add(o, mul(n, d2 - d));
+}
+
+export function makeDim(st: ToolState, o: P): DimEnt | null {
+  const t = st.tool;
+  if (t === "dim" && st.pts.length === 2) {
+    const [a, b] = st.pts as [P, P];
+    const k = dimKindFor(a, b, o, st.opts.dimKind);
+    return { id: eid(), t: "dim", k, a, b, o: snapDimOffset(a, b, o, k, scaleOf(st)) };
+  }
+  if ((t === "dimd" || t === "dimr") && st.picks.length === 1) {
+    const e = st.doc.ents.find((x) => x.id === st.picks[0]!.id);
+    if (!e || (e.t !== "circle" && e.t !== "arc")) return null;
+    const a = polar(e.c, e.r, 0);
+    return { id: eid(), t: "dim", k: t === "dimd" ? "d" : "r", a, b: a, c: e.c, o };
+  }
+  if (t === "dima" && st.picks.length === 2) {
+    const ls = st.picks.map((pk) => lineOf(st.doc, pk));
+    if (!ls[0] || !ls[1]) return null;
+    const X = lineLine(ls[0].a, ls[0].b, ls[1].a, ls[1].b, true);
+    if (!X) return null;
+    const far = (l: LineEnt, q: P) => {
+      const da = (l.a[0] - X[0]) * (q[0] - X[0]) + (l.a[1] - X[1]) * (q[1] - X[1]);
+      const db = (l.b[0] - X[0]) * (q[0] - X[0]) + (l.b[1] - X[1]) * (q[1] - X[1]);
+      return da >= db ? l.a : l.b;
+    };
+    return { id: eid(), t: "dim", k: "ang", a: far(ls[0], st.picks[0]!.q), b: far(ls[1], st.picks[1]!.q), c: X, o };
+  }
+  return null;
+}
+
+function lineOf(doc: DrawingDoc, pk: PickRef): LineEnt | null {
+  const e = doc.ents.find((x) => x.id === pk.id);
+  if (!e) return null;
+  if (e.t === "line") return e;
+  if (e.t === "poly") {
+    const parts = explode(e) as LineEnt[];
+    let best = parts[0] ?? null;
+    let bd = Infinity;
+    for (const l of parts) {
+      const d = Math.abs((l.b[0] - l.a[0]) * (l.a[1] - pk.q[1]) - (l.a[0] - pk.q[0]) * (l.b[1] - l.a[1])) / Math.max(1e-9, dist(l.a, l.b));
+      const onSeg = Math.min(dist(pk.q, l.a), dist(pk.q, l.b)) <= dist(l.a, l.b) + 1e-9;
+      if (onSeg && d < bd) {
+        bd = d;
+        best = l;
+      }
+    }
+    return best;
+  }
+  return null;
+}
+
+export function hatchFor(st: ToolState, loops: P[][]): Ent {
+  const o = st.opts;
+  let ang = 45;
+  let sp = 3;
+  let free = true;
+  if (o.pat === "holz-laengs") ang = 0;
+  if (o.pat === "metall") {
+    sp = 2.5;
+    free = false;
+  }
+  if (o.pat === "werkstoff") ({ ang, sp } = werkstoffParams(loops, scaleOf(st)));
+  if (o.hatchFlip) ang = ang === 0 ? 90 : ang === 90 ? 0 : (180 - ang) % 180;
+  if (o.hatchSp) sp = o.hatchSp;
+  return { id: eid(), t: "hatch", loops, pat: o.pat, ang, sp, free };
+}
+
+function runClick(get: G, set: S, p: P, raw: P, tol: number) {
+  const s = get();
+  const o = s.opts;
+  const hit = (f?: (e: Ent) => boolean) => hitTest(s.doc, raw, tol, f);
+
+  if (NEEDS_SEL.includes(s.tool) && s.phase === "pick") {
+    const e = hit();
+    if (e) set({ sel: s.sel.includes(e.id) ? s.sel.filter((x) => x !== e.id) : [...s.sel, e.id] });
+    return;
+  }
+  switch (s.tool) {
+    case "line":
+      if (s.pts.length) get().change([{ id: eid(), t: "line", a: s.pts[0]!, b: p, lt: o.lt }]);
+      set({ pts: [p] });
+      return;
+    case "poly":
+      if (s.pts.length >= 3 && dist(p, s.pts[0]!) < 1e-9) return get().finish(true);
+      set({ pts: [...s.pts, p] });
+      return;
+    case "rect":
+      if (!s.pts.length) return set({ pts: [p] });
+      {
+        const a = s.pts[0]!;
+        if (Math.abs(p[0] - a[0]) < 1e-9 || Math.abs(p[1] - a[1]) < 1e-9) return;
+        get().change([{ id: eid(), t: "poly", pts: [a, [p[0], a[1]], p, [a[0], p[1]]], closed: true, lt: o.lt }]);
+        set({ pts: [] });
+      }
+      return;
+    case "circle":
+      if (!s.pts.length) return set({ pts: [p] });
+      if (dist(p, s.pts[0]!) > 1e-9) get().change([{ id: eid(), t: "circle", c: s.pts[0]!, r: dist(p, s.pts[0]!), lt: o.lt }]);
+      set({ pts: [] });
+      return;
+    case "arc":
+      if (s.pts.length < 2) {
+        if (s.pts.length === 1 && dist(p, s.pts[0]!) < 1e-9) return;
+        return set({ pts: [...s.pts, p] });
+      }
+      {
+        const [c, st] = s.pts as [P, P];
+        let a0 = angOf(sub(st, c));
+        let a1 = angOf(sub(p, c));
+        if (o.arcFlip) [a0, a1] = [a1, a0];
+        get().change([{ id: eid(), t: "arc", c, r: dist(st, c), a0, a1, lt: o.lt }]);
+        set({ pts: [] });
+      }
+      return;
+    case "text": {
+      const e = hit((x) => x.t === "text");
+      if (e && e.t === "text") set({ textDraft: { p: e.p, s: e.s, id: e.id } });
+      else set({ textDraft: { p, s: "" } });
+      return;
+    }
+    case "dim":
+      if (s.chain && s.pts.length === 1) {
+        if (dist(p, s.pts[0]!) < 1e-9) return;
+        get().change([{ id: eid(), t: "dim", k: s.chain.k, a: s.pts[0]!, b: p, o: s.chain.o }]);
+        set({ pts: [p] });
+        return;
+      }
+      if (s.pts.length < 2) {
+        if (s.pts.length === 1 && dist(p, s.pts[0]!) < 1e-9) return;
+        return set({ pts: [...s.pts, p] });
+      }
+      {
+        const d = makeDim(s, p);
+        if (d) get().change([d]);
+        if (d && o.dimChain && d.k !== "al") set({ pts: [d.b], chain: { o: d.o, k: d.k as "h" | "v" } });
+        else set({ pts: [] });
+      }
+      return;
+    case "leader":
+      if (!s.pts.length) return set({ pts: [p] });
+      if (dist(p, s.pts[0]!) < 1e-9) return;
+      set({ pts: [], textDraft: { p, s: "", leader: { a: s.pts[0]!, end: o.leaderEnd } } });
+      return;
+    case "measure": {
+      if (!s.pts.length) return set({ pts: [p] });
+      const a = s.pts[0]!;
+      const f = (n: number) => (Math.round(n * 100) / 100).toString().replace(".", ",");
+      let ang = (Math.atan2(p[1] - a[1], p[0] - a[0]) * 180) / Math.PI;
+      if (ang < 0) ang += 360;
+      get().flash(`Abstand ${f(dist(a, p))} mm · Δx ${f(p[0] - a[0])} · Δy ${f(p[1] - a[1])} · ${f(ang)}°`, 15000, true);
+      set({ pts: [] });
+      return;
+    }
+    case "dimd":
+    case "dimr":
+      if (!s.picks.length) {
+        const e = hit((x) => x.t === "circle" || x.t === "arc");
+        if (!e) return get().flash("Tippe auf einen Kreis oder Bogen.");
+        return set({ picks: [{ id: e.id, q: raw }] });
+      }
+      {
+        const d = makeDim(s, p);
+        if (d) get().change([d]);
+        set({ picks: [] });
+      }
+      return;
+    case "dima":
+      if (s.picks.length < 2) {
+        const e = hit((x) => x.t === "line" || x.t === "poly");
+        if (!e) return get().flash("Tippe auf eine Linie.");
+        return set({ picks: [...s.picks, { id: e.id, q: raw }] });
+      }
+      {
+        const d = makeDim(s, p);
+        if (d) get().change([d]);
+        else get().flash("Die Linien sind parallel, dort gibt es keinen Winkel.");
+        set({ picks: [] });
+      }
+      return;
+    case "move":
+    case "copy":
+      if (!s.pts.length) return set({ pts: [p] });
+      {
+        const d = sub(p, s.pts[0]!);
+        const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+        if (s.tool === "move") {
+          get().update(ents.map((e) => translate(e, d)));
+          set({ pts: [], tool: "select" });
+        } else {
+          const copies = ents.map((e) => ({ ...translate(e, d), id: eid() }));
+          get().change(copies, [], s.sel);
+        }
+      }
+      return;
+    case "rotate":
+      if (!s.pts.length) return set({ pts: [p] });
+      {
+        const a = angOf(sub(p, s.pts[0]!));
+        applyRotate(get, set, a);
+      }
+      return;
+    case "mirror":
+      if (!s.pts.length) return set({ pts: [p] });
+      if (dist(p, s.pts[0]!) < 1e-9) return;
+      {
+        const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+        const m = ents.map((e) => mirrorEnt(e, s.pts[0]!, p));
+        if (o.keep) {
+          const copies = m.map((e) => ({ ...e, id: eid() }));
+          get().change(copies, [], copies.map((e) => e.id));
+        } else get().update(m);
+        set({ pts: [], tool: "select" });
+      }
+      return;
+    case "trim": {
+      const e = hit(isGeo);
+      if (!e) return;
+      const r = trim(s.doc, e, raw);
+      if (r) get().change(r.add, [r.remove]);
+      return;
+    }
+    case "extend": {
+      const e = hit((x) => x.t === "line");
+      if (!e) return;
+      const r = extend(s.doc, e, raw);
+      if (r) get().update([r]);
+      else get().flash("Keine Kante in Verlängerung gefunden.");
+      return;
+    }
+    case "offset":
+      if (!s.picks.length) {
+        const e = hit((x) => x.t === "line" || x.t === "poly" || x.t === "circle" || x.t === "arc");
+        if (!e) return get().flash("Tippe auf eine Linie, einen Kreis oder Bogen.");
+        return set({ picks: [{ id: e.id, q: raw }] });
+      }
+      {
+        const e = s.doc.ents.find((x) => x.id === s.picks[0]!.id);
+        const r = e ? offsetEnt(e, o.offsetD, raw) : null;
+        if (r) get().change([r]);
+        else get().flash("Der Abstand ist zu groß.");
+        set({ picks: [] });
+      }
+      return;
+    case "fillet":
+    case "chamfer": {
+      let e = hit((x) => x.t === "line" || x.t === "poly");
+      if (!e) return get().flash("Tippe auf eine Linie.");
+      if (e.t === "poly") {
+        const parts = explode(e);
+        get().change(parts, [e.id]);
+        const st2 = get();
+        e = hitTest(st2.doc, raw, tol, (x) => x.t === "line" && parts.some((pp) => pp.id === x.id));
+        if (!e) return;
+      }
+      const cur = get();
+      if (!cur.picks.length) return set({ picks: [{ id: e.id, q: raw }] });
+      const l1 = cur.doc.ents.find((x) => x.id === cur.picks[0]!.id);
+      if (!l1 || l1.t !== "line" || l1.id === e.id || e.t !== "line") {
+        set({ picks: [{ id: e.id, q: raw }] });
+        return;
+      }
+      const r = corner(l1, cur.picks[0]!.q, e, raw, s.tool === "fillet" ? o.filletR : o.chamferD, s.tool === "fillet" ? "fillet" : "chamfer");
+      if (typeof r === "string") get().flash(r);
+      else {
+        const upd = r.filter((x) => x.id === l1.id || x.id === e!.id);
+        const extra = r.filter((x) => x.id !== l1.id && x.id !== e!.id);
+        const st3 = get();
+        const m = new Map(upd.map((x) => [x.id, x]));
+        get().commit({ ...st3.doc, ents: [...st3.doc.ents.map((x) => m.get(x.id) ?? x), ...extra] });
+      }
+      set({ picks: [] });
+      return;
+    }
+    case "erase": {
+      const e = hit();
+      if (e) get().change([], [e.id]);
+      return;
+    }
+    case "xline": {
+      const ang = o.xmode === "h" ? 0 : o.xmode === "v" ? Math.PI / 2 : o.xmode === "45" ? Math.PI / 4 : (3 * Math.PI) / 4;
+      get().change([{ id: eid(), t: "xline", p, ang }]);
+      return;
+    }
+    case "cmark": {
+      const e = hit((x) => x.t === "circle" || x.t === "arc");
+      if (!e) return get().flash("Tippe auf einen Kreis oder Bogen.");
+      get().change(centerMark(e, scaleOf(s)));
+      return;
+    }
+    case "sect":
+      if (s.pts.length < 2) {
+        if (s.pts.length === 1 && dist(p, s.pts[0]!) < 1e-9) return;
+        return set({ pts: [...s.pts, p] });
+      }
+      {
+        const [a, b] = s.pts as [P, P];
+        const side = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0 ? 1 : -1;
+        get().change([{ id: eid(), t: "sect", a, b, lab: nextLetter(s.doc), side }]);
+        set({ pts: [] });
+      }
+      return;
+    case "hatch": {
+      const loops = findRegion(s.doc, raw, scaleOf(s));
+      if (!loops) return get().flash("Hier ist keine geschlossene Fläche. Prüfe, ob die Kanten sich treffen.");
+      get().change([hatchFor(s, loops)]);
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+function applyRotate(get: G, set: S, a: number) {
+  const s = get();
+  const c = s.pts[0];
+  if (!c) return;
+  const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+  get().update(ents.map((e) => rotateEnt(e, c, a)));
+  set({ pts: [], tool: "select" });
+}
+
+function runNumeric(get: G, set: S, v: Record<string, number>) {
+  const s = get();
+  const cur = s.cursor;
+  const last = s.pts[s.pts.length - 1];
+  const dirTo = (from: P, angDeg?: number): P => {
+    if (angDeg !== undefined) return [Math.cos((angDeg * Math.PI) / 180), Math.sin((angDeg * Math.PI) / 180)];
+    if (cur && dist(cur, from) > 1e-9) {
+      const d = sub(cur, from);
+      const l = Math.hypot(d[0], d[1]);
+      return [d[0] / l, d[1] / l];
+    }
+    return [1, 0];
+  };
+  const tol = 1e-6;
+  switch (s.tool) {
+    case "line":
+    case "poly":
+    case "move":
+    case "copy": {
+      if (!last || v.L === undefined) return;
+      const p = add(last, mul(dirTo(last, v.W), v.L));
+      return get().click(p, p, tol);
+    }
+    case "rect": {
+      if (!last || v.B === undefined || v.H === undefined) return;
+      const sx = cur && cur[0] < last[0] ? -1 : 1;
+      const sy = cur && cur[1] < last[1] ? -1 : 1;
+      const p: P = [last[0] + sx * v.B, last[1] + sy * v.H];
+      return get().click(p, p, tol);
+    }
+    case "circle": {
+      if (!last) return;
+      const r = v.R ?? (v.D !== undefined ? v.D / 2 : undefined);
+      if (!r || r <= 0) return;
+      const p = add(last, mul(dirTo(last), r));
+      return get().click(p, p, tol);
+    }
+    case "arc": {
+      if (s.pts.length === 1 && v.R) {
+        const p = add(s.pts[0]!, mul(dirTo(s.pts[0]!), v.R));
+        return get().click(p, p, tol);
+      }
+      if (s.pts.length === 2 && v.W !== undefined) {
+        const c = s.pts[0]!;
+        const a0 = angOf(sub(s.pts[1]!, c));
+        const p = polar(c, dist(s.pts[1]!, c), a0 + (v.W * Math.PI) / 180);
+        return get().click(p, p, tol);
+      }
+      return;
+    }
+    case "rotate":
+      if (s.pts.length && v.W !== undefined) applyRotate(get, set, (v.W * Math.PI) / 180);
+      return;
+    case "offset":
+      if (v.D && v.D > 0) get().setOpts({ offsetD: v.D });
+      return;
+    case "fillet":
+      if (v.R !== undefined && v.R >= 0) get().setOpts({ filletR: v.R });
+      return;
+    case "chamfer":
+      if (v.D !== undefined && v.D > 0) get().setOpts({ chamferD: v.D });
+      return;
+    case "array": {
+      const n = Math.round(v.N ?? s.opts.arrN);
+      const dx = v.X ?? s.opts.arrDx;
+      const dy = v.Y ?? s.opts.arrDy;
+      get().setOpts({ arrN: n, arrDx: dx, arrDy: dy });
+      if (n < 2 || !s.sel.length) return;
+      const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+      const copies: Ent[] = [];
+      for (let i = 1; i < n; i++) for (const e of ents) copies.push({ ...translate(e, [dx * i, dy * i]), id: eid() });
+      get().change(copies, [], s.sel);
+      set({ tool: "select" });
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+export const TOOL_FIELDS: Partial<Record<ToolId, (s: ToolState) => { key: string; label: string; unit: string; def?: number }[]>> = {
+  line: (s) => (s.pts.length ? [{ key: "L", label: "Länge", unit: "mm" }, { key: "W", label: "Winkel", unit: "°" }] : []),
+  poly: (s) => (s.pts.length ? [{ key: "L", label: "Länge", unit: "mm" }, { key: "W", label: "Winkel", unit: "°" }] : []),
+  move: (s) => (s.phase === "run" && s.pts.length ? [{ key: "L", label: "Abstand", unit: "mm" }, { key: "W", label: "Winkel", unit: "°" }] : []),
+  copy: (s) => (s.phase === "run" && s.pts.length ? [{ key: "L", label: "Abstand", unit: "mm" }, { key: "W", label: "Winkel", unit: "°" }] : []),
+  rect: (s) => (s.pts.length ? [{ key: "B", label: "Breite", unit: "mm" }, { key: "H", label: "Höhe", unit: "mm" }] : []),
+  circle: (s) => (s.pts.length ? [{ key: "R", label: "Radius", unit: "mm" }, { key: "D", label: "Ø", unit: "mm" }] : []),
+  arc: (s) => (s.pts.length === 1 ? [{ key: "R", label: "Radius", unit: "mm" }] : s.pts.length === 2 ? [{ key: "W", label: "Winkel", unit: "°" }] : []),
+  rotate: (s) => (s.phase === "run" && s.pts.length ? [{ key: "W", label: "Winkel", unit: "°" }] : []),
+  offset: (s) => [{ key: "D", label: "Abstand", unit: "mm", def: s.opts.offsetD }],
+  fillet: (s) => [{ key: "R", label: "Radius", unit: "mm", def: s.opts.filletR }],
+  chamfer: (s) => [{ key: "D", label: "Fase", unit: "mm", def: s.opts.chamferD }],
+  array: (s) =>
+    s.phase === "run"
+      ? [
+          { key: "N", label: "Anzahl", unit: "", def: s.opts.arrN },
+          { key: "X", label: "Abstand X", unit: "mm", def: s.opts.arrDx },
+          { key: "Y", label: "Abstand Y", unit: "mm", def: s.opts.arrDy },
+        ]
+      : [],
+};
+
+export function prompt(s: ToolState): string {
+  if (NEEDS_SEL.includes(s.tool) && s.phase === "pick") return s.sel.length ? `${s.sel.length} gewählt. Weitere antippen oder „Weiter“.` : "Objekte antippen, die bearbeitet werden sollen.";
+  const n = s.pts.length;
+  switch (s.tool) {
+    case "select":
+      return s.sel.length ? `${s.sel.length} ausgewählt` : "Antippen zum Auswählen, Ziehen für einen Rahmen";
+    case "line":
+      return n ? "Endpunkt tippen oder Länge eingeben" : "Startpunkt tippen";
+    case "poly":
+      return n ? "Nächsten Punkt tippen. „Fertig“ oder „Schließen“ beendet." : "Startpunkt tippen";
+    case "rect":
+      return n ? "Gegenüberliegende Ecke tippen oder Maße eingeben" : "Erste Ecke tippen";
+    case "circle":
+      return n ? "Radius tippen oder eingeben" : "Mittelpunkt tippen";
+    case "arc":
+      return n === 0 ? "Mittelpunkt tippen" : n === 1 ? "Startpunkt (Radius) tippen" : "Endpunkt tippen, der Bogen läuft gegen den Uhrzeigersinn";
+    case "text":
+      return "Auf die Stelle für den Text tippen, oder auf einen Text zum Ändern";
+    case "leader":
+      return n ? "Knickpunkt tippen, danach Text eingeben" : "Punkt tippen, auf den der Hinweis zeigt";
+    case "measure":
+      return n ? "Zweiten Punkt tippen" : "Ersten Punkt tippen, das Ergebnis steht unten";
+    case "dim":
+      if (s.chain) return "Nächsten Punkt der Maßkette tippen, Esc beendet";
+      return n === 0 ? "Ersten Punkt tippen" : n === 1 ? "Zweiten Punkt tippen" : "Lage der Maßlinie tippen (rastet bei 10 mm und 8 mm Abstand ein)";
+    case "dimd":
+      return s.picks.length ? "Lage der Maßlinie tippen" : "Kreis oder Bogen antippen";
+    case "dimr":
+      return s.picks.length ? "Lage der Maßlinie tippen" : "Bogen oder Kreis antippen";
+    case "dima":
+      return s.picks.length === 0 ? "Erste Linie antippen" : s.picks.length === 1 ? "Zweite Linie antippen" : "Lage des Maßbogens tippen";
+    case "move":
+      return n ? "Zielpunkt tippen oder Abstand eingeben" : "Basispunkt tippen";
+    case "copy":
+      return n ? "Zielpunkt tippen, mehrfach möglich" : "Basispunkt tippen";
+    case "rotate":
+      return n ? "Winkel eingeben oder Richtung tippen" : "Drehpunkt tippen";
+    case "mirror":
+      return n ? "Zweiten Punkt der Spiegelachse tippen" : "Ersten Punkt der Spiegelachse tippen";
+    case "trim":
+      return "Das Stück antippen, das weg soll";
+    case "extend":
+      return "Linie nahe dem Ende antippen, das verlängert werden soll";
+    case "offset":
+      return s.picks.length ? "Seite antippen" : "Linie, Kreis oder Bogen antippen";
+    case "fillet":
+      return s.picks.length ? "Zweite Linie antippen" : "Erste Linie antippen";
+    case "chamfer":
+      return s.picks.length ? "Zweite Linie antippen" : "Erste Linie antippen";
+    case "array":
+      return "Anzahl und Abstände eingeben, dann „Ausführen“";
+    case "erase":
+      return "Objekte antippen, die gelöscht werden sollen";
+    case "xline":
+      return "Punkt antippen, durch den die Hilfslinie läuft";
+    case "cmark":
+      return "Kreis oder Bogen antippen";
+    case "sect":
+      return n === 0 ? "Anfang des Schnittverlaufs tippen" : n === 1 ? "Ende des Schnittverlaufs tippen" : "Seite tippen, in die geschaut wird";
+    case "hatch":
+      return "In die Fläche tippen, die schraffiert werden soll";
+  }
+}
+
+type Full = DrawState & Actions;
+const omit = <K extends keyof Full>(s: Full, keys: K[]): Omit<Full, K> => {
+  const o = { ...s } as Partial<Full>;
+  for (const k of keys) delete o[k];
+  return o as Omit<Full, K>;
+};
+export const useDrawCanvas = () => useDraw(useShallow((s) => omit(s, ["cursor", "notice", "noticeInfo"])));
+export const useDrawUi = () => useDraw(useShallow((s) => omit(s, ["cursor", "notice", "noticeInfo", "view"])));

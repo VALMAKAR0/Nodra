@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.4. Seiten, Workspaces, Favoriten, Papierkorb, Sortieren, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles) und das Block-System (Slash-Menü, Block-Griff) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.10 (vorgezogen nach V0.4). Seiten, Workspaces, Favoriten, Papierkorb, Sortieren, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -25,7 +25,15 @@ Lokal: `npm run android:sync`, danach `android/` in Android Studio öffnen.
 
 ## Icon tauschen
 
-Neue Symbolform in `assets/glyph.svg.txt` (und `public/icon.svg`, `components/ui/Logo.tsx`) eintragen, dann `node scripts/android-assets.mjs` (Android) und `node scripts/pwa-icons.mjs` (Web-App) ausführen. Beide Skripte brauchen Playwright.
+Neue Symbolform in `assets/glyph.svg.txt` (und `public/icon.svg`, `components/ui/Logo.tsx`, Ladebildschirm in `app/layout.tsx`) eintragen, dann `node scripts/android-assets.mjs` (Android: Icons, adaptiver Hintergrund, Startbild) und `node scripts/pwa-icons.mjs` (Web-App) ausführen. Beide Skripte brauchen Playwright.
+
+## Neue Version ausliefern
+
+`VERSION` in `public/sw.js` bei jeder Version erhöhen, sonst behalten installierte Web-Apps alte Icons und Dateien im Offline-Speicher. Dazu `package.json`, `android/app/build.gradle` (`versionName`) und die Versionszeile in den Einstellungen.
+
+## Normschrift
+
+Texte in Zeichnungen sind eine Strichschrift (Hershey „futural“, über das Paket `hersheytext`, MIT), ähnlich DIN EN ISO 3098. Sie wird als Linien gezeichnet, deshalb sieht sie im PDF, SVG und PNG gleich aus und braucht keine eingebettete Schriftdatei. Umlaute, ß, °, Ø, ±, × sind ergänzt. Neu erzeugen: `node scripts/hershey-font.mjs <pfad/zu/hersheytext.json>`.
 
 ## KaTeX-Schriften
 
@@ -39,7 +47,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 08.12.2026. V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core) und V0.4 (Block-System) sind gebaut, Zustand siehe „Status V0.1“ bis „Status V0.4“. Der erste Prototyp wurde verworfen.
+**Stand:** 08.12.2026. V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System) und, vorgezogen, V0.10 (Technisches Zeichnen) sind gebaut, Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“. V0.5 bis V0.9 sind noch offen. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -343,7 +351,7 @@ Freihand-Modus mit eigenem Menü: Stift, Marker, Radierer, Farbe und Strichstär
 
 Das Whiteboard (unendliche Leinwand mit Sticky Notes, Ebenen und Gruppieren) ist gestrichen.
 
-**Engine-Entscheidung (hier, gemeinsam für Freihand und Zeichnen):** tldraw lohnte sich vor allem wegen der Whiteboard-Funktionen, die jetzt wegfallen. Zur Wahl stehen tldraw oder eine eigene Canvas-Basis (SVG/Canvas, Strichglättung zum Beispiel mit perfect-freehand), die V0.10 mitnutzt. Kriterien: Stiftdruck, Radieren, Performance, mm-genaue Koordinaten für das Zeichnen, Export.
+**Engine:** entschieden am 09.12.2026 mit V0.10: eigene SVG-Engine (`lib/draw`), kein tldraw. Freihand setzt darauf auf (Ansicht, Zoom/Pan, Pinch, Pointer Events, Export), Strichglättung zum Beispiel mit perfect-freehand.
 
 ### V0.9 — Mindmaps
 
@@ -395,7 +403,54 @@ Mindmap-Block, dessen Knoten direkt auf Seiten (`[[Formeln]]`) zeigen können. D
 
 **Nicht Ziel:** 3D, vollwertiges CAD, DXF/DWG-Import. DXF-Export wäre später denkbar.
 
-**Engine:** wird schon in V0.8 gemeinsam mit Freihand entschieden. Kriterien für das Zeichnen: präzise mm-Koordinaten, Fang, Bemaßung, maßstabstreuer Export.
+**Engine:** eigene SVG-Engine, entschieden am 09.12.2026 (siehe Status V0.10).
+
+#### Status V0.10
+
+Gebaut am 09.12.2026, vor V0.5 bis V0.9 vorgezogen. Getestet mit Maus und simulierter Berührung, die Geometrie mit exakten Zahlen, das PDF mit einem PDF-Renderer.
+
+**Wo gezeichnet wird**
+- **Zeichnung als eigene Seite:** „Neu“ → „Zeichnung“ in der Bibliothek oder „Neue Zeichnung“ im Zeichnen-Reiter. Die Seite ist das ganze Blatt mit Werkzeugleiste.
+- **Zeichenblatt in einer Textseite:** per „/zeichen“, Knopf im Zeichnen-Reiter oder „Zeichnung“ unter der Seite. In der Seite steht eine Vorschau des Blatts, Antippen öffnet den Zeichner im Vollbild. Markiert zeigt die Leiste „Bearbeiten“ und „Entfernen“.
+- Gespeichert wird als JSON: beim Zeichenblatt im Attribut des Blocks, bei der Zeichnungsseite in einem Element des Yjs-Dokuments. Duplizieren, Papierkorb und spätere Sicherung laufen damit wie bei Text. Änderungen am Zeichenblatt landen nicht im Rückgängig-Verlauf des Textes. Zeichnungsseiten zeigen in der Bibliothek eine kleine Vorschau, die beim Verlassen der Seite neu erzeugt wird (Feld `thumb` in `pages`).
+
+**Blatt** (Knopf „Blatt“): A4 bis A0, hoch oder quer, Rand nach DIN EN ISO 5457 (links 20 mm Heftrand, sonst 10 mm), Maßstäbe 10:1 bis 1:100 und eigene, Liniengruppe 0,35/0,5/0,7, Norm „DIN 919 Holz“ oder „DIN 406 allgemein“. Schriftfeld (vereinfacht nach DIN EN ISO 7200, 180 × 31 mm): Benennung, Zeichnungsnummer, Werkstoff, Name, Klasse/Firma, Datum (Knopf „Heute“), Maßstab (automatisch), Blatt. Beim Ändern des Maßstabs bleibt die Zeichnung an ihrer Stelle auf dem Blatt.
+
+**Koordinaten:** alles wird in echten Millimetern gezeichnet (Modell), der Maßstab rechnet aufs Blatt um. Linienbreiten, Strichlängen, Schrift- und Pfeilgrößen sind Blattmaße und ändern sich mit dem Maßstab nicht. Nullpunkt ist die linke untere Ecke des Zeichenrahmens, y zeigt nach oben.
+
+**Zeichnen:** Linie (in Folge), Polylinie (Fertig/Schließen), Rechteck, Kreis, Bogen (Mittelpunkt, Start, Ende, Richtung umschaltbar), Text (Höhe 2,5 bis 10 mm, waagrecht/senkrecht, Vorlagen wie „Vorderansicht“, „Schnitt A–A“). Zahleneingabe in der Leiste unten: Länge und Winkel, Breite und Höhe, Radius oder Ø; Rechnen mit `*` und `/` geht (`600/2`). Tippen einer Ziffer springt ins erste Feld.
+
+**Linienarten (DIN EN ISO 128, Strichlängen nach DIN 919):** Volllinie breit, schmal, sehr breit, Strichlinie 5-1 (verdeckt), Strichpunktlinie 10-1-1-1 (Mittellinie), Strich-Zweipunktlinie, Freihandlinie (Bruchkante), Hilfslinie (wird nicht gedruckt). Breiten aus der Liniengruppe (0,5: breit 0,5, schmal 0,25).
+
+**Fang:** Endpunkt, Mitte, Mittelpunkt, Schnittpunkt, Quadrant, Lot, auf Objekt (einzeln schaltbar), Raster (automatisch 5 mm auf dem Blatt oder fest), Ortho (F8), Winkelfang 15°, Spurlinien zu vorhandenen Punkten. Spurlinien und Projektionslinien sind die Hilfe für Ansichten: Draufsicht und Seitenansicht richten sich so an der Vorderansicht aus. Am Finger zeigt eine Lupe die Stelle unter dem Finger, gesetzt wird beim Loslassen.
+
+**Bemaßung:** Längenmaß (automatisch waagrecht/senkrecht oder fest, parallel), Kettenmaß (bemaßt in Folge auf derselben Maßlinie), Durchmesser, Radius, Winkel, Hinweislinie mit Pfeil (an einer Kante) oder Punkt (in einer Fläche) nach DIN 919, mit Vorlagen wie „Kiefer massiv“, „Spanplatte 19“, „Dübel Ø8×40“. Messen zeigt Abstand, Δx, Δy und Winkel zwischen zwei Punkten, ohne etwas zu zeichnen. DIN 919 (Holz): Schrägstriche als Maßbegrenzung, Maßlinie läuft 2 mm über, Maßhilfslinien 2 mm von der Kante abgesetzt und 2 mm über die Maßlinie. Die Maßlinie rastet bei 10 mm Abstand zur Kante und dann alle 8 mm ein. Maßzahl 3,5 mm hoch, über der Maßlinie, lesbar von unten und von rechts. Radien und Winkel immer mit Pfeil, Ø und R werden vorangestellt. Maßtext überschreibbar, `<>` steht für den Messwert (z. B. `4x <>`). Bei Platzmangel wandert die Zahl neben die Maßlinie. Liegt die Lage eines Durchmesser- oder Radiusmaßes außerhalb des Kreises, wird es als Hinweislinie mit Pfeil und waagrechter Maßzahl gezeichnet (gut für kleine Bohrungen, z. B. „2x Ø8“).
+
+**Ändern:** Verschieben, Kopieren (mehrfach), Drehen (Winkel oder +90/−90/180), Spiegeln (Original behalten wahlweise), Trimmen, Verlängern, Parallele, Abrunden, Fase, Reihe (Anzahl, Abstand X/Y), Löschen, Auflösen (Polylinie zu Linien). Polylinien werden für Trimmen, Abrunden und Fase automatisch aufgelöst. Auswahl per Antippen (Umschalt/Strg für mehrere), Rahmen von links (ganz drin) oder rechts (berührt), Griffe an Punkten zum Ziehen. Ein Feld zeigt zur Auswahl Linienart, Text, Maßtext, Schraffur, Hinweistext und Aktionen, bei Linien Länge und Winkel, bei Kreisen und Bögen Radius und Ø zum direkten Ändern.
+
+**Ansichten und Schnitte:** Projektionslinie (waagrecht, senkrecht, 45°, 135°, unendlich, nicht gedruckt), Mittellinienkreuz für Kreise (3 mm über den Rand), Schnittverlauf mit Buchstaben (A, B, …), breiten Enden und Pfeilen in Blickrichtung. Schraffur durch Antippen einer Fläche: die Fläche wird aus allen Kanten gesucht, Löcher darin werden ausgespart, Mittel- und verdeckte Linien zählen nicht als Grenze. Muster nach DIN 919: Holz quer (Hirnholz, 45°), Holz längs (parallel zur Faser), Holzwerkstoff (quer zur Platte, Abstand halbe Plattendicke) als schmale Freihandlinie, dazu „Allgemein/Metall“ als gerade 45°-Schraffur. Richtung wechselbar, Abstand automatisch (3 mm) oder fest.
+
+**Stückliste:** Knopf in der Werkzeugleiste. Tabelle mit Pos., Menge, Benennung, Werkstoff, Maße L × B × D, Kopfzeile unten, sitzt bündig über dem Schriftfeld (180 mm breit) und lässt sich verschieben. Zu lange Einträge werden kleiner geschrieben und notfalls gekürzt.
+
+**Layer:** Kanten, verdeckte Kanten, Mittellinien, Bemaßung, Schraffur, Text und Schnitte, Hilfslinien. Jeder Layer einzeln sichtbar und einzeln druckbar.
+
+**Export:** PDF als Vektor in echter Blattgröße (eigener PDF-Schreiber, ohne Bibliothek), SVG in Millimetern, PNG mit 200 dpi. Zum Drucken „Tatsächliche Größe“ bzw. 100 % wählen. Dateinamen ohne Umlaute (ä wird ae, Ø wird D), weil manche Browser Umlaute in Download-Namen verwerfen.
+
+**Bedienung:** Mit Stift wird gezeichnet und Handballen werden ignoriert (Berührungen bis 0,7 s nach dem Stift zählen nicht). Zwei Finger verschieben und zoomen, Mausrad zoomt am Zeiger, mittlere Maustaste oder Leertaste+Ziehen verschiebt, „Einpassen“ zeigt das ganze Blatt. Rückgängig/Wiederholen (Strg+Z/Y). Das Fragezeichen oben öffnet eine Kurzanleitung. Tastenkürzel: L Linie, P Polylinie, R Rechteck, C Kreis, A Bogen, T Text, D Maß, M Verschieben, K Kopieren, E Löschen, H Schraffur, S Auswahl, F Einpassen, Esc Abbrechen, Enter Fertig, Entf löscht die Auswahl.
+
+**Logo und Ladebildschirm:** neues Logo mit Verlauf, facettiertem Dreieck und rosa Knoten (passend zu Gravo), für Web, PWA und Android (adaptives Icon mit Verlauf). Beim Start ein dunkler Ladebildschirm, in dem sich das Logo aufbaut, bis die Daten bereit sind (mindestens etwa 1 s). Das Android-Startbild hat die gleiche Farbe, der Übergang ist nahtlos.
+
+**Sicher speichern (gilt auch für Text):** Jede Änderung am Zeichenblatt geht sofort ins Dokument. Text wird 0,5 s nach der letzten Eingabe gespeichert, beim Dauertippen spätestens alle 3 s. Wird die App geschlossen oder neu geladen, legt Nodra zusätzlich synchron eine Notfall-Kopie in `localStorage` ab, weil IndexedDB-Schreibvorgänge dabei abbrechen können. Beim nächsten Öffnen der Seite wird sie eingespielt (Yjs führt sie verlustfrei zusammen) und wieder gelöscht. Getestet mit Neuladen 0,15 s nach der letzten Änderung.
+
+14 Registry-Einträge sind ersetzt, übrig sind 47.
+
+Bewusst so gelöst, mit Folgen für später:
+- Schraffuren hängen nicht an ihren Kanten: wird die Kontur geändert, muss die Schraffur neu gesetzt werden.
+- Bögen lassen sich nicht verlängern, Abrunden und Fase gehen nur zwischen Linien.
+- Kein DXF. Kein Fang auf Tangenten. Die Stückliste dreht sich beim Drehen nicht mit, sie wird nur verschoben.
+- Ab einigen hundert Objekten wird das Zeichnen langsamer (gemessen: 480 Objekte etwa 17 ms pro Bewegung am Rechner, auf dem Tablet mehr).
+
+Noch nicht geprüft: echtes Tablet mit Finger und Stift (Lupe, Griffe, Pinch), Druck eines PDFs auf Papier mit Nachmessen, Downloads in der APK.
 
 ### V0.11 — Export / Import
 
@@ -444,7 +499,9 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 - V0.1 ist eine reine Design-Shell mit Feature-Popovers. Echte Funktionen starten ab V0.2.
 - Jede App bekommt einen eigenen Signierschlüssel (Nodra, Gravo, Habits getrennt). Gleiche Schlüssel oder gleiche App-ID würden sich auf dem Handy gegenseitig überschreiben.
 - Design: modern, Mischung aus Google Drive, Google Docs, Notion und GoodNotes; Entwurf 2 (neutral, Violett, Inter) ist umgesetzt. Ein eigener Look pro Projekt ist keine Vorgabe mehr. Technisches Zeichnen ist das Alleinstellungsmerkmal.
-- Name: Nodra. Das Icon (drei verbundene Punkte) ist vorerst ein Platzhalter und mit einer Datei tauschbar.
+- Name: Nodra. Logo: drei verbundene Punkte als facettiertes Dreieck mit Verlauf und rosa Knoten (seit V0.10), mit einer Datei tauschbar.
+- Zeichnen-Engine: eigene SVG-Engine statt tldraw (09.12.2026). V0.10 wurde vor V0.5 bis V0.9 gezogen.
+- Technisches Zeichnen folgt DIN 919 (Holz) als Standard, DIN 406 ist umschaltbar.
 - APK schon für V0.1: Web-App in Capacitor-Hülle, Bau über GitHub Actions. Mobile als eigene App (React Native) bleibt eine Entscheidung nach V1.0.
 - Anhänge liegen als Blob in IndexedDB, im Dokument steht nur die ID. Bilder werden vor dem Speichern auf 1920 px verkleinert.
 - Bildbearbeitung ist nicht zerstörend: Original bleibt im Anhang, Bearbeitung erzeugt immer einen neuen Anhang.
@@ -456,13 +513,12 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 ### Offene Entscheidungen
 
 1. **Design-Abnahme:** Entwurf 2 steht in der Shell. Palette, Schrift und Rundungen sind erst festgelegt, wenn du ihn abnimmst.
-2. **Engine für Freihand und Zeichnen** (tldraw oder eigene Canvas-Basis), wird gemeinsam in V0.8 entschieden. Mit dem Whiteboard fällt der Hauptgrund für tldraw weg.
-3. **Reihenfolge** Habits App vor oder nach dem Workspace.
-4. **Mobile als eigene App** (React Native) ja oder nein, fällt nach V1.0. Die APK-Hülle der Web-App gibt es schon ab V0.1.
+2. **Reihenfolge** Habits App vor oder nach dem Workspace.
+3. **Mobile als eigene App** (React Native) ja oder nein, fällt nach V1.0. Die APK-Hülle der Web-App gibt es schon ab V0.1.
 
 ---
 
-### Anhang A — Feature-Registry (Stand V0.4)
+### Anhang A — Feature-Registry (Stand V0.10)
 
 Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
 
@@ -495,20 +551,6 @@ Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Di
 | Mindmap-Block | Eine Mindmap, deren Knoten direkt auf andere Seiten verweisen können. | V0.9 |
 | Neue Mindmap | Eine Seite anlegen, die mit einer Mindmap beginnt. | V0.9 |
 | Mindmap einfügen | Eine Mindmap an dieser Stelle der Seite einfügen. | V0.9 |
-| Zeichnungs-Block | Eine maßstabsgetreue technische Zeichnung direkt in einer Seite. | V0.10 |
-| Neue Zeichnung | Eine Seite anlegen, die mit einem Zeichenblatt beginnt. | V0.10 |
-| Zeichenblatt einfügen | Ein Zeichenblatt an dieser Stelle der Seite einfügen. | V0.10 |
-| Zeichenblatt und Schriftfeld | Blattformat von A4 bis A0 mit Rand und normgerechtem Schriftfeld. | V0.10 |
-| Maßstab | Die Zeichnung in einem gewählten Maßstab anlegen, zum Beispiel 1:10. | V0.10 |
-| Raster, Fang und Ortho | Raster, Fang auf Punkte und Ortho-Modus für präzises Zeichnen. | V0.10 |
-| Linienarten | Linienarten nach DIN: Sichtkante, Maßlinie, verdeckte Kante, Mittellinie, Bruchlinie. | V0.10 |
-| Geometrie | Linie, Rechteck, Kreis, Bogen, Parallele, Abrunden und Fase zeichnen. | V0.10 |
-| Bearbeiten | Trimmen, Spiegeln, Drehen und Kopieren von Zeichnungsteilen. | V0.10 |
-| Bemaßung | Längen, Durchmesser, Radien und Winkel automatisch bemaßen. | V0.10 |
-| Ansichten | Vorderansicht, Draufsicht und Seitenansicht zueinander ausrichten. | V0.10 |
-| Schnitte und Schraffur | Schnittdarstellungen mit Schraffur, auch Holz längs und quer. | V0.10 |
-| Layer | Linien, Maße und Hilfslinien einzeln ein- und ausblenden. | V0.10 |
-| Zeichnung exportieren | Die Zeichnung als SVG, PNG oder maßstabsgetreues PDF exportieren. | V0.10 |
 | Export als PDF | Seite mit Titel, Inhaltsverzeichnis und Bildern als PDF exportieren. | V0.11 |
 | Export als Markdown | Seite als Markdown-Datei exportieren. | V0.11 |
 | Export als Text oder HTML | Seite als einfache Textdatei oder als HTML-Datei exportieren. | V0.11 |

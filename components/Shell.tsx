@@ -16,6 +16,7 @@ import { FeaturePopoverHost } from "@/components/ui/FeaturePopoverHost";
 import { LinkDialog } from "@/components/dialogs/LinkDialog";
 import { FormulaDialog } from "@/components/dialogs/FormulaDialog";
 import { ImageEditor } from "@/components/dialogs/ImageEditor";
+import { DrawingOverlay } from "@/components/draw/DrawingOverlay";
 import { EmptyTrashDialog, MoveDialog, NewWorkspaceDialog, RenameDialog } from "@/components/dialogs/PageDialogs";
 import { ensureSeed, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
@@ -27,7 +28,18 @@ export function Shell() {
   usePwaSetup();
 
   useEffect(() => {
-    void ensureSeed().then(requestPersistentStorage);
+    const done = () => {
+      const el = document.getElementById("nodra-splash");
+      if (!el) return;
+      const wait = Math.max(0, 1050 - performance.now());
+      setTimeout(() => el.classList.add("is-done"), wait);
+    };
+    void ensureSeed()
+      .catch(() => {})
+      .then(done)
+      .then(requestPersistentStorage);
+    const safety = setTimeout(done, 4000);
+    return () => clearTimeout(safety);
   }, []);
 
   useEffect(() => {
@@ -92,6 +104,7 @@ export function Shell() {
       {dialog === "link" && <LinkDialog />}
       {dialog === "formula" && <FormulaDialog />}
       {dialog === "imageEdit" && <ImageEditor />}
+      <DrawingOverlay />
       {dialog === "move" && <MoveDialog />}
       {dialog === "newWorkspace" && <NewWorkspaceDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}

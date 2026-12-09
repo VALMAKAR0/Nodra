@@ -9,7 +9,7 @@ import {
   Underline, Undo2, PanelsTopLeft, Waypoints,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Columns3, Crop, Download, Heading2, Heading3, Rows3, Trash2 } from "lucide-react";
+import { Columns3, Crop, Download, FilePlus2, Heading2, Heading3, PencilRuler, Rows3, Trash2 } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
@@ -19,6 +19,9 @@ import { useEditorStore } from "@/store/editor";
 import { openAttachment } from "@/lib/attachments";
 import { insertFiles } from "@/lib/insertFiles";
 import { calloutTypes } from "@/components/editor/extensions";
+import { insertDrawing, findDrawing } from "@/components/editor/drawingNode";
+import { newPageAndOpen } from "@/lib/uiActions";
+import { useWorkspaces } from "@/lib/hooks";
 
 function Group({ label, children, anchor }: { label: string; children: ReactNode; anchor?: string }) {
   return (
@@ -136,6 +139,7 @@ function Schreiben() {
             codeBlock: e.isActive("codeBlock"),
             table: e.isActive("table"),
             image: e.isActive("image"),
+            drawing: e.isActive("drawing"),
             imgW: Number(e.getAttributes("image").width ?? 100),
             file: e.isActive("fileAttachment"),
             callout: e.isActive("callout"),
@@ -151,7 +155,7 @@ function Schreiben() {
   const fileInput = useRef<HTMLInputElement>(null);
   const setFormula = useEditorStore((s) => s.setFormula);
   const setImageEdit = useEditorStore((s) => s.setImageEdit);
-  const anchor = st?.table ? "table" : st?.image ? "image" : st?.file ? "file" : null;
+  const anchor = st?.table ? "table" : st?.image ? "image" : st?.file ? "file" : st?.drawing ? "drawing" : null;
   useEffect(() => {
     if (anchor) document.querySelector(`[data-anchor="${anchor}"]`)?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   }, [anchor]);
@@ -267,6 +271,23 @@ function Schreiben() {
           <Btn icon={Trash2} text="Tabelle ×" label="Tabelle löschen" onClick={() => run()?.deleteTable().run()} />
         </Group>
       )}
+      {st?.drawing && (
+        <Group label="Zeichnung" anchor="drawing">
+          <Btn
+            icon={PencilRuler}
+            text="Bearbeiten"
+            label="Zeichnung bearbeiten"
+            onClick={() => {
+              const sel = editor?.state.selection;
+              if (!editor || !sel) return;
+              const id = editor.getAttributes("drawing").id as string | undefined;
+              const hit = id ? findDrawing(editor, sel.from, id) : null;
+              if (hit && id) useEditorStore.getState().setDrawEdit({ pos: hit.pos, id });
+            }}
+          />
+          <Btn icon={Trash2} text="Entfernen" label="Zeichnung entfernen" onClick={() => run()?.deleteSelection().run()} />
+        </Group>
+      )}
       {st?.image && (
         <Group label="Bild" anchor="image">
           <Btn
@@ -297,7 +318,7 @@ function Schreiben() {
       <Group label="Blöcke">
         <Tool k="insertFreehand" icon={PenLine} label="Freihand-Fläche einfügen" />
         <Tool k="insertMindmap" icon={Network} label="Mindmap einfügen" />
-        <Tool k="insertDrawing" icon={Ruler} label="Zeichenblatt einfügen" />
+        <Btn icon={Ruler} label="Zeichenblatt einfügen" disabled={off} onClick={() => editor && insertDrawing(editor)} />
       </Group>
     </>
   );
@@ -344,49 +365,16 @@ function Freihand() {
 }
 
 function Zeichnen() {
+  const editor = useEditorStore((s) => s.editor);
+  const page = useUi((s) => s.pageId);
+  const ws = useWorkspaces().active?.id;
   return (
     <>
-      <Group label="Blatt">
-        <Tool k="sheetFormat" icon={RectangleHorizontal} label="Blattformat und Schriftfeld" text="A4 quer" />
-        <Tool k="drawScale" icon={Scaling} label="Maßstab" text="1:10" />
+      <Group label="Zeichenblatt">
+        <Btn icon={Ruler} text="Einfügen" label="Zeichenblatt einfügen" disabled={!editor} onClick={() => editor && insertDrawing(editor)} />
+        <Btn icon={FilePlus2} text="Neue Zeichnung" label="Neue Zeichnung als eigene Seite" disabled={!ws} onClick={() => ws && void newPageAndOpen(ws, "drawing", "Neue Zeichnung")} />
       </Group>
-      <Group label="Hilfen">
-        <Tool k="gridSnap" icon={Grid3x3} label="Raster" text="Raster" />
-        <Tool k="gridSnap" icon={Magnet} label="Fang" text="Fang" />
-        <Tool k="gridSnap" icon={Ruler} label="Ortho-Modus" text="Ortho" />
-      </Group>
-      <Group label="Linienarten">
-        <Tool k="lineTypes" icon={Minus} label="Sichtkante" text="Sichtkante" />
-        <Tool k="lineTypes" icon={RulerDimensionLine} label="Maßlinie" text="Maßlinie" />
-        <Tool k="lineTypes" icon={Spline} label="Verdeckte Kante" text="Verdeckt" />
-        <Tool k="lineTypes" icon={Waypoints} label="Mittellinie" text="Mittellinie" />
-        <Tool k="lineTypes" icon={Slice} label="Bruchlinie" text="Bruch" />
-      </Group>
-      <Group label="Geometrie">
-        <Tool k="geometry" icon={Minus} label="Linie" text="Linie" />
-        <Tool k="geometry" icon={Square} label="Rechteck" text="Rechteck" />
-        <Tool k="geometry" icon={Circle} label="Kreis" text="Kreis" />
-        <Tool k="geometry" icon={Spline} label="Bogen" text="Bogen" />
-        <Tool k="geometry" icon={Shapes} label="Parallele, Abrunden, Fase" text="Mehr" />
-      </Group>
-      <Group label="Bearbeiten">
-        <Tool k="modify" icon={Scissors} label="Trimmen" text="Trimmen" />
-        <Tool k="modify" icon={FlipHorizontal} label="Spiegeln" text="Spiegeln" />
-        <Tool k="modify" icon={Copy} label="Kopieren" text="Kopieren" />
-      </Group>
-      <Group label="Bemaßung">
-        <Tool k="dimensioning" icon={RulerDimensionLine} label="Länge" text="Länge" />
-        <Tool k="dimensioning" icon={Circle} label="Durchmesser" text="Ø" />
-        <Tool k="dimensioning" icon={Scaling} label="Winkel" text="Winkel" />
-      </Group>
-      <Group label="Ansicht">
-        <Tool k="views" icon={PanelsTopLeft} label="Ansichten" text="Ansichten" />
-        <Tool k="sections" icon={Box} label="Schnitte und Schraffur" text="Schnitt" />
-        <Tool k="layers" icon={Layers} label="Layer" text="Layer" />
-      </Group>
-      <Group label="Export">
-        <Tool k="drawingExport" icon={FileOutput} label="Zeichnung exportieren" text="Export" />
-      </Group>
+      <p className="max-w-64 self-center text-xs text-muted">{page ? "Gezeichnet wird im Vollbild: Zeichenblatt einfügen oder ein vorhandenes antippen." : ""}</p>
     </>
   );
 }

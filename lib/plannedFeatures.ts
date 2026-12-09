@@ -52,21 +52,6 @@ export const features = {
   newMindmap: f("Neue Mindmap", "Eine Seite anlegen, die mit einer Mindmap beginnt.", "V0.9"),
   insertMindmap: f("Mindmap einfügen", "Eine Mindmap an dieser Stelle der Seite einfügen.", "V0.9"),
 
-  // V0.10 Technisches Zeichnen
-  drawingBlock: f("Zeichnungs-Block", "Eine maßstabsgetreue technische Zeichnung direkt in einer Seite.", "V0.10"),
-  newDrawing: f("Neue Zeichnung", "Eine Seite anlegen, die mit einem Zeichenblatt beginnt.", "V0.10"),
-  insertDrawing: f("Zeichenblatt einfügen", "Ein Zeichenblatt an dieser Stelle der Seite einfügen.", "V0.10"),
-  sheetFormat: f("Zeichenblatt und Schriftfeld", "Blattformat von A4 bis A0 mit Rand und normgerechtem Schriftfeld.", "V0.10"),
-  drawScale: f("Maßstab", "Die Zeichnung in einem gewählten Maßstab anlegen, zum Beispiel 1:10.", "V0.10"),
-  gridSnap: f("Raster, Fang und Ortho", "Raster, Fang auf Punkte und Ortho-Modus für präzises Zeichnen.", "V0.10"),
-  lineTypes: f("Linienarten", "Linienarten nach DIN: Sichtkante, Maßlinie, verdeckte Kante, Mittellinie, Bruchlinie.", "V0.10"),
-  geometry: f("Geometrie", "Linie, Rechteck, Kreis, Bogen, Parallele, Abrunden und Fase zeichnen.", "V0.10"),
-  modify: f("Bearbeiten", "Trimmen, Spiegeln, Drehen und Kopieren von Zeichnungsteilen.", "V0.10"),
-  dimensioning: f("Bemaßung", "Längen, Durchmesser, Radien und Winkel automatisch bemaßen.", "V0.10"),
-  views: f("Ansichten", "Vorderansicht, Draufsicht und Seitenansicht zueinander ausrichten.", "V0.10"),
-  sections: f("Schnitte und Schraffur", "Schnittdarstellungen mit Schraffur, auch Holz längs und quer.", "V0.10"),
-  layers: f("Layer", "Linien, Maße und Hilfslinien einzeln ein- und ausblenden.", "V0.10"),
-  drawingExport: f("Zeichnung exportieren", "Die Zeichnung als SVG, PNG oder maßstabsgetreues PDF exportieren.", "V0.10"),
 
   // V0.11 Export / Import
   exportPdf: f("Export als PDF", "Seite mit Titel, Inhaltsverzeichnis und Bildern als PDF exportieren.", "V0.11"),

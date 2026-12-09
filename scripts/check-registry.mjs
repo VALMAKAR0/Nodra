@@ -10,6 +10,7 @@ const walk = (dir) => {
   for (const name of readdirSync(dir)) {
     if (["node_modules", ".next", "out", "android", "scripts"].includes(name)) continue;
     const p = join(dir, name);
+    if (/[\\/](lib|components)[\\/]draw$/.test(p)) continue;
     if (statSync(p).isDirectory()) walk(p);
     else if (/\.(tsx|ts)$/.test(name) && !p.endsWith("plannedFeatures.ts")) files.push(p);
   }

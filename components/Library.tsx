@@ -41,7 +41,7 @@ function PageCard({ page }: { page: Page }) {
     <article className="group relative overflow-hidden rounded-xl border border-line bg-surface transition-shadow hover:shadow-[var(--shadow)]">
       <button type="button" onClick={() => open(page.id, page.kind)} className="block w-full text-left">
         <div className="aspect-[5/3] w-full overflow-hidden border-b border-line">
-          <PageThumb kind={thumbKind(page)} />
+          <PageThumb kind={thumbKind(page)} src={page.kind === "drawing" ? page.thumb : undefined} />
         </div>
         <div className="space-y-1 p-3">
           <div className="flex items-center gap-2">
@@ -91,7 +91,7 @@ export function Library() {
   const newItems: MenuItem[] = [
     { label: "Neue Seite", icon: FileText, onSelect: () => active && void newPageAndOpen(active.id) },
     { label: "Freihand-Seite", icon: PenLine, feature: "newFreehand" },
-    { label: "Zeichnung", icon: Ruler, feature: "newDrawing" },
+    { label: "Zeichnung", icon: Ruler, onSelect: () => active && void newPageAndOpen(active.id, "drawing", "Neue Zeichnung") },
     { label: "Mindmap", icon: Network, feature: "newMindmap" },
     { divider: true },
     { label: "Importieren", icon: FileUp, onSelect: () => setDialog("import") },

@@ -13,9 +13,10 @@ import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-detai
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import type { Page } from "@/lib/db";
-import { loadDoc, saveDoc } from "@/lib/docStore";
+import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
 import { insertFiles } from "@/lib/insertFiles";
 import { AttachedImage, Callout, FileAttachment, mathExtensions } from "@/components/editor/extensions";
+import { DrawingNode } from "@/components/editor/drawingNode";
 import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
 import { SlashCommand } from "@/components/editor/slash";
@@ -30,6 +31,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
   const setSaving = useEditorStore((s) => s.setSaving);
   const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const since = useRef(0);
   const editorRef = useRef<ReturnType<typeof useEditor>>(null);
   const wrap = useRef<HTMLDivElement>(null);
 
@@ -57,6 +59,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       DetailsContent,
       ...mathExtensions,
       SlashCommand,
+      DrawingNode,
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas …"),
       }),
@@ -97,6 +100,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
         if (found) return false;
         if (n.type.name === "image") found = "Bild";
         else if (n.type.name === "fileAttachment") found = String(n.attrs.name);
+        else if (n.type.name === "drawing") found = "Zeichnung";
         else if (n.type.name === "blockMath" || n.type.name === "inlineMath") found = String(n.attrs.latex);
         return true;
       });
@@ -114,16 +118,21 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
 
     const onYUpdate = (_u: Uint8Array, origin: unknown) => {
       if (origin === "load") return;
+      const now = Date.now();
+      if (!dirty.current) since.current = now;
       dirty.current = true;
       setSaving(true);
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), 500);
+      timer.current = setTimeout(() => void flush(), Math.max(0, Math.min(500, since.current + 3000 - now)));
     };
     const onEditorUpdate = () => setWords(editor.storage.characterCount.words());
     const initial = setTimeout(onEditorUpdate, 50);
     ydoc.on("update", onYUpdate);
     editor.on("update", onEditorUpdate);
-    const onHide = () => void flush();
+    const onHide = () => {
+      if (dirty.current) stashDoc(page.id, ydoc);
+      void flush();
+    };
     window.addEventListener("pagehide", onHide);
     document.addEventListener("visibilitychange", onHide);
 

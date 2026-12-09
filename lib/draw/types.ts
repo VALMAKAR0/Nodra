@@ -1,0 +1,176 @@
+export type P = [number, number];
+
+export type LineType = "breit" | "sehrbreit" | "schmal" | "verdeckt" | "mittel" | "zweipunkt" | "freihand" | "hilfs";
+
+export type LayerId = "kanten" | "verdeckt" | "mittel" | "masse" | "schraffur" | "text" | "hilfs";
+
+export type HatchPattern = "holz-laengs" | "holz-quer" | "werkstoff" | "metall";
+
+type Base = { id: string };
+
+export type LineEnt = Base & { t: "line"; a: P; b: P; lt: LineType };
+export type PolyEnt = Base & { t: "poly"; pts: P[]; closed: boolean; lt: LineType };
+export type CircleEnt = Base & { t: "circle"; c: P; r: number; lt: LineType };
+export type ArcEnt = Base & { t: "arc"; c: P; r: number; a0: number; a1: number; lt: LineType };
+export type TextEnt = Base & { t: "text"; p: P; s: string; h: number; rot: number; al: "l" | "c" | "r" };
+export type DimEnt = Base & {
+  t: "dim";
+  k: "h" | "v" | "al" | "d" | "r" | "ang";
+  a: P;
+  b: P;
+  c?: P;
+  o: P;
+  txt?: string;
+};
+export type HatchEnt = Base & { t: "hatch"; loops: P[][]; pat: HatchPattern; ang: number; sp: number; free: boolean };
+export type SectEnt = Base & { t: "sect"; a: P; b: P; lab: string; side: 1 | -1 };
+export type XlineEnt = Base & { t: "xline"; p: P; ang: number };
+export type LeaderEnt = Base & { t: "leader"; a: P; b: P; s: string; end: "arrow" | "dot" };
+
+export type BomEnt = Base & { t: "bom"; p: P; rows: string[][] };
+export const BOM_HEAD = ["Pos.", "Menge", "Benennung", "Werkstoff", "Maße L × B × D"];
+export const BOM_COLS = [12, 14, 52, 42, 60];
+
+export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt;
+export type Geo = LineEnt | PolyEnt | CircleEnt | ArcEnt;
+
+export type Format = "A4" | "A3" | "A2" | "A1" | "A0";
+export type Norm = "din919" | "din406";
+
+export type Fields = {
+  title: string;
+  number: string;
+  name: string;
+  org: string;
+  date: string;
+  material: string;
+  sheet: string;
+};
+
+export type Sheet = {
+  format: Format;
+  orient: "quer" | "hoch";
+  scale: [number, number];
+  group: 0.35 | 0.5 | 0.7;
+  norm: Norm;
+  titleBlock: boolean;
+  fields: Fields;
+};
+
+export type LayerState = { visible: boolean; print: boolean };
+
+export type DrawingDoc = {
+  v: 1;
+  sheet: Sheet;
+  ents: Ent[];
+  layers: Record<LayerId, LayerState>;
+};
+
+export const FORMATS: Record<Format, [number, number]> = {
+  A4: [210, 297],
+  A3: [297, 420],
+  A2: [420, 594],
+  A1: [594, 841],
+  A0: [841, 1189],
+};
+
+export const SCALES: [number, number][] = [
+  [10, 1], [5, 1], [2, 1], [1, 1], [1, 2], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100],
+];
+
+export const LAYERS: { id: LayerId; label: string }[] = [
+  { id: "kanten", label: "Kanten" },
+  { id: "verdeckt", label: "Verdeckte Kanten" },
+  { id: "mittel", label: "Mittellinien" },
+  { id: "masse", label: "Bemaßung" },
+  { id: "schraffur", label: "Schraffur" },
+  { id: "text", label: "Text und Schnitte" },
+  { id: "hilfs", label: "Hilfslinien" },
+];
+
+export const LINE_TYPES: { id: LineType; label: string; hint: string }[] = [
+  { id: "breit", label: "Volllinie breit", hint: "Sichtbare Kanten" },
+  { id: "schmal", label: "Volllinie schmal", hint: "Lichtkanten, Hinweislinien" },
+  { id: "verdeckt", label: "Strichlinie", hint: "Verdeckte Kanten" },
+  { id: "mittel", label: "Strichpunktlinie", hint: "Mittel- und Symmetrielinien" },
+  { id: "zweipunkt", label: "Strich-Zweipunktlinie", hint: "Angrenzende Teile, Grenzstellungen" },
+  { id: "freihand", label: "Freihandlinie", hint: "Bruchkanten" },
+  { id: "sehrbreit", label: "Volllinie sehr breit", hint: "Umgrenzende Bauteile" },
+  { id: "hilfs", label: "Hilfslinie", hint: "Konstruktion, wird nicht gedruckt" },
+];
+
+export const PATTERNS: { id: HatchPattern; label: string; hint: string }[] = [
+  { id: "holz-quer", label: "Holz quer (Hirnholz)", hint: "Freihand, 45°" },
+  { id: "holz-laengs", label: "Holz längs", hint: "Freihand, parallel zur Faser" },
+  { id: "werkstoff", label: "Holzwerkstoff", hint: "Quer zur Platte, Abstand ½ Dicke" },
+  { id: "metall", label: "Allgemein / Metall", hint: "Gerade, 45°" },
+];
+
+export const emptyFields = (): Fields => ({ title: "", number: "", name: "", org: "", date: "", material: "", sheet: "1/1" });
+
+export const defaultLayers = (): Record<LayerId, LayerState> => ({
+  kanten: { visible: true, print: true },
+  verdeckt: { visible: true, print: true },
+  mittel: { visible: true, print: true },
+  masse: { visible: true, print: true },
+  schraffur: { visible: true, print: true },
+  text: { visible: true, print: true },
+  hilfs: { visible: true, print: false },
+});
+
+export function newDrawing(opts?: Partial<Sheet>): DrawingDoc {
+  return {
+    v: 1,
+    sheet: {
+      format: "A4",
+      orient: "quer",
+      scale: [1, 1],
+      group: 0.5,
+      norm: "din919",
+      titleBlock: true,
+      fields: emptyFields(),
+      ...opts,
+    },
+    ents: [],
+    layers: defaultLayers(),
+  };
+}
+
+export function parseDrawing(json: string | null | undefined): DrawingDoc {
+  if (!json) return newDrawing();
+  try {
+    const d = JSON.parse(json) as Partial<DrawingDoc>;
+    const base = newDrawing();
+    return {
+      v: 1,
+      sheet: { ...base.sheet, ...(d.sheet ?? {}), fields: { ...base.sheet.fields, ...(d.sheet?.fields ?? {}) } },
+      ents: Array.isArray(d.ents) ? d.ents : [],
+      layers: { ...base.layers, ...(d.layers ?? {}) },
+    };
+  } catch {
+    return newDrawing();
+  }
+}
+
+export function layerOf(e: Ent): LayerId {
+  switch (e.t) {
+    case "dim":
+      return "masse";
+    case "hatch":
+      return "schraffur";
+    case "text":
+    case "sect":
+    case "leader":
+    case "bom":
+      return "text";
+    case "xline":
+      return "hilfs";
+    default:
+      return e.lt === "verdeckt" ? "verdeckt" : e.lt === "mittel" || e.lt === "zweipunkt" ? "mittel" : e.lt === "hilfs" ? "hilfs" : "kanten";
+  }
+}
+
+export const isGeo = (e: Ent): e is Geo => e.t === "line" || e.t === "poly" || e.t === "circle" || e.t === "arc";
+
+let n = 0;
+export const eid = () => Date.now().toString(36) + (n++).toString(36) + Math.random().toString(36).slice(2, 6);

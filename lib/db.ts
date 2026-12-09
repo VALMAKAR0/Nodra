@@ -20,6 +20,7 @@ export type Page = Base & {
   order: number;
   seed?: "welcome";
   preview?: string;
+  thumb?: string;
 };
 
 export type Doc = { page_id: string; update: Uint8Array; updated_at: number };

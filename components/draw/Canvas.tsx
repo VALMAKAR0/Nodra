@@ -1,0 +1,743 @@
+"use client";
+
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { add, angN, angOf, dist, keyPoints, mirror as mirrorEnt, polar, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
+import { cachedPrims, boxSelect, hitTest } from "@/lib/draw/ops";
+import { primPath } from "@/lib/draw/export";
+import { fromPaper, frameLines, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
+import { SNAP_LABEL, snap, type SnapResult } from "@/lib/draw/snap";
+import { isGeo, layerOf, type DrawingDoc, type Ent, type P } from "@/lib/draw/types";
+import { makeDim, NEEDS_SEL, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
+
+const ACC = "var(--color-accent)";
+
+const PrimPaths = memo(function PrimPaths({ prims, color, minW }: { prims: Prim[]; color: string; minW: number }) {
+  return (
+    <>
+      {prims.map((p, i) =>
+        p.fill ? (
+          <path key={i} d={primPath(p)} fill={color} stroke={color} strokeWidth={Math.max(p.w, minW * 0.5)} />
+        ) : (
+          <path key={i} d={primPath(p)} fill="none" stroke={color} strokeWidth={Math.max(p.w, minW)} strokeDasharray={p.dash?.join(" ")} />
+        ),
+      )}
+    </>
+  );
+});
+
+const EntView = memo(function EntView({ e, xf, doc, color, minW }: { e: Ent; xf: Xf; doc: DrawingDoc; color: string; minW: number }) {
+  const prims = cachedPrims(e, xf, doc);
+  return (
+    <g data-ent={e.id}>
+      <PrimPaths prims={prims} color={e.t === "xline" || (isGeo(e) && e.lt === "hilfs") ? (color === "#111" ? "#3b82f6" : color) : color} minW={minW} />
+    </g>
+  );
+});
+
+const Scene = memo(function Scene({ doc, sel, hover, minW, hidden }: { doc: DrawingDoc; sel: string[]; hover: string | null; minW: number; hidden: Set<string> }) {
+  const xf = sheetXf(doc.sheet);
+  const frame = useMemo(() => frameLines(doc.sheet), [doc.sheet]);
+  const selSet = new Set(sel);
+  return (
+    <>
+      <PrimPaths prims={frame} color="#111" minW={minW} />
+      {doc.ents.map((e) => {
+        if (!doc.layers[layerOfSafe(e)]?.visible || hidden.has(e.id)) return null;
+        const c = selSet.has(e.id) ? ACC : hover === e.id ? "#7c3aed99" : "#111";
+        return <EntView key={e.id} e={e} xf={xf} doc={doc} color={c} minW={selSet.has(e.id) ? minW * 1.6 : minW} />;
+      })}
+    </>
+  );
+});
+
+const layerOfSafe = (e: Ent) => layerOf(e);
+
+type Grip = { id: string; key: string; p: P };
+
+function grips(doc: DrawingDoc, sel: string[]): Grip[] {
+  if (sel.length > 25) return [];
+  const out: Grip[] = [];
+  for (const e of doc.ents) {
+    if (!sel.includes(e.id)) continue;
+    switch (e.t) {
+      case "line":
+        out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        break;
+      case "poly":
+        e.pts.forEach((p, i) => out.push({ id: e.id, key: String(i), p }));
+        break;
+      case "circle":
+        out.push({ id: e.id, key: "c", p: e.c }, { id: e.id, key: "r", p: polar(e.c, e.r, 0) });
+        break;
+      case "arc":
+        out.push({ id: e.id, key: "c", p: e.c }, { id: e.id, key: "s", p: polar(e.c, e.r, e.a0) }, { id: e.id, key: "e", p: polar(e.c, e.r, e.a1) });
+        break;
+      case "text":
+        out.push({ id: e.id, key: "p", p: e.p });
+        break;
+      case "dim":
+        if (e.k !== "d" && e.k !== "r" && e.k !== "ang") out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        out.push({ id: e.id, key: "o", p: e.o });
+        break;
+      case "sect":
+        out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        break;
+      case "xline":
+        out.push({ id: e.id, key: "p", p: e.p });
+        break;
+      case "leader":
+        out.push({ id: e.id, key: "a", p: e.a }, { id: e.id, key: "b", p: e.b });
+        break;
+      case "bom":
+        out.push({ id: e.id, key: "p", p: e.p });
+        break;
+    }
+  }
+  return out;
+}
+
+function applyGrip(e: Ent, key: string, p: P): Ent {
+  switch (e.t) {
+    case "line":
+      return key === "a" ? { ...e, a: p } : { ...e, b: p };
+    case "poly": {
+      const i = Number(key);
+      return { ...e, pts: e.pts.map((q, j) => (j === i ? p : q)) };
+    }
+    case "circle":
+      return key === "c" ? { ...e, c: p } : { ...e, r: Math.max(1e-6, dist(p, e.c)) };
+    case "arc":
+      if (key === "c") return { ...e, c: p };
+      return key === "s" ? { ...e, a0: angN(angOf(sub(p, e.c))) } : { ...e, a1: angN(angOf(sub(p, e.c))) };
+    case "text":
+      return { ...e, p };
+    case "dim":
+      return key === "a" ? { ...e, a: p } : key === "b" ? { ...e, b: p } : { ...e, o: p };
+    case "sect":
+      return key === "a" ? { ...e, a: p } : { ...e, b: p };
+    case "xline":
+      return { ...e, p };
+    case "leader":
+      return key === "a" ? { ...e, a: p } : { ...e, b: p };
+    case "bom":
+      return { ...e, p };
+    default:
+      return e;
+  }
+}
+
+function preview(s: ToolState, cur: P): Ent[] {
+  const o = s.opts;
+  const pts = s.pts;
+  const lt = o.lt;
+  const sel = () => s.doc.ents.filter((e) => s.sel.includes(e.id));
+  switch (s.tool) {
+    case "line":
+      return pts.length ? [{ id: "pv", t: "line", a: pts[0]!, b: cur, lt }] : [];
+    case "poly":
+      return pts.length ? [{ id: "pv", t: "poly", pts: [...pts, cur], closed: false, lt }] : [];
+    case "rect": {
+      const a = pts[0];
+      return a ? [{ id: "pv", t: "poly", pts: [a, [cur[0], a[1]], cur, [a[0], cur[1]]], closed: true, lt }] : [];
+    }
+    case "circle":
+      return pts.length ? [{ id: "pv", t: "circle", c: pts[0]!, r: Math.max(1e-6, dist(cur, pts[0]!)), lt }] : [];
+    case "arc":
+      if (pts.length === 1) return [{ id: "pv", t: "line", a: pts[0]!, b: cur, lt: "hilfs" }];
+      if (pts.length === 2) {
+        const c = pts[0]!;
+        let a0 = angOf(sub(pts[1]!, c));
+        let a1 = angOf(sub(cur, c));
+        if (o.arcFlip) [a0, a1] = [a1, a0];
+        return [{ id: "pv", t: "arc", c, r: dist(pts[1]!, c), a0, a1, lt }];
+      }
+      return [];
+    case "leader":
+      return pts.length ? [{ id: "pv", t: "leader", a: pts[0]!, b: cur, s: "Hinweis", end: o.leaderEnd }] : [];
+    case "measure":
+      return pts.length ? [{ id: "pv", t: "line", a: pts[0]!, b: cur, lt: "hilfs" }] : [];
+    case "dim":
+      if (pts.length === 1 && s.chain) return [{ id: "pv", t: "dim", k: s.chain.k, a: pts[0]!, b: cur, o: s.chain.o }];
+      if (pts.length === 1) return [{ id: "pv", t: "line", a: pts[0]!, b: cur, lt: "hilfs" }];
+      if (pts.length === 2) {
+        const d = makeDim(s, cur);
+        return d ? [{ ...d, id: "pv" }] : [];
+      }
+      return [];
+    case "dimd":
+    case "dimr":
+    case "dima": {
+      const d = makeDim(s, cur);
+      return d ? [{ ...d, id: "pv" }] : [];
+    }
+    case "move":
+    case "copy":
+      return s.phase === "run" && pts.length ? sel().map((e) => ({ ...translate(e, sub(cur, pts[0]!)), id: "pv" + e.id })) : [];
+    case "rotate":
+      return s.phase === "run" && pts.length && dist(cur, pts[0]!) > 1e-9 ? sel().map((e) => ({ ...rotateEnt(e, pts[0]!, angOf(sub(cur, pts[0]!))), id: "pv" + e.id })) : [];
+    case "mirror":
+      return s.phase === "run" && pts.length && dist(cur, pts[0]!) > 1e-9
+        ? [{ id: "pvaxis", t: "line", a: pts[0]!, b: cur, lt: "mittel" }, ...sel().map((e) => ({ ...mirrorEnt(e, pts[0]!, cur), id: "pv" + e.id }))]
+        : [];
+    case "sect":
+      if (pts.length === 1) return [{ id: "pv", t: "line", a: pts[0]!, b: cur, lt: "mittel" }];
+      if (pts.length === 2) {
+        const [a, b] = pts as [P, P];
+        const side = (b[0] - a[0]) * (cur[1] - a[1]) - (b[1] - a[1]) * (cur[0] - a[0]) >= 0 ? 1 : -1;
+        return [{ id: "pv", t: "sect", a, b, lab: "?", side }];
+      }
+      return [];
+    case "xline": {
+      const ang = o.xmode === "h" ? 0 : o.xmode === "v" ? Math.PI / 2 : o.xmode === "45" ? Math.PI / 4 : (3 * Math.PI) / 4;
+      return [{ id: "pv", t: "xline", p: cur, ang }];
+    }
+    default:
+      return [];
+  }
+}
+
+const HOVER_TOOLS = new Set(["trim", "erase", "extend", "cmark", "dimd", "dimr", "dima", "offset", "fillet", "chamfer", "select", "text"]);
+const hoverFilter = (tool: string, picks: number) => (e: Ent) => {
+  switch (tool) {
+    case "trim":
+      return isGeo(e);
+    case "extend":
+      return e.t === "line";
+    case "cmark":
+    case "dimd":
+    case "dimr":
+      return picks === 0 && (e.t === "circle" || e.t === "arc");
+    case "dima":
+      return picks < 2 && (e.t === "line" || e.t === "poly");
+    case "offset":
+      return picks === 0 && (e.t === "line" || e.t === "poly" || e.t === "circle" || e.t === "arc");
+    case "fillet":
+    case "chamfer":
+      return e.t === "line" || e.t === "poly";
+    case "text":
+      return e.t === "text";
+    default:
+      return true;
+  }
+};
+
+type Press = {
+  id: number;
+  type: string;
+  sx: number;
+  sy: number;
+  moved: boolean;
+  mode: "tool" | "box" | "grip" | "drag" | "pan" | "tap";
+  grip?: Grip;
+  hitId?: string;
+  base?: P;
+  view0?: { x: number; y: number };
+  additive?: boolean;
+};
+
+export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
+  const st = useDrawCanvas();
+  const { doc, view, tool, sel, snap: snapSet, grid } = st;
+  const box = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [cur, setCur] = useState<{ snap: SnapResult; sx: number; sy: number; type: string } | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const [boxSel, setBoxSel] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [live, setLive] = useState<{ ents: Ent[]; hide: Set<string> } | null>(null);
+  const [touchActive, setTouchActive] = useState(false);
+  const pointers = useRef(new Map<number, { x: number; y: number; type: string }>());
+  const press = useRef<Press | null>(null);
+  const pinch = useRef<{ d0: number; z0: number; mx: number; my: number; x0: number; y0: number } | null>(null);
+  const space = useRef(false);
+  const fitted = useRef(false);
+  const lastTap = useRef<{ t: number; id: string } | null>(null);
+
+  const xf = useMemo(() => sheetXf(doc.sheet), [doc.sheet]);
+  const [W, H] = sheetSize(doc.sheet);
+  const gridMm = grid > 0 ? grid : Math.max(0.1, 5 / xf.s);
+
+  const fit = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    const cw = el.clientWidth;
+    const ch = el.clientHeight;
+    if (!cw || !ch) return;
+    const m = cw < 600 ? 12 : 32;
+    const z = Math.min((cw - 2 * m) / W, (ch - 2 * m) / H);
+    useDraw.getState().set({ view: { z, x: (cw - W * z) / 2, y: (ch - H * z) / 2 } });
+  }, [W, H]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      setSize({ w: el.clientWidth, h: el.clientHeight });
+      if (!fitted.current && el.clientWidth > 0) {
+        fitted.current = true;
+        fit();
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit]);
+
+  useEffect(() => {
+    const onFit = () => fit();
+    window.addEventListener("nodra-draw-fit", onFit);
+    return () => window.removeEventListener("nodra-draw-fit", onFit);
+  }, [fit]);
+
+  useEffect(() => {
+    const kd = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) space.current = true;
+    };
+    const ku = (e: KeyboardEvent) => {
+      if (e.code === "Space") space.current = false;
+    };
+    window.addEventListener("keydown", kd);
+    window.addEventListener("keyup", ku);
+    return () => {
+      window.removeEventListener("keydown", kd);
+      window.removeEventListener("keyup", ku);
+    };
+  }, []);
+
+  const toModel = (sx: number, sy: number): P => fromPaper(xf, [(sx - view.x) / view.z, (sy - view.y) / view.z]);
+  const toScreen = (p: P): P => {
+    const q = toPaper(xf, p);
+    return [view.x + q[0] * view.z, view.y + q[1] * view.z];
+  };
+  const tolPx = (type: string) => (type === "touch" ? 22 : type === "pen" ? 12 : 9);
+  const tolModel = (type: string) => tolPx(type) / (view.z * xf.s);
+
+  const local = (e: React.PointerEvent | PointerEvent | WheelEvent): [number, number] => {
+    const r = box.current!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+
+  const fromPoint = (s: DrawState): P | null => {
+    if (s.tool === "rotate" || s.tool === "mirror" || s.tool === "move" || s.tool === "copy") return s.phase === "run" ? (s.pts[0] ?? null) : null;
+    if (s.tool === "dim" && s.pts.length === 2) return null;
+    if (s.tool === "arc" && s.pts.length >= 1) return s.pts[0]!;
+    if (s.tool === "circle" && s.pts.length) return s.pts[0]!;
+    return s.pts[s.pts.length - 1] ?? null;
+  };
+
+  const doSnap = (sx: number, sy: number, type: string, exclude?: Set<string>): SnapResult => {
+    const s = useDraw.getState();
+    const raw = toModel(sx, sy);
+    const usesObj = s.tool !== "select" || press.current?.mode === "grip" || press.current?.mode === "drag";
+    if (!usesObj) return { p: raw, kind: "free", guides: [] };
+    const sheetPick = ["trim", "erase", "extend", "cmark", "hatch"].includes(s.tool) || (["dimd", "dimr"].includes(s.tool) && !s.picks.length) || (s.tool === "dima" && s.picks.length < 2) || (["offset", "fillet", "chamfer"].includes(s.tool));
+    if (sheetPick || (NEEDS_SEL.includes(s.tool) && s.phase === "pick")) return { p: raw, kind: "free", guides: [] };
+    const dir = ["line", "poly", "move", "copy", "mirror", "sect", "rotate", "leader", "measure"].includes(s.tool) || (s.tool === "dim" && s.pts.length === 1 && !s.chain);
+    return snap(s.doc, raw, tolModel(type), s.snap, { from: press.current?.mode === "grip" ? null : fromPoint(s), grid: gridMm, exclude, dir });
+  };
+
+  const updateHover = (sx: number, sy: number, type: string) => {
+    const s = useDraw.getState();
+    if (!HOVER_TOOLS.has(s.tool) || (s.tool === "select" && type !== "mouse")) {
+      if (hover) setHover(null);
+      return;
+    }
+    const e = hitTest(s.doc, toModel(sx, sy), tolModel(type), hoverFilter(s.tool, s.picks.length));
+    const id = e?.id ?? null;
+    if (id !== hover) setHover(id);
+  };
+
+  const lastPen = useRef(0);
+  const palm = (e: React.PointerEvent) => {
+    if (e.pointerType === "pen") lastPen.current = Date.now();
+    return e.pointerType === "touch" && ([...pointers.current.values()].some((q) => q.type === "pen") || Date.now() - lastPen.current < 700);
+  };
+
+  const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = box.current;
+    if (!el || palm(e)) return;
+    el.setPointerCapture(e.pointerId);
+    const [sx, sy] = local(e);
+    pointers.current.set(e.pointerId, { x: sx, y: sy, type: e.pointerType });
+    if (e.pointerType === "touch") setTouchActive(true);
+    const pts = [...pointers.current.values()].filter((p) => p.type === "touch");
+    if (pts.length >= 2) {
+      press.current = null;
+      setLive(null);
+      setBoxSel(null);
+      const a = pts[0]!;
+      const b = pts[1]!;
+      pinch.current = { d0: Math.hypot(a.x - b.x, a.y - b.y), z0: view.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, x0: view.x, y0: view.y };
+      setCur(null);
+      return;
+    }
+    if (e.button === 1 || (e.button === 0 && space.current) || e.button === 2) {
+      press.current = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "pan", view0: { x: view.x, y: view.y } };
+      return;
+    }
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const s = useDraw.getState();
+    const p: Press = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "tool", additive: e.shiftKey || e.ctrlKey || e.metaKey };
+    if (s.tool === "select") {
+      const tolS = tolPx(e.pointerType);
+      const g = grips(s.doc, s.sel).find((gr) => {
+        const q = toScreen(gr.p);
+        return Math.hypot(q[0] - sx, q[1] - sy) <= tolS;
+      });
+      if (g) {
+        p.mode = "grip";
+        p.grip = g;
+      } else {
+        const hit = hitTest(s.doc, toModel(sx, sy), tolModel(e.pointerType));
+        p.hitId = hit?.id;
+        p.mode = hit && s.sel.includes(hit.id) ? "drag" : "tap";
+        if (p.mode === "drag" && hit) {
+          const raw = toModel(sx, sy);
+          const t = tolModel(e.pointerType);
+          let base = raw;
+          let bd = t;
+          for (const kp of keyPoints(hit)) {
+            const d = dist(kp, raw);
+            if (d <= bd) {
+              bd = d;
+              base = kp;
+            }
+          }
+          p.base = base;
+        }
+      }
+    }
+    press.current = p;
+    if (e.pointerType !== "mouse") {
+      const sn = doSnap(sx, sy, e.pointerType, p.mode === "grip" && p.grip ? new Set([p.grip.id]) : undefined);
+      setCur({ snap: sn, sx, sy, type: e.pointerType });
+      useDraw.getState().set({ cursor: sn.p });
+      updateHover(sx, sy, e.pointerType);
+    }
+  };
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (palm(e) && !pointers.current.has(e.pointerId)) return;
+    const [sx, sy] = local(e);
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: sx, y: sy, type: e.pointerType });
+    const pc = pinch.current;
+    if (pc) {
+      const pts = [...pointers.current.values()].filter((p) => p.type === "touch");
+      if (pts.length >= 2) {
+        const a = pts[0]!;
+      const b = pts[1]!;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        const z = Math.min(80, Math.max(0.08, (pc.z0 * d) / Math.max(1, pc.d0)));
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        useDraw.getState().set({ view: { z, x: mx - ((pc.mx - pc.x0) * z) / pc.z0, y: my - ((pc.my - pc.y0) * z) / pc.z0 } });
+      }
+      return;
+    }
+    const p = press.current;
+    if (p && p.id === e.pointerId) {
+      const moved = Math.hypot(sx - p.sx, sy - p.sy) > (p.type === "touch" ? 10 : 5);
+      if (moved) p.moved = true;
+      if (p.mode === "pan" && p.view0) {
+        useDraw.getState().set({ view: { ...view, x: p.view0.x + sx - p.sx, y: p.view0.y + sy - p.sy } });
+        return;
+      }
+      if (p.mode === "tap" && p.moved) p.mode = "box";
+      if (p.mode === "box") {
+        setBoxSel({ x0: p.sx, y0: p.sy, x1: sx, y1: sy });
+        return;
+      }
+      if (p.mode === "grip" && p.grip && p.moved) {
+        const s = useDraw.getState();
+        const sn = doSnap(sx, sy, e.pointerType, new Set([p.grip.id]));
+        const ent = s.doc.ents.find((x) => x.id === p.grip!.id);
+        if (ent) setLive({ ents: [applyGrip(ent, p.grip.key, sn.p)], hide: new Set([ent.id]) });
+        setCur({ snap: sn, sx, sy, type: e.pointerType });
+        return;
+      }
+      if (p.mode === "drag" && p.moved && p.base) {
+        const s = useDraw.getState();
+        const sn = doSnap(sx, sy, e.pointerType, new Set(s.sel));
+        const d = sub(sn.p, p.base);
+        const ents = s.doc.ents.filter((x) => s.sel.includes(x.id)).map((x) => translate(x, d));
+        setLive({ ents, hide: new Set(s.sel) });
+        setCur({ snap: sn, sx, sy, type: e.pointerType });
+        return;
+      }
+    }
+    if (e.pointerType === "touch" && !p) return;
+    const sn = doSnap(sx, sy, e.pointerType);
+    setCur({ snap: sn, sx, sy, type: e.pointerType });
+    useDraw.getState().set({ cursor: sn.p });
+    updateHover(sx, sy, e.pointerType);
+  };
+
+  const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const [sx, sy] = local(e);
+    pointers.current.delete(e.pointerId);
+    if (![...pointers.current.values()].some((p) => p.type === "touch")) setTouchActive(false);
+    if (pinch.current) {
+      if (![...pointers.current.values()].some((p) => p.type === "touch")) pinch.current = null;
+      return;
+    }
+    const p = press.current;
+    if (!p || p.id !== e.pointerId) return;
+    press.current = null;
+    const s = useDraw.getState();
+    if (p.mode === "pan") return;
+    if (p.mode === "box") {
+      setBoxSel(null);
+      const a = toPaperS(p.sx, p.sy);
+      const b = toPaperS(sx, sy);
+      const r: [number, number, number, number] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+      const ids = boxSelect(s.doc, r, sx < p.sx);
+      s.set({ sel: p.additive ? [...new Set([...s.sel, ...ids])] : ids });
+      return;
+    }
+    if (p.mode === "grip" && p.grip) {
+      if (p.moved && live) s.update(live.ents);
+      setLive(null);
+      return;
+    }
+    if (p.mode === "drag") {
+      if (p.moved && live) s.update(live.ents);
+      else tapSelect(p, s);
+      setLive(null);
+      return;
+    }
+    if (p.mode === "tap") {
+      tapSelect(p, s);
+      return;
+    }
+    const sn = doSnap(sx, sy, e.pointerType);
+    s.click(sn.p, toModel(sx, sy), tolModel(e.pointerType));
+    if (e.pointerType === "touch") {
+      setCur(null);
+      setHover(null);
+    } else updateHover(sx, sy, e.pointerType);
+  };
+
+  const tapSelect = (p: Press, s: DrawState & { set: (x: Partial<DrawState>) => void }) => {
+    const id = p.hitId;
+    const now = Date.now();
+    if (id && lastTap.current && lastTap.current.id === id && now - lastTap.current.t < 400) {
+      const ent = s.doc.ents.find((x) => x.id === id);
+      if (ent?.t === "text") onEditText(id);
+      lastTap.current = null;
+      return;
+    }
+    lastTap.current = id ? { t: now, id } : null;
+    if (!id) return s.set({ sel: p.additive ? s.sel : [] });
+    if (p.additive) s.set({ sel: s.sel.includes(id) ? s.sel.filter((x) => x !== id) : [...s.sel, id] });
+    else s.set({ sel: [id] });
+  };
+
+  const toPaperS = (sx: number, sy: number): P => [(sx - view.x) / view.z, (sy - view.y) / view.z];
+
+  const onCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(e.pointerId);
+    if (![...pointers.current.values()].some((p) => p.type === "touch")) {
+      pinch.current = null;
+      setTouchActive(false);
+    }
+    press.current = null;
+    setBoxSel(null);
+    setLive(null);
+  };
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const [sx, sy] = local(e);
+      const v = useDraw.getState().view;
+      const zoomish = e.ctrlKey || e.deltaMode === 1 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 40);
+      if (!zoomish) {
+        useDraw.getState().set({ view: { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY } });
+        return;
+      }
+      const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+      const z = Math.min(80, Math.max(0.08, v.z * k));
+      useDraw.getState().set({ view: { z, x: sx - ((sx - v.x) * z) / v.z, y: sy - ((sy - v.y) * z) / v.z } });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const minW = 0.7 / view.z;
+  const cursorP = cur?.snap.p ?? null;
+  const pv = cursorP && tool !== "select" ? preview(st, cursorP) : [];
+  const gl = tool === "select" ? grips(doc, sel) : [];
+  const showGrid = snapSet.grid && gridMm * xf.s * view.z >= 6;
+  const hiddenSet = live?.hide ?? EMPTY;
+  const scr = cursorP ? toScreen(cursorP) : null;
+  const marker = cur && cur.snap.kind !== "free" && scr ? cur.snap.kind : null;
+  const showLoupe = touchActive && cur && cur.type === "touch" && (tool !== "select" || press.current?.mode === "grip" || press.current?.mode === "drag");
+  const info = cursorP && tool !== "select" ? liveInfo(st, cursorP) : null;
+
+  return (
+    <div
+      ref={box}
+      data-testid="draw-canvas"
+      className="relative h-full w-full touch-none select-none overflow-hidden bg-[#e9e9ef] dark:bg-[#1a1a22]"
+      style={{ cursor: space.current ? "grab" : tool === "select" ? "default" : "crosshair" }}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onCancel}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse" && !press.current) {
+          setCur(null);
+          setHover(null);
+        }
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <svg ref={svg} width={size.w} height={size.h} className="absolute inset-0 block" style={{ strokeLinecap: "round", strokeLinejoin: "round" }}>
+        <defs>
+          {showGrid && (
+            <pattern id="nodra-grid" patternUnits="userSpaceOnUse" width={gridMm * xf.s} height={gridMm * xf.s} x={xf.ox} y={xf.H - xf.oy}>
+              <circle cx={0} cy={0} r={Math.min(0.35, 1.1 / view.z)} fill="#9aa3b5" />
+            </pattern>
+          )}
+        </defs>
+        <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
+          <rect x={0} y={0} width={W} height={H} fill="#fff" style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.18))" }} />
+          {showGrid && <rect x={xf.ox} y={0} width={W - xf.ox} height={xf.H - xf.oy} fill="url(#nodra-grid)" />}
+          <g id="nodra-scene">
+            <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} />
+            {live?.ents.map((e) => <EntView key={"lv" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.4} />)}
+          </g>
+          {pv.map((e) => (
+            <EntView key={e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.2} />
+          ))}
+          {cur?.snap.guides.map(([a, b], i) => {
+            const pa = toPaper(xf, a);
+            const pb = toPaper(xf, b);
+            const d = dist(pa, pb);
+            const u = d > 1e-9 ? [(pb[0] - pa[0]) / d, (pb[1] - pa[1]) / d] : [0, 0];
+            const far = add(pb, [u[0]! * 3000, u[1]! * 3000]);
+            return <line key={i} x1={pa[0]} y1={pa[1]} x2={far[0]} y2={far[1]} stroke="#16a34a" strokeWidth={0.8 / view.z} strokeDasharray={`${4 / view.z} ${3 / view.z}`} />;
+          })}
+        </g>
+        {gl.map((g) => {
+          const q = toScreen(g.p);
+          return <rect key={g.id + g.key} data-grip={g.key} x={q[0] - 5} y={q[1] - 5} width={10} height={10} fill="#fff" stroke={ACC} strokeWidth={1.5} rx={1.5} />;
+        })}
+        {boxSel && (
+          <rect
+            x={Math.min(boxSel.x0, boxSel.x1)}
+            y={Math.min(boxSel.y0, boxSel.y1)}
+            width={Math.abs(boxSel.x1 - boxSel.x0)}
+            height={Math.abs(boxSel.y1 - boxSel.y0)}
+            fill={boxSel.x1 < boxSel.x0 ? "rgba(22,163,74,.08)" : "rgba(124,58,237,.08)"}
+            stroke={boxSel.x1 < boxSel.x0 ? "#16a34a" : "#7c3aed"}
+            strokeDasharray={boxSel.x1 < boxSel.x0 ? "5 3" : undefined}
+          />
+        )}
+        {scr && cur && cur.type !== "touch" && tool !== "select" && (
+          <g stroke="#7c3aed" strokeWidth={1} opacity={0.7}>
+            <line x1={scr[0] - 14} y1={scr[1]} x2={scr[0] + 14} y2={scr[1]} />
+            <line x1={scr[0]} y1={scr[1] - 14} x2={scr[0]} y2={scr[1] + 14} />
+          </g>
+        )}
+        {marker && scr && <SnapMarker kind={marker} x={scr[0]} y={scr[1]} />}
+      </svg>
+      {marker && scr && SNAP_LABEL[marker] && (
+        <div className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>
+          {SNAP_LABEL[marker]}
+        </div>
+      )}
+      {info && scr && (
+        <div data-testid="live-info" className="pointer-events-none absolute rounded-md bg-[#111]/80 px-2 py-0.5 font-mono text-[11px] text-white" style={{ left: scr[0] + 14, top: scr[1] - 30 }}>
+          {info}
+        </div>
+      )}
+      {showLoupe && scr && cursorP && (
+        <Loupe x={cur!.sx} y={cur!.sy} paper={toPaper(xf, cursorP)} z={view.z} marker={marker} w={size.w} />
+      )}
+    </div>
+  );
+}
+
+const EMPTY = new Set<string>();
+
+function liveInfo(s: ToolState, cur: P): string | null {
+  const f = (n: number) => (Math.round(n * 10) / 10).toString().replace(".", ",");
+  const last = s.pts[s.pts.length - 1];
+  if ((s.tool === "line" || s.tool === "poly" || s.tool === "move" || s.tool === "copy" || s.tool === "measure") && last) {
+    const d = dist(last, cur);
+    let a = (angOf(sub(cur, last)) * 180) / Math.PI;
+    if (a < 0) a += 360;
+    return `${f(d)} mm · ${f(a)}°`;
+  }
+  if (s.tool === "rect" && last) return `${f(Math.abs(cur[0] - last[0]))} × ${f(Math.abs(cur[1] - last[1]))} mm`;
+  if ((s.tool === "circle" || (s.tool === "arc" && s.pts.length === 1)) && last) return `R ${f(dist(s.pts[0]!, cur))} mm`;
+  if (s.tool === "rotate" && s.phase === "run" && last) {
+    let a = (angOf(sub(cur, last)) * 180) / Math.PI;
+    if (a < 0) a += 360;
+    return `${f(a)}°`;
+  }
+  return `${f(cur[0])} / ${f(cur[1])}`;
+}
+
+function SnapMarker({ kind, x, y }: { kind: string; x: number; y: number }) {
+  const c = "#16a34a";
+  const s = 6;
+  const common = { fill: "none", stroke: c, strokeWidth: 2 };
+  switch (kind) {
+    case "end":
+      return <rect x={x - s} y={y - s} width={2 * s} height={2 * s} {...common} />;
+    case "mid":
+      return <polygon points={`${x},${y - s - 1} ${x + s + 1},${y + s} ${x - s - 1},${y + s}`} {...common} />;
+    case "cen":
+      return <circle cx={x} cy={y} r={s} {...common} />;
+    case "int":
+      return (
+        <g {...common}>
+          <line x1={x - s} y1={y - s} x2={x + s} y2={y + s} />
+          <line x1={x + s} y1={y - s} x2={x - s} y2={y + s} />
+        </g>
+      );
+    case "quad":
+      return <polygon points={`${x},${y - s - 1} ${x + s + 1},${y} ${x},${y + s + 1} ${x - s - 1},${y}`} {...common} />;
+    case "perp":
+      return (
+        <g {...common}>
+          <line x1={x - s} y1={y + s} x2={x + s} y2={y + s} />
+          <line x1={x} y1={y + s} x2={x} y2={y - s} />
+        </g>
+      );
+    case "near":
+      return <path d={`M${x - s} ${y - s}L${x + s} ${y - s}L${x - s} ${y + s}L${x + s} ${y + s}Z`} {...common} />;
+    default:
+      return (
+        <g stroke={c} strokeWidth={1.5}>
+          <line x1={x - 4} y1={y} x2={x + 4} y2={y} />
+          <line x1={x} y1={y - 4} x2={x} y2={y + 4} />
+        </g>
+      );
+  }
+}
+
+function Loupe({ x, y, paper, z, marker, w }: { x: number; y: number; paper: P; z: number; marker: string | null; w: number }) {
+  const D = 124;
+  const mag = 3;
+  const span = D / (z * mag);
+  const left = Math.min(Math.max(4, x - D / 2), w - D - 4);
+  const top = y - D - 70 < 4 ? y + 60 : y - D - 70;
+  return (
+    <div data-testid="loupe" className="pointer-events-none absolute overflow-hidden rounded-full border-2 border-[#7c3aed] bg-white shadow-lg" style={{ left, top, width: D, height: D }}>
+      <svg width={D} height={D} viewBox={`${paper[0] - span / 2} ${paper[1] - span / 2} ${span} ${span}`} style={{ strokeLinecap: "round" }}>
+        <use href="#nodra-scene" />
+        <g stroke="#7c3aed" strokeWidth={span / 120}>
+          <line x1={paper[0] - span / 8} y1={paper[1]} x2={paper[0] + span / 8} y2={paper[1]} />
+          <line x1={paper[0]} y1={paper[1] - span / 8} x2={paper[0]} y2={paper[1] + span / 8} />
+        </g>
+        {marker && <circle cx={paper[0]} cy={paper[1]} r={span / 22} fill="none" stroke="#16a34a" strokeWidth={span / 80} />}
+      </svg>
+    </div>
+  );
+}
+

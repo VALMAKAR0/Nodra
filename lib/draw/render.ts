@@ -1,0 +1,494 @@
+import { add, angN, angOf, arcPts, dist, dot, fmtNum, mul, norm, onArc, perp, polar, rot, sub, sweep, TAU } from "./geom";
+import { hatchLines } from "./hatch";
+import { textStrokes, textWidth } from "./text";
+import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type LeaderEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
+
+export type Prim = { pts: number[]; w: number; dash?: number[]; fill?: boolean; closed?: boolean; hl?: boolean };
+
+export type Xf = { s: number; ox: number; oy: number; W: number; H: number };
+
+export const FRAME = { left: 20, other: 10 };
+export const TB = { w: 180, h: 31 };
+
+export function sheetSize(sh: Sheet): [number, number] {
+  const [a, b] = FORMATS[sh.format];
+  return sh.orient === "quer" ? [b, a] : [a, b];
+}
+
+export function sheetXf(sh: Sheet): Xf {
+  const [W, H] = sheetSize(sh);
+  return { s: sh.scale[0] / sh.scale[1], ox: FRAME.left, oy: FRAME.other, W, H };
+}
+
+export const toPaper = (xf: Xf, p: P): P => [xf.ox + p[0] * xf.s, xf.H - (xf.oy + p[1] * xf.s)];
+export const fromPaper = (xf: Xf, q: P): P => [(q[0] - xf.ox) / xf.s, (xf.H - q[1] - xf.oy) / xf.s];
+const up = (xf: Xf, p: P): P => [xf.ox + p[0] * xf.s, xf.oy + p[1] * xf.s];
+
+export function widths(g: number) {
+  return { breit: g, sehrbreit: g * 2, schmal: g / 2, text: g <= 0.35 ? 2.5 : 3.5 };
+}
+
+const DASH: Partial<Record<LineType, number[]>> = {
+  verdeckt: [5, 1],
+  mittel: [10, 1, 1, 1],
+  zweipunkt: [10, 1, 1, 1, 1, 1],
+};
+
+export function lineStyle(lt: LineType, g: number): { w: number; dash?: number[] } {
+  const W = widths(g);
+  switch (lt) {
+    case "breit":
+      return { w: W.breit };
+    case "sehrbreit":
+      return { w: W.sehrbreit };
+    case "hilfs":
+      return { w: 0.13 };
+    default:
+      return { w: W.schmal, dash: DASH[lt] };
+  }
+}
+
+function seeded(seed: string) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
+}
+
+export function wobble(pts: P[], seed: string, amp = 0.18, step = 1.6): P[] {
+  const rnd = seeded(seed);
+  const out: P[] = [];
+  let ph = rnd() * 10;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const L = dist(a, b);
+    const n = Math.max(1, Math.ceil(L / step));
+    const nn = perp(norm(sub(b, a)));
+    for (let j = 0; j < n; j++) {
+      const t = j / n;
+      const off = i === 0 && j === 0 ? 0 : Math.sin(ph) * amp * 0.6 + (rnd() - 0.5) * amp * 0.5;
+      ph += 0.9 + rnd() * 0.5;
+      out.push(add([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], mul(nn, off)));
+    }
+  }
+  if (pts.length) out.push(pts[pts.length - 1]!);
+  return out;
+}
+
+class Out {
+  prims: Prim[] = [];
+  constructor(public H: number) {}
+  path(pts: P[], w: number, o?: { dash?: number[]; closed?: boolean; fill?: boolean }) {
+    if (pts.length < 2) return;
+    const flat: number[] = [];
+    for (const [x, y] of pts) flat.push(x, this.H - y);
+    this.prims.push({ pts: flat, w, ...(o?.dash ? { dash: o.dash } : {}), ...(o?.closed ? { closed: true } : {}), ...(o?.fill ? { fill: true } : {}) });
+  }
+  text(s: string, at: P, h: number, rotDeg: number, al: "l" | "c" | "r" = "l", valign: "base" | "mid" = "base") {
+    if (!s) return;
+    const { lines, width } = textStrokes(s, h);
+    const dx = al === "c" ? -width / 2 : al === "r" ? -width : 0;
+    const dy = valign === "mid" ? -h / 2 : 0;
+    const a = (rotDeg * Math.PI) / 180;
+    for (const ln of lines) this.path(ln.map((p) => add(at, rot([p[0] + dx, p[1] + dy], [0, 0], a))), h / 10);
+  }
+  arrow(tip: P, dir: P, L: number) {
+    const d = norm(dir);
+    const n = perp(d);
+    const h = L * Math.tan((15 * Math.PI) / 180);
+    const base = sub(tip, mul(d, L));
+    this.path([tip, add(base, mul(n, h)), sub(base, mul(n, h))], 0.05, { closed: true, fill: true });
+  }
+}
+
+export const readable = (a: number) => {
+  let d = ((a * 180) / Math.PI) % 360;
+  if (d < 0) d += 360;
+  if (d > 90.001 && d <= 270.001) d -= 180;
+  if (d > 270) d -= 360;
+  return d;
+};
+
+export function dimValue(e: DimEnt): number {
+  switch (e.k) {
+    case "h":
+      return Math.abs(e.b[0] - e.a[0]);
+    case "v":
+      return Math.abs(e.b[1] - e.a[1]);
+    case "al":
+      return dist(e.a, e.b);
+    case "d":
+      return 2 * dist(e.c ?? e.a, e.a);
+    case "r":
+      return dist(e.c ?? e.a, e.a);
+    case "ang": {
+      const s = angSector(e);
+      return (s.sw * 180) / Math.PI;
+    }
+  }
+}
+
+export function angSector(e: DimEnt) {
+  const c = e.c ?? e.a;
+  const d1 = angOf(sub(e.a, c));
+  const d2 = angOf(sub(e.b, c));
+  const rays = [d1, d1 + Math.PI, d2, d2 + Math.PI].map(angN).sort((x, y) => x - y);
+  const ao = angN(angOf(sub(e.o, c)));
+  let start = rays[rays.length - 1]!;
+  let end = rays[0]! + TAU;
+  for (let i = 0; i < rays.length; i++) {
+    const r0 = rays[i]!;
+    const r1 = i + 1 < rays.length ? rays[i + 1]! : rays[0]! + TAU;
+    const x = ao < r0 ? ao + TAU : ao;
+    if (x >= r0 && x <= r1) {
+      start = r0;
+      end = r1;
+      break;
+    }
+  }
+  return { c, a0: angN(start), sw: end - start };
+}
+
+export function dimText(e: DimEnt): string {
+  const v = dimValue(e);
+  const val = e.k === "ang" ? fmtNum(v, 1) + "°" : (e.k === "d" ? "Ø" : e.k === "r" ? "R" : "") + fmtNum(v, 1);
+  if (e.txt === undefined || e.txt === "") return val;
+  return e.txt.includes("<>") ? e.txt.replace("<>", val) : e.txt;
+}
+
+function renderDim(o: Out, xf: Xf, sh: Sheet, e: DimEnt) {
+  const W = widths(sh.group);
+  const th = W.text;
+  const thin = W.schmal;
+  const slash = sh.norm === "din919";
+  const gap = slash ? 2 : 0;
+  const over = 2;
+  const AL = sh.group >= 0.7 ? 3 : 2.5;
+  const label = dimText(e);
+  const tw = textWidth(label, th);
+  const putText = (center: P, dirAng: number, side?: P) => {
+    const deg = readable(dirAng);
+    const r = (deg * Math.PI) / 180;
+    const upv: P = [-Math.sin(r), Math.cos(r)];
+    const sgn = side && dot(upv, side) < 0 ? -1 : 1;
+    const base = add(center, mul(upv, sgn > 0 ? 0.8 : -(0.8 + th)));
+    o.text(label, base, th, deg, "c");
+  };
+  const term = (tip: P, inward: P, forceArrow = false) => {
+    if (slash && !forceArrow) {
+      const d = norm(inward);
+      const s = rot(d, [0, 0], Math.PI / 4);
+      o.path([sub(tip, mul(s, 1.5)), add(tip, mul(s, 1.5))], W.breit * 0.7);
+    } else o.arrow(tip, mul(inward, -1), AL);
+  };
+
+  if (e.k === "h" || e.k === "v" || e.k === "al") {
+    const A = up(xf, e.a);
+    const B = up(xf, e.b);
+    const O = up(xf, e.o);
+    const u: P = e.k === "h" ? [1, 0] : e.k === "v" ? [0, 1] : norm(sub(B, A));
+    if (u[0] === 0 && u[1] === 0) return;
+    const n = perp(u);
+    const A2 = add(A, mul(n, dot(sub(O, A), n)));
+    const B2 = add(B, mul(n, dot(sub(O, B), n)));
+    for (const [p, q] of [[A, A2], [B, B2]] as [P, P][]) {
+      const v = sub(q, p);
+      const L = Math.hypot(v[0], v[1]);
+      if (L < 0.01) continue;
+      const d = mul(v, 1 / L);
+      const g0 = Math.min(gap, Math.max(0, L - 0.5));
+      o.path([add(p, mul(d, g0)), add(q, mul(d, over))], thin);
+    }
+    const dl = sub(B2, A2);
+    const L = Math.hypot(dl[0], dl[1]);
+    if (L < 0.01) return;
+    const d = mul(dl, 1 / L);
+    const need = tw + (slash ? 2 : 2 * AL + 2);
+    const outside = L < need;
+    if (slash) {
+      o.path([sub(A2, mul(d, over)), add(B2, mul(d, over))], thin);
+      term(A2, d);
+      term(B2, d);
+    } else if (!outside) {
+      o.path([A2, B2], thin);
+      term(A2, d);
+      term(B2, mul(d, -1));
+    } else {
+      o.path([sub(A2, mul(d, AL + 3)), add(B2, mul(d, AL + 3))], thin);
+      term(A2, mul(d, -1));
+      term(B2, d);
+    }
+    let center: P = add(A2, mul(d, L / 2));
+    if (outside) center = add(B2, mul(d, (slash ? over : AL + 3) + tw / 2 + 1));
+    putText(center, angOf(d));
+    return;
+  }
+
+  if (e.k === "d" || e.k === "r") {
+    const C = up(xf, e.c ?? e.a);
+    const R = dist(e.c ?? e.a, e.a) * xf.s;
+    const O = up(xf, e.o);
+    let u = norm(sub(O, C));
+    if (u[0] === 0 && u[1] === 0) u = [1, 0];
+    const T = add(C, mul(u, R));
+    const inside = dist(O, C) <= R + 0.01;
+    const shelf = (tip: P, at: P, c: P) => {
+      const dir = at[0] >= c[0] ? 1 : -1;
+      const end: P = [at[0] + dir * (tw + 2), at[1]];
+      o.path([tip, at, end], thin);
+      o.arrow(tip, sub(tip, at), AL);
+      o.text(label, [Math.min(at[0], end[0]) + 1, at[1] + 0.8], th, 0, "l");
+    };
+    if (e.k === "d") {
+      const T2 = sub(C, mul(u, R));
+      if (inside) {
+        o.path([T2, T], thin);
+        o.arrow(T, u, AL);
+        o.arrow(T2, mul(u, -1), AL);
+        putText(add(C, mul(u, Math.min(R * 0.5, dist(O, C)))), angOf(u));
+      } else shelf(T, O, C);
+    } else if (inside) {
+      o.path([C, T], thin);
+      o.arrow(T, u, AL);
+      putText(add(C, mul(u, Math.max(tw / 2 + 0.5, Math.min(R - tw / 2 - AL, dist(O, C))))), angOf(u));
+    } else shelf(T, O, C);
+    return;
+  }
+
+  if (e.k === "ang") {
+    const s = angSector(e);
+    const C = up(xf, s.c);
+    const R = dist(up(xf, e.o), C);
+    if (R < 0.5) return;
+    const pts = arcPts(C, R, s.a0, s.a0 + s.sw, 0.02);
+    o.path(pts, thin);
+    const e0 = polar(C, R, s.a0);
+    const e1 = polar(C, R, s.a0 + s.sw);
+    o.arrow(e0, [Math.sin(s.a0), -Math.cos(s.a0)], AL);
+    o.arrow(e1, [-Math.sin(s.a0 + s.sw), Math.cos(s.a0 + s.sw)], AL);
+    const legs: [P, number][] = [
+      [up(xf, e.a), angOf(sub(e.a, s.c))],
+      [up(xf, e.b), angOf(sub(e.b, s.c))],
+    ];
+    for (const ang of [s.a0, s.a0 + s.sw]) {
+      let legLen = 0;
+      for (const [p, a] of legs) if (Math.abs(angN(a - ang)) < 1e-6 || Math.abs(angN(a - ang) - TAU) < 1e-6) legLen = dist(p, C);
+      if (R > legLen + 0.5) o.path([polar(C, legLen + (legLen > 0 ? gap : 0), ang), polar(C, R + over, ang)], thin);
+    }
+    const am = s.a0 + s.sw / 2;
+    const mpt = polar(C, R, am);
+    putText(mpt, am + Math.PI / 2, [Math.cos(am), Math.sin(am)]);
+  }
+}
+
+function renderSect(o: Out, xf: Xf, sh: Sheet, e: SectEnt) {
+  const W = widths(sh.group);
+  const A = up(xf, e.a);
+  const B = up(xf, e.b);
+  const L = dist(A, B);
+  if (L < 0.01) return;
+  const u = norm(sub(B, A));
+  const n = mul(perp(u), e.side);
+  const end = Math.min(8, L / 2);
+  o.path([A, add(A, mul(u, end))], W.breit);
+  o.path([sub(B, mul(u, end)), B], W.breit);
+  if (L > 2 * end + 1) o.path([add(A, mul(u, end)), sub(B, mul(u, end))], W.schmal, { dash: [10, 1, 1, 1] });
+  const th = 5;
+  for (const [p, sgn] of [[A, -1], [B, 1]] as [P, number][]) {
+    const tip = add(p, mul(n, 8));
+    o.path([p, sub(tip, mul(n, 0.5))], W.schmal);
+    o.arrow(tip, n, 3.5);
+    const lab = add(add(p, mul(n, 6)), mul(u, sgn * 4));
+    o.text(e.lab, lab, th, 0, "c", "mid");
+  }
+}
+
+function renderLeader(o: Out, xf: Xf, sh: Sheet, e: LeaderEnt) {
+  const W = widths(sh.group);
+  const th = W.text;
+  const A = up(xf, e.a);
+  const B = up(xf, e.b);
+  const dir = B[0] >= A[0] ? 1 : -1;
+  const tw = textWidth(e.s, th);
+  const C: P = [B[0] + dir * (tw + 2), B[1]];
+  o.path([A, B, C], W.schmal);
+  if (dist(A, B) > 0.01) {
+    if (e.end === "arrow") o.arrow(A, sub(A, B), sh.group >= 0.7 ? 3 : 2.5);
+    else o.path(arcPts(A, 0.6, 0, TAU, 0.02), 0.05, { closed: true, fill: true });
+  }
+  o.text(e.s, [Math.min(B[0], C[0]) + 1, B[1] + 0.8], th, 0, "l");
+}
+
+export const BOM_ROW = 7;
+
+function renderBom(o: Out, xf: Xf, sh: Sheet, e: BomEnt) {
+  const W = widths(sh.group);
+  const [x0, y0] = up(xf, e.p);
+  const total = BOM_COLS.reduce((a, b) => a + b, 0);
+  const n = e.rows.length + 1;
+  const H = n * BOM_ROW;
+  o.path([[x0, y0], [x0 + total, y0], [x0 + total, y0 + H], [x0, y0 + H]], W.breit, { closed: true });
+  for (let i = 1; i < n; i++) o.path([[x0, y0 + i * BOM_ROW], [x0 + total, y0 + i * BOM_ROW]], i === 1 ? W.breit : W.schmal);
+  let x = x0;
+  for (let c = 0; c < BOM_COLS.length - 1; c++) {
+    x += BOM_COLS[c]!;
+    o.path([[x, y0], [x, y0 + H]], W.schmal);
+  }
+  const cell = (s: string, c: number, r: number, h: number) => {
+    const cx = x0 + BOM_COLS.slice(0, c).reduce((a, b) => a + b, 0);
+    const w = BOM_COLS[c]! - 2;
+    const hh = fitH(s, w, h);
+    o.text(fit(s, w, h), [cx + 1, y0 + r * BOM_ROW + (BOM_ROW - hh) / 2], hh, 0, "l");
+  };
+  BOM_HEAD.forEach((s, c) => cell(s, c, 0, 2.5));
+  e.rows.forEach((row, r) => row.forEach((s, c) => c < BOM_COLS.length && cell(s, c, r + 1, 3.5)));
+}
+
+function renderText(o: Out, xf: Xf, e: Extract<Ent, { t: "text" }>) {
+  o.text(e.s, up(xf, e.p), e.h, e.rot, e.al);
+}
+
+function clipLine(p: P, d: P, W: number, H: number): [P, P] | null {
+  let t0 = -1e9;
+  let t1 = 1e9;
+  const lim: [number, number, number][] = [
+    [-d[0], p[0], 0],
+    [d[0], W - p[0], 0],
+    [-d[1], p[1], 0],
+    [d[1], H - p[1], 0],
+  ];
+  for (const [pp, q] of lim) {
+    if (Math.abs(pp) < 1e-12) {
+      if (q < 0) return null;
+    } else {
+      const r = q / pp;
+      if (pp < 0) t0 = Math.max(t0, r);
+      else t1 = Math.min(t1, r);
+    }
+  }
+  if (t0 > t1) return null;
+  return [add(p, mul(d, t0)), add(p, mul(d, t1))];
+}
+
+export function entPrims(e: Ent, xf: Xf, sh: Sheet): Prim[] {
+  const o = new Out(xf.H);
+  const g = sh.group;
+  switch (e.t) {
+    case "line":
+    case "poly":
+    case "circle":
+    case "arc": {
+      const st = lineStyle(e.lt, g);
+      let pts: P[] =
+        e.t === "line" ? [e.a, e.b] : e.t === "poly" ? (e.closed ? [...e.pts, e.pts[0]!] : e.pts) : e.t === "circle" ? arcPts(e.c, e.r, 0, TAU, 0.02 / xf.s) : arcPts(e.c, e.r, e.a0, e.a1, 0.02 / xf.s);
+      pts = pts.map((p) => up(xf, p));
+      if (e.lt === "freihand") pts = wobble(pts, e.id, 0.35, 2.2);
+      o.path(pts, st.w, { dash: st.dash });
+      break;
+    }
+    case "xline": {
+      const p = up(xf, e.p);
+      const c = clipLine(p, [Math.cos(e.ang), Math.sin(e.ang)], xf.W, xf.H);
+      if (c) o.path(c, 0.13);
+      break;
+    }
+    case "text":
+      renderText(o, xf, e);
+      break;
+    case "dim":
+      renderDim(o, xf, sh, e);
+      break;
+    case "sect":
+      renderSect(o, xf, sh, e);
+      break;
+    case "leader":
+      renderLeader(o, xf, sh, e);
+      break;
+    case "bom":
+      renderBom(o, xf, sh, e);
+      break;
+    case "hatch": {
+      const loops = e.loops.map((l) => l.map((p) => up(xf, p)));
+      const W = widths(g);
+      for (const ln of hatchLines(loops, e.ang, e.sp, e.free, e.id)) o.path(ln, W.schmal);
+      break;
+    }
+  }
+  return o.prims;
+}
+
+export function frameLines(sh: Sheet): Prim[] {
+  const [Wd, Ht] = sheetSize(sh);
+  const W = widths(sh.group);
+  const o = new Out(Ht);
+  const x0 = FRAME.left;
+  const y0 = FRAME.other;
+  const x1 = Wd - FRAME.other;
+  const y1 = Ht - FRAME.other;
+  o.path([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Math.max(0.7, W.breit), { closed: true });
+  if (!sh.titleBlock) return o.prims;
+  const tx = x1 - TB.w;
+  const ty = y0;
+  const f = sh.fields;
+  const thinW = W.schmal;
+  o.path([[tx, ty], [x1, ty], [x1, ty + TB.h], [tx, ty + TB.h]], W.breit, { closed: true });
+  const r1 = ty + 9;
+  const r2 = ty + 22;
+  o.path([[tx, r1], [x1, r1]], thinW);
+  o.path([[tx, r2], [x1, r2]], thinW);
+  const cols = [50, 100, 130, 155];
+  for (const c of cols) o.path([[tx + c, ty], [tx + c, r1]], thinW);
+  o.path([[tx + 90, r2], [tx + 90, ty + TB.h]], thinW);
+  const lab = (s: string, x: number, yTop: number) => o.text(s, [x + 1.2, yTop - 2.6], 1.8, 0, "l");
+  const val = (s: string, x: number, yBot: number, h = 3.5) => o.text(s, [x + 1.5, yBot + 1.6], h, 0, "l");
+  const scaleTxt = `${fmtNum(sh.scale[0], 2)}:${fmtNum(sh.scale[1], 2)}`;
+  const cells: [string, string, number, number][] = [
+    ["Name", f.name, 0, 50],
+    ["Klasse / Firma", f.org, 50, 50],
+    ["Datum", f.date, 100, 30],
+    ["Maßstab", scaleTxt, 130, 25],
+    ["Blatt", f.sheet, 155, 25],
+  ];
+  for (const [l, v, x, w] of cells) {
+    lab(l, tx + x, r1);
+    o.text(fit(v, w - 3, 3.5), [tx + x + 1.5, ty + 1.6], fitH(v, w - 3, 3.5), 0, "l");
+  }
+  lab("Benennung", tx, r2);
+  o.text(fit(f.title, TB.w - 3, 5), [tx + 1.5, r1 + 2.6], fitH(f.title, TB.w - 3, 5), 0, "l");
+  lab("Werkstoff", tx, ty + TB.h);
+  val(fit(f.material, 87, 3.5), tx, r2, fitH(f.material, 87, 3.5));
+  lab("Zeichnungsnummer", tx + 90, ty + TB.h);
+  val(fit(f.number, 87, 3.5), tx + 90, r2, fitH(f.number, 87, 3.5));
+  return o.prims;
+}
+
+const fitH = (s: string, w: number, h: number) => {
+  const tw = textWidth(s, h);
+  return tw <= w ? h : Math.max(1.8, (h * w) / tw);
+};
+const fit = (s: string, w: number, h: number) => (textWidth(s, fitH(s, w, h)) <= w + 0.01 ? s : s.slice(0, Math.max(1, Math.floor(s.length * (w / textWidth(s, fitH(s, w, h)))))));
+
+export function docPrims(doc: DrawingDoc, mode: "print" | "screen"): { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] {
+  const xf = sheetXf(doc.sheet);
+  const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [{ layer: "frame", prims: frameLines(doc.sheet) }];
+  for (const e of doc.ents) {
+    const ly = layerOf(e);
+    const st = doc.layers[ly];
+    if (!st.visible) continue;
+    if (mode === "print" && !st.print) continue;
+    out.push({ layer: ly, id: e.id, prims: entPrims(e, xf, doc.sheet) });
+  }
+  return out;
+}
+
+export function drawArea(sh: Sheet) {
+  const [W, H] = sheetSize(sh);
+  return { x0: FRAME.left, y0: FRAME.other + (sh.titleBlock ? TB.h : 0), x1: W - FRAME.other, y1: H - FRAME.other };
+}
+
+export { onArc, sweep };

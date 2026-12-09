@@ -5,6 +5,7 @@ import {
 import type { Editor } from "@tiptap/react";
 import { applyType, type TypeId } from "@/lib/blocks";
 import { pickFiles } from "@/lib/pickFiles";
+import { insertDrawing } from "@/components/editor/drawingNode";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
@@ -75,7 +76,7 @@ export const slashItems: SlashItem[] = [
   },
   { id: "freehand", title: "Freihand-Fläche", hint: "Mit Stift zeichnen", keywords: "freihand stift zeichnen skizze", icon: PenLine, group: "Bald", feature: "freehandBlock", badge: "V0.8" },
   { id: "mindmap", title: "Mindmap", hint: "Knoten mit Seiten verlinken", keywords: "mindmap karte knoten", icon: Network, group: "Bald", feature: "mindmapBlock", badge: "V0.9" },
-  { id: "drawing", title: "Zeichenblatt", hint: "Technische Zeichnung", keywords: "zeichnung zeichenblatt technisch cad", icon: Ruler, group: "Bald", feature: "drawingBlock", badge: "V0.10" },
+  { id: "drawing", title: "Zeichenblatt", hint: "Technische Zeichnung mit Maßstab", keywords: "zeichnung zeichenblatt technisch cad bemaßung", icon: Ruler, group: "Einfügen", run: (e) => insertDrawing(e) },
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss");

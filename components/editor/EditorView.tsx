@@ -12,6 +12,8 @@ import { ModeBar } from "@/components/editor/ModeBar";
 import { TextEditor } from "@/components/editor/TextEditor";
 import { useEditorStore } from "@/store/editor";
 import { insertSlashBelow } from "@/lib/blocks";
+import { insertDrawing } from "@/components/editor/drawingNode";
+import { DrawingPage } from "@/components/draw/DrawingPage";
 
 function AddBlockRow() {
   const editor = useEditorStore((s) => s.editor);
@@ -31,9 +33,9 @@ function AddBlockRow() {
       <Planned k="mindmapBlock" className={chip}>
         <Network size={14} /> Mindmap
       </Planned>
-      <Planned k="drawingBlock" className={chip}>
+      <button type="button" className={chip} onMouseDown={(e) => e.preventDefault()} onClick={() => editor && insertDrawing(editor)}>
         <Ruler size={14} /> Zeichnung
-      </Planned>
+      </button>
     </div>
   );
 }
@@ -62,11 +64,6 @@ function StatusBar() {
         <span role="status" className="truncate font-medium text-danger">
           {notice}
         </span>
-      )}
-      {mode === "zeichnen" && (
-        <Planned k="drawScale" className="hidden font-mono hover:text-text sm:block">
-          X 120,0 · Y 84,0 mm · 1:10 · A4 quer
-        </Planned>
       )}
       <div className="flex-1" />
       <Planned k="offlineMode" className="flex items-center gap-1 hover:text-text">
@@ -141,6 +138,14 @@ export function EditorView() {
     );
   }
 
+  if (page.kind === "drawing") {
+    return (
+      <div className="flex h-full flex-col">
+        <DrawingPage key={page.id} page={page} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
       <ModeBar />
@@ -155,7 +160,7 @@ export function EditorView() {
           </div>
 
           <div className="mt-6">
-            {page.kind === "text" ? (<><TextEditor key={page.id} page={page} /><AddBlockRow /></>) : <Soon kind={page.kind === "freehand" ? "Die Freihand-Seite" : page.kind === "drawing" ? "Die Zeichnung" : "Die Mindmap"} />}
+            {page.kind === "text" ? (<><TextEditor key={page.id} page={page} /><AddBlockRow /></>) : <Soon kind={page.kind === "freehand" ? "Die Freihand-Seite" : "Die Mindmap"} />}
           </div>
 
           <section className="mt-2 border-t border-line pt-5">

@@ -1,9 +1,25 @@
 {
-  "version": "0.11.1",
-  "build": 16,
+  "version": "0.11.2",
+  "build": 17,
   "date": "2026-12-09",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.11.1/nodra-0.11.1.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.11.2/nodra-0.11.2.apk",
   "history": [
+    {
+      "version": "0.11.2",
+      "date": "2026-12-09",
+      "notes": [
+        "Zeichnen: Rundung oder Fase löschen schließt die Ecke wieder",
+        "Zeichnen: Linien in einer Flucht werden eine Linie, an Abzweigen wird geteilt",
+        "Zeichnen: Auswahl reicht bei Berührung, neu mit Lasso",
+        "Zeichnen: Spurpunkte höchstens 3 (einstellbar), Anzeige oben links zum Löschen",
+        "Zeichnen: Furnierlinie beginnt an der Kante, Anleimer und Kanten werden eingezeichnet",
+        "Zeichnen: DIN-Übersicht mit allen Linien, Maßen, Werkstoffen, Verbindern und Symbolen",
+        "Fotos in der Aufgabe lassen sich bearbeiten",
+        "Zurück-Geste schließt Menüs, Fenster und Werkzeuge, bevor sie die Seite wechselt",
+        "Fang- und Zeichen-Einstellungen bleiben gespeichert",
+        "Icon aufgefrischt, neuer Ladebildschirm"
+      ]
+    },
     {
       "version": "0.11.1",
       "date": "2026-12-09",

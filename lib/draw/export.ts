@@ -5,8 +5,9 @@ const f3 = (n: number) => (Math.round(n * 1000) / 1000).toString();
 
 export function primPath(p: Prim) {
   const a = p.pts;
+  const br = new Set(p.breaks ?? []);
   let d = `M${f3(a[0]!)} ${f3(a[1]!)}`;
-  for (let i = 2; i < a.length; i += 2) d += `L${f3(a[i]!)} ${f3(a[i + 1]!)}`;
+  for (let i = 2; i < a.length; i += 2) d += `${br.has(i / 2) ? "M" : "L"}${f3(a[i]!)} ${f3(a[i + 1]!)}`;
   if (p.closed) d += "Z";
   return d;
 }
@@ -62,8 +63,9 @@ export function pdfContent(doc: DrawingDoc, label = ""): string {
         dash = d;
       }
       const a = p.pts;
+      const br = new Set(p.breaks ?? []);
       let s = `${f3(a[0]!)} ${f3(a[1]!)} m`;
-      for (let i = 2; i < a.length; i += 2) s += ` ${f3(a[i]!)} ${f3(a[i + 1]!)} l`;
+      for (let i = 2; i < a.length; i += 2) s += ` ${f3(a[i]!)} ${f3(a[i + 1]!)} ${br.has(i / 2) ? "m" : "l"}`;
       s += p.fill ? " h B" : p.closed ? " h S" : " S";
       ops.push(s);
     }

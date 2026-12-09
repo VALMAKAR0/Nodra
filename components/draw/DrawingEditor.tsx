@@ -6,7 +6,7 @@ import {
   ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Slice, Spline,
   Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Combine, Rows3,
-  PenTool, Wrench, Maximize2, Minimize2, ClipboardCopy, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
+  PenTool, Wrench, SwatchBook, Heading, Maximize2, Minimize2, ClipboardCopy, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
   type LucideIcon,
 } from "lucide-react";
 import { Canvas } from "@/components/draw/Canvas";
@@ -16,6 +16,7 @@ import { entBox, fmtNum, parseNum, rotate as rotateEnt, translate } from "@/lib/
 import { explode } from "@/lib/draw/ops";
 import { dimText, FRAME, sheetSize, sheetXf, TB } from "@/lib/draw/render";
 import { SNAP_LABEL } from "@/lib/draw/snap";
+import { EDGES, fullLabel, HOLZARTEN, matHatch, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
   BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
 } from "@/lib/draw/types";
@@ -127,7 +128,7 @@ function Pop({ label, trigger, children, className, width = 260, testid }: { lab
 }
 
 function LtIcon({ lt }: { lt: LineType }) {
-  const dash = lt === "verdeckt" ? "5 1.5" : lt === "mittel" ? "9 1.5 1.5 1.5" : lt === "zweipunkt" ? "8 1.5 1.5 1.5 1.5 1.5" : undefined;
+  const dash = lt === "verdeckt" ? "4 2.2" : lt === "mittel" ? "8.5 2.2 0.01 2.2" : lt === "zweipunkt" ? "7 2 0.01 2 0.01 2" : undefined;
   const w = lt === "breit" ? 2.2 : lt === "sehrbreit" ? 3.4 : 1.1;
   const color = lt === "hilfs" ? "#3b82f6" : "currentColor";
   return (
@@ -135,7 +136,7 @@ function LtIcon({ lt }: { lt: LineType }) {
       {lt === "freihand" ? (
         <path d="M1 5 C5 2 8 8 12 5 S19 2 22 5 S27 7 29 5" fill="none" stroke={color} strokeWidth={w} />
       ) : (
-        <line x1="1" y1="5" x2="29" y2="5" stroke={color} strokeWidth={w} strokeDasharray={dash} />
+        <line x1="1" y1="5" x2="29" y2="5" stroke={color} strokeWidth={w} strokeDasharray={dash} strokeLinecap="round" />
       )}
     </svg>
   );
@@ -625,6 +626,179 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 const PRESETS = ["Vorderansicht", "Draufsicht", "Seitenansicht von links", "Schnitt A–A", "Einzelheit Z", "Alle Maße in mm"];
 const LEADER_PRESETS = ["Kiefer massiv", "Buche massiv", "Spanplatte 19", "MDF 19", "Multiplex 18", "Dübel Ø8×40", "Lamello Nr. 20", "geleimt"];
 
+const SIDE_LABEL: [Side, string][] = [
+  [1, "Oben / rechts"],
+  [2, "Unten / links"],
+  [3, "Beide"],
+];
+
+function Chips<T extends string | number>({ value, items, onPick, testid }: { value: T | undefined; items: [T, string][]; onPick: (v: T) => void; testid?: string }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" data-testid={testid}>
+      {items.map(([k, l]) => (
+        <button key={String(k)} type="button" data-v={String(k)} className={chipCls(value === k)} onClick={() => onPick(k)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Num({ label, value, onSet, unit = "mm" }: { label: string; value: number | undefined; onSet: (v: number) => void; unit?: string }) {
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-muted">
+      {label}
+      <input
+        key={value}
+        aria-label={label}
+        inputMode="decimal"
+        className={inputCls + " w-20 text-right font-mono"}
+        defaultValue={value === undefined ? "" : fmtNum(value, 2)}
+        onBlur={(e) => {
+          const v = parseNum(e.target.value);
+          if (v !== null && v > 0) onSet(v);
+        }}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      />
+      {unit}
+    </label>
+  );
+}
+
+const sec = "flex flex-col gap-1.5 border-t border-line pt-3";
+const secT = "text-[11px] font-semibold uppercase tracking-wider text-muted";
+
+function MaterialDialog() {
+  const draft = useDraw((s) => s.matDraft);
+  const doc = useDraw((s) => s.doc);
+  const last = useDraw((s) => s.opts.lastMat);
+  const editing = draft?.id ? doc.ents.find((e) => e.id === draft.id) : undefined;
+  const fr = draft ? panelFrame(draft.loops) : null;
+  const detected = fr ? roundThick(fr.thick) : undefined;
+  const [m, setM] = useState<Mat>(() => {
+    if (editing?.t === "hatch" && editing.mat) return editing.mat;
+    const base: Mat = last ?? { kind: "platte", code: "P2" };
+    return { ...base, thick: base.kind === "vollholz" ? undefined : detected, ...(base.kind === "platte" ? {} : { coat: undefined, edge: undefined }) };
+  });
+  if (!draft) return null;
+  const close = () => useDraw.getState().set({ matDraft: null });
+  const upd = (p: Partial<Mat>) => setM((x) => ({ ...x, ...p }));
+  const ok = () => {
+    const st = useDraw.getState();
+    const scale = st.doc.sheet.scale[0] / st.doc.sheet.scale[1];
+    const h = matHatch(m, fr, scale, st.doc.sheet.style.hatchSp);
+    const ent: Ent = { id: editing?.id ?? eid(), t: "hatch", loops: draft.loops, ...h, mat: m };
+    if (editing) st.update([ent]);
+    else st.change([ent]);
+    st.setOpts({ lastMat: { ...m, extra: undefined, lside: undefined, label: undefined } });
+    close();
+  };
+  const kindItems: [MatKind, string][] = [
+    ["vollholz", "Vollholz"],
+    ["platte", "Plattenwerkstoff"],
+    ["sonst", "Glas, Metall, Dämmstoff"],
+  ];
+  const list = m.kind === "vollholz" ? HOLZARTEN : m.kind === "platte" ? PLATTEN : SONST.map(([a, b]) => [a, b] as [string, string]);
+  const coat = m.coat;
+  const edge = m.edge;
+  const setCoat = (p: Partial<Coat> | null) => upd({ coat: p === null ? undefined : ({ side: 1, ...coat, ...p } as Coat) });
+  const setEdge = (p: Partial<Edge> | null) => upd({ edge: p === null ? undefined : ({ ends: 3, ...edge, ...p } as Edge) });
+  return (
+    <Modal title={editing ? "Werkstoff ändern" : "Werkstoff"} onClose={close}>
+      <div className="flex flex-col gap-3" data-testid="material-dialog">
+        <Chips value={m.kind} items={kindItems} testid="mat-kind" onPick={(k) => upd({ kind: k, code: k === "vollholz" ? "KI" : k === "platte" ? "P2" : "Glas", thick: k === "vollholz" ? undefined : detected, coat: k === "platte" ? m.coat : undefined, edge: k === "platte" ? m.edge : undefined, kern: undefined })} />
+        <div className="grid grid-cols-2 gap-1 sm:grid-cols-3" data-testid="mat-code">
+          {list.map(([c, l]) => (
+            <button key={c} type="button" data-code={c} onClick={() => upd({ code: c, kern: c === "ST" || c === "STAE" ? (m.kern ?? "laengs") : undefined })} className={"flex items-baseline gap-1.5 rounded-lg border px-2 py-1.5 text-left " + (m.code === c ? "border-accent bg-accent-soft text-accent" : "border-line text-text hover:bg-surface2")}>
+              <span className="font-mono text-xs font-semibold">{c}</span>
+              <span className="truncate text-[11px] text-muted">{l}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {m.kind !== "vollholz" && <Num label={m.kind === "platte" ? "Nenndicke" : "Dicke"} value={m.thick} onSet={(v) => upd({ thick: v })} />}
+          {m.kind === "platte" && detected !== undefined && m.thick !== detected && (
+            <button type="button" className={chipCls(false)} onClick={() => upd({ thick: detected })}>
+              Gezeichnet: {fmtNum(detected, 1)}
+            </button>
+          )}
+          {m.kind === "vollholz" && <Chips value={m.faser ?? "quer"} items={[["quer", "Quer zur Faser (Hirnholz)"], ["laengs", "Längs zur Faser"]]} onPick={(v) => upd({ faser: v })} />}
+          {(m.code === "ST" || m.code === "STAE") && (
+            <div className="flex items-center gap-2 text-xs text-muted">
+              Mittellage
+              <Chips value={m.kern} items={[["laengs", "Längs (Pfeil)"], ["quer", "Quer (Kreuz)"]]} onPick={(v) => upd({ kern: v })} />
+            </div>
+          )}
+        </div>
+        {m.kind === "platte" && (
+          <div className={sec}>
+            <span className={secT}>Oberfläche</span>
+            <Chips
+              value={coat?.t ?? "keine"}
+              testid="mat-coat"
+              items={[["keine", "Keine"], ["furnier", "Furnier"], ["hpl", "HPL"], ["mfb", "Melamin (MFB)"]]}
+              onPick={(v) => setCoat(v === "keine" ? null : { t: v as Coat["t"], art: coat?.art ?? "EI", d: v === "hpl" ? 0.8 : v === "furnier" ? 0.5 : undefined })}
+            />
+            {coat && (
+              <div className="flex flex-wrap items-center gap-3">
+                {coat.t === "furnier" && (
+                  <select aria-label="Furnier-Holzart" className={inputCls} value={coat.art ?? "EI"} onChange={(e) => setCoat({ art: e.target.value })}>
+                    {HOLZARTEN.map(([c, l]) => (
+                      <option key={c} value={c}>
+                        {c} {l}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {coat.t !== "mfb" && <Num label="Dicke" value={coat.d} onSet={(v) => setCoat({ d: v })} />}
+                <Chips value={coat.side} items={SIDE_LABEL} onPick={(v) => setCoat({ side: v })} />
+              </div>
+            )}
+          </div>
+        )}
+        {m.kind === "platte" && (
+          <div className={sec}>
+            <span className={secT}>Kante</span>
+            <Chips value={edge?.t ?? "keine"} testid="mat-edge" items={[["keine", "Keine"], ...EDGES]} onPick={(v) => setEdge(v === "keine" ? null : { t: v as Edge["t"], art: edge?.art ?? "BU", d: v === "anleimer" ? 5 : v === "abs" ? 2 : v === "hpl" ? 1 : undefined })} />
+            {edge && (
+              <div className="flex flex-wrap items-center gap-3">
+                {(edge.t === "anleimer" || edge.t === "furnier") && (
+                  <select aria-label="Kanten-Holzart" className={inputCls} value={edge.art ?? "BU"} onChange={(e) => setEdge({ art: e.target.value })}>
+                    {HOLZARTEN.map(([c, l]) => (
+                      <option key={c} value={c}>
+                        {c} {l}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {(edge.t === "anleimer" || edge.t === "abs" || edge.t === "hpl") && <Num label="Dicke" value={edge.d} onSet={(v) => setEdge({ d: v })} />}
+                <Chips value={edge.ends} items={[[1, "Rechts / oben"], [2, "Links / unten"], [3, "Beide"]]} onPick={(v) => setEdge({ ends: v as Side })} />
+              </div>
+            )}
+          </div>
+        )}
+        <div className={sec}>
+          <label className="flex flex-col gap-1 text-xs text-muted">
+            Zusatz (frei, z. B. Güte oder Maße)
+            <input aria-label="Zusatz" className={inputCls} value={m.extra ?? ""} onChange={(e) => upd({ extra: e.target.value || undefined })} onKeyDown={(e) => e.stopPropagation()} />
+          </label>
+          <p className="text-xs text-muted">
+            Beschriftung: <span data-testid="mat-preview" className="font-mono text-text">{fullLabel(m)}</span>
+          </p>
+        </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={ghost + " border border-line px-3"} onClick={close}>
+            Abbrechen
+          </button>
+          <button type="button" className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11" onClick={ok}>
+            Übernehmen
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function TextDialog() {
   const draft = useDraw((s) => s.textDraft);
   const opts = useDraw((s) => s.opts);
@@ -635,7 +809,7 @@ function TextDialog() {
   const doc = useDraw((s) => s.doc);
   const editing = draft?.id ? doc.ents.find((e) => e.id === draft.id) : undefined;
   const [txt, setTxt] = useState(draft?.s ?? "");
-  const [h, setH] = useState(editing?.t === "text" ? editing.h : opts.textH);
+  const [h, setH] = useState(editing?.t === "text" ? editing.h : draft?.view ? 5 : opts.textH);
   const [r, setR] = useState(editing?.t === "text" ? editing.rot : opts.textRot);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -649,12 +823,13 @@ function TextDialog() {
       if (!s) change([], [editing.id]);
       else update([{ ...editing, s, h, rot: r }]);
     } else if (s && draft.leader) change([{ id: eid(), t: "leader", a: draft.leader.a, b: draft.p, s, end: draft.leader.end }]);
+    else if (s && draft.view) change([{ id: eid(), t: "text", p: draft.p, s, h, rot: 0, al: "c" }]);
     else if (s) change([{ id: eid(), t: "text", p: draft.p, s, h, rot: r, al: "l" }]);
-    setOpts({ textH: h, textRot: r });
+    if (!draft.view) setOpts({ textH: h, textRot: r });
     close();
   };
   return (
-    <Modal title={editing ? "Text ändern" : draft.leader ? "Hinweistext" : "Text"} onClose={close}>
+    <Modal title={editing ? "Text ändern" : draft.leader ? "Hinweistext" : draft.view ? "Ansicht benennen" : "Text"} onClose={close}>
       <input
         ref={input}
         aria-label="Text"
@@ -667,7 +842,7 @@ function TextDialog() {
         placeholder="Text eingeben"
       />
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {(draft.leader ? LEADER_PRESETS : PRESETS).map((p) => (
+        {(draft.leader ? LEADER_PRESETS : draft.view ?? PRESETS).map((p) => (
           <button key={p} type="button" className={chipCls(false)} onClick={() => setTxt(p)}>
             {p}
           </button>
@@ -956,6 +1131,22 @@ function Props() {
             }}
           />
         </label>
+      )}
+      {one?.t === "hatch" && one.mat && (
+        <div className="mb-1.5 flex flex-col gap-1.5" data-testid="mat-props">
+          <span className="font-mono text-xs text-text">{fullLabel(one.mat)}</span>
+          <div className="flex flex-wrap gap-1">
+            <button type="button" className={chipCls(false)} onClick={() => s.set({ matDraft: { loops: one.loops, id: one.id } })}>
+              <SwatchBook size={13} /> Werkstoff ändern
+            </button>
+            <button type="button" className={chipCls(one.mat.label !== "aus")} onClick={() => s.update([{ ...one, mat: { ...one.mat!, label: one.mat!.label === "aus" ? "auto" : "aus" } }])}>
+              Beschriftung
+            </button>
+            <button type="button" className={chipCls(false)} onClick={() => s.update([{ ...one, mat: { ...one.mat!, lside: one.mat!.lside === 2 ? 1 : 2 } }])}>
+              Hinweis andere Seite
+            </button>
+          </div>
+        </div>
       )}
       {one?.t === "hatch" && (
         <div className="mb-1.5 grid grid-cols-2 gap-1.5">
@@ -1303,7 +1494,9 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="py-2">
           {row("Ansichten", "Projektionslinien und Hinweislinien richten Draufsicht und Seitenansicht an der Vorderansicht aus.")}
-          {row("Schnitt", "Schnittverlauf setzen, Fläche mit „Schraffur“ antippen, Muster wählen (Holz quer, längs, Holzwerkstoff).")}
+          {row("Schnitt", "Schnittverlauf setzen, dann „Werkstoff“ (W) und in die Schnittfläche tippen: Vollholz, Plattenwerkstoff oder Glas/Metall/Dämmstoff wählen. Schraffur nach DIN 919 und Kurzzeichen (z. B. „P2 19“) entstehen automatisch, Dicke wird erkannt.")}
+          {row("Furnier, Kanten", "Im Werkstoff-Fenster Oberfläche (Furnier, HPL, Melamin) und Kante (Anleimer, ABS …) wählen. Furnier erscheint als Linie 1 mm unter der Oberfläche mit Hinweis.")}
+          {row("Benennen", "„Benennen“ (B) und in eine Ansicht tippen: „Schnitt A–A“, „Vorderansicht“ usw. kommt mittig darunter.")}
           {row("Bemaßen", "Zwei Punkte, dann die Lage. Rastet beim eingestellten Abstand ein (Standard 10 mm, dann 8 mm).")}
           {row("Einzelheit", "Teil auswählen, kopieren, „Skalieren“ mit Faktor 2 oder 5. Maße zeigen weiter das echte Maß.")}
         </div>
@@ -1335,7 +1528,7 @@ const TOOL_CAT: Partial<Record<ToolId, Cat>> = {
   line: "zeichnen", poly: "zeichnen", rect: "zeichnen", circle: "zeichnen", arc: "zeichnen", text: "zeichnen",
   dim: "bemassen", dimd: "bemassen", dimr: "bemassen", dima: "bemassen", leader: "bemassen", measure: "bemassen",
   move: "aendern", copy: "aendern", rotate: "aendern", mirror: "aendern", scale: "aendern", trim: "aendern", extend: "aendern", offset: "aendern", fillet: "aendern", chamfer: "aendern", array: "aendern",
-  xline: "ansichten", cmark: "ansichten", sect: "ansichten", hatch: "ansichten",
+  xline: "ansichten", cmark: "ansichten", sect: "ansichten", hatch: "ansichten", mat: "ansichten", vlabel: "ansichten",
 };
 
 function CatTabs({ cat, setCat, open, setOpen, className }: { cat: Cat; setCat: (c: Cat) => void; open: boolean; setOpen: (o: boolean) => void; className?: string }) {
@@ -1517,7 +1710,9 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
           <ToolBtn id="xline" icon={DraftingCompass} label="Projektion" />
           <ToolBtn id="cmark" icon={Crosshair} label="Mittelkreuz" />
           <ToolBtn id="sect" icon={Slice} label="Schnittverlauf" />
+          <ToolBtn id="mat" icon={SwatchBook} label="Werkstoff" />
           <ToolBtn id="hatch" icon={PaintBucket} label="Schraffur" />
+          <ToolBtn id="vlabel" icon={Heading} label="Benennen" />
           <Sep />
           <StripBtn icon={TableProperties} label="Stückliste" testid="bom-open" onClick={onBom} />
         </>
@@ -1671,7 +1866,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
         }
         return;
       }
-      const map: Record<string, ToolId> = { l: "line", p: "poly", r: "rect", c: "circle", a: "arc", t: "text", d: "dim", m: "move", k: "copy", e: "erase", h: "hatch", s: "select", o: "offset", x: "trim", g: "scale" };
+      const map: Record<string, ToolId> = { l: "line", p: "poly", r: "rect", c: "circle", a: "arc", t: "text", d: "dim", m: "move", k: "copy", e: "erase", h: "hatch", s: "select", o: "offset", x: "trim", g: "scale", w: "mat", b: "vlabel" };
       const tl = map[k];
       if (tl) {
         e.preventDefault();
@@ -1751,6 +1946,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       </div>
       <ContextBar />
       <StatusBar />
+      {s.matDraft && <MaterialDialog key={s.matDraft.id ?? JSON.stringify(s.matDraft.loops[0]?.[0])} />}
       {s.textDraft && <TextDialog key={s.textDraft.id ?? `${s.textDraft.p[0]},${s.textDraft.p[1]}`} />}
       {sheetOpen && <SheetDialog onClose={() => setSheetOpen(false)} />}
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}

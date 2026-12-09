@@ -4,7 +4,9 @@ export type LineType = "breit" | "sehrbreit" | "schmal" | "verdeckt" | "mittel" 
 
 export type LayerId = "kanten" | "verdeckt" | "mittel" | "masse" | "schraffur" | "text" | "hilfs";
 
-export type HatchPattern = "holz-laengs" | "holz-quer" | "werkstoff" | "metall";
+export type HatchPattern = "holz-laengs" | "holz-quer" | "werkstoff" | "metall" | "glas" | "daemm";
+import type { Mat } from "./material";
+export type { Mat };
 
 type Base = { id: string };
 
@@ -24,7 +26,7 @@ export type DimEnt = Base & {
   h?: number;
   scl?: number;
 };
-export type HatchEnt = Base & { t: "hatch"; loops: P[][]; pat: HatchPattern; ang: number; sp: number; free: boolean };
+export type HatchEnt = Base & { t: "hatch"; loops: P[][]; pat: HatchPattern; ang: number; sp: number; free: boolean; mat?: Mat };
 export type SectEnt = Base & { t: "sect"; a: P; b: P; lab: string; side: 1 | -1 };
 export type XlineEnt = Base & { t: "xline"; p: P; ang: number };
 export type LeaderEnt = Base & { t: "leader"; a: P; b: P; s: string; end: "arrow" | "dot"; h?: number };
@@ -146,6 +148,8 @@ export const PATTERNS: { id: HatchPattern; label: string; hint: string }[] = [
   { id: "holz-laengs", label: "Holz längs", hint: "Freihand, parallel zur Faser" },
   { id: "werkstoff", label: "Holzwerkstoff", hint: "Quer zur Platte, Abstand ½ Dicke" },
   { id: "metall", label: "Allgemein / Metall", hint: "Gerade, 45°" },
+  { id: "glas", label: "Glas", hint: "Kurze Schrägstriche in Gruppen" },
+  { id: "daemm", label: "Dämmstoff", hint: "Zickzacklinie" },
 ];
 
 export const emptyFields = (): Fields => ({ title: "", number: "", name: "", org: "", date: "", material: "", sheet: "" });

@@ -1,0 +1,170 @@
+import { fmtNum } from "./geom";
+import type { HatchPattern, P } from "./types";
+
+// Werkstoffangaben nach DIN 919-1 mit deutschen Kurzzeichen (Holzarten nach DIN 4076-1)
+export type MatKind = "vollholz" | "platte" | "sonst";
+export type Side = 1 | 2 | 3; // 1 = oben bzw. rechts, 2 = unten bzw. links, 3 = beide
+export type Coat = { t: "furnier" | "hpl" | "mfb"; art?: string; d?: number; side: Side };
+export type EdgeKind = "anleimer" | "abs" | "furnier" | "melamin" | "hpl";
+export type Edge = { t: EdgeKind; art?: string; d?: number; ends: Side };
+export type Mat = {
+  kind: MatKind;
+  code: string;
+  thick?: number;
+  faser?: "quer" | "laengs";
+  kern?: "quer" | "laengs";
+  coat?: Coat;
+  edge?: Edge;
+  extra?: string;
+  label?: "auto" | "aus";
+  lside?: 1 | 2;
+};
+
+export const HOLZARTEN: [string, string][] = [
+  ["KI", "Kiefer"], ["FI", "Fichte"], ["TA", "Tanne"], ["LA", "Lärche"], ["DGA", "Douglasie"],
+  ["BU", "Buche"], ["EI", "Eiche"], ["ES", "Esche"], ["AH", "Ahorn"], ["BI", "Birke"], ["ER", "Erle"],
+  ["KB", "Kirschbaum"], ["NB", "Nussbaum"], ["LI", "Linde"], ["PA", "Pappel"], ["RU", "Rüster (Ulme)"], ["ROB", "Robinie"], ["TEK", "Teak"],
+];
+
+export const PLATTEN: [string, string][] = [
+  ["P2", "Spanplatte, Möbel innen"], ["P3", "Spanplatte, feucht"], ["P5", "Spanplatte, tragend feucht"],
+  ["MDF", "Mitteldichte Faserplatte"], ["HDF", "Hochdichte Faserplatte"], ["HB", "Hartfaserplatte"],
+  ["OSB", "Grobspanplatte"], ["VP", "Furniersperrholz (Multiplex)"], ["ST", "Stabsperrholz (Tischlerplatte)"],
+  ["STAE", "Stäbchensperrholz"], ["SWP", "Massivholzplatte (3-Schicht)"], ["LVL", "Furnierschichtholz"],
+];
+
+export const SONST: [string, string, HatchPattern][] = [
+  ["Glas", "Floatglas", "glas"], ["ESG", "Einscheiben-Sicherheitsglas", "glas"], ["VSG", "Verbund-Sicherheitsglas", "glas"],
+  ["Stahl", "Stahl", "metall"], ["Alu", "Aluminium", "metall"], ["Kunststoff", "Kunststoff", "metall"], ["Dämmstoff", "Dämmstoff", "daemm"],
+];
+
+export const EDGES: [EdgeKind, string][] = [
+  ["anleimer", "Anleimer"], ["abs", "ABS-Kante"], ["furnier", "Furnierkante"], ["melamin", "Melaminkante"], ["hpl", "HPL-Kante"],
+];
+
+const n = (x: number) => fmtNum(x, 1);
+// Schichtdicken immer mit einer Nachkommastelle (z. B. „ABS 2,0“, „HPL 0,8“)
+const n1 = (x: number) => x.toFixed(1).replace(".", ",");
+
+export function mainLabel(m: Mat): string {
+  const t = m.thick ? " " + n(m.thick) : "";
+  const x = m.extra ? " " + m.extra : "";
+  if (m.kind === "platte") return (m.coat?.t === "mfb" ? "MFB " : "") + m.code + t + x;
+  if (m.kind === "vollholz") return m.code + x;
+  return m.code + t + x;
+}
+
+export function coatLabel(c?: Coat): string {
+  if (!c || c.t === "mfb") return "";
+  const both = c.side === 3 ? ", beidseitig" : "";
+  if (c.t === "hpl") return `HPL ${n1(c.d ?? 0.8)}${both}`;
+  // Furnier: Dicke nur angeben, wenn sie von 0,5 mm abweicht
+  const d = c.d && Math.abs(c.d - 0.5) > 1e-6 ? " " + n1(c.d) : "";
+  return `Furnier ${c.art ?? "EI"}${d}${both}`;
+}
+
+export function edgeLabel(e?: Edge): string {
+  if (!e) return "";
+  switch (e.t) {
+    case "anleimer":
+      return `Anleimer ${e.art ?? "BU"} ${n(e.d ?? 5)}`;
+    case "abs":
+      return `ABS ${n1(e.d ?? 2)}`;
+    case "furnier":
+      return `Furnierkante ${e.art ?? "EI"}`;
+    case "melamin":
+      return "Melaminkante";
+    case "hpl":
+      return `HPL ${n1(e.d ?? 1)}`;
+  }
+}
+
+export function fullLabel(m: Mat): string {
+  return [mainLabel(m), coatLabel(m.coat), edgeLabel(m.edge)].filter(Boolean).join(" · ");
+}
+
+/** Hauptachsen einer Fläche: u entlang der längsten Kante, v senkrecht, zeigt nach oben bzw. rechts */
+export type Frame = { c: P; u: P; v: P; len: number; thick: number; u0: number; u1: number; v0: number; v1: number };
+
+export function panelFrame(loops: P[][]): Frame | null {
+  let outer: P[] | null = null;
+  let best = -1;
+  for (const l of loops) {
+    let a = 0;
+    for (let i = 0; i < l.length; i++) {
+      const p = l[i]!;
+      const q = l[(i + 1) % l.length]!;
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    if (Math.abs(a) > best) {
+      best = Math.abs(a);
+      outer = l;
+    }
+  }
+  if (!outer || outer.length < 3) return null;
+  let u: P = [1, 0];
+  let lmax = 0;
+  for (let i = 0; i < outer.length; i++) {
+    const p = outer[i]!;
+    const q = outer[(i + 1) % outer.length]!;
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (L > lmax + 1e-9) {
+      lmax = L;
+      u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L];
+    }
+  }
+  const proj = (d: P) => {
+    let a = Infinity;
+    let b = -Infinity;
+    for (const p of outer!) {
+      const t = p[0] * d[0] + p[1] * d[1];
+      a = Math.min(a, t);
+      b = Math.max(b, t);
+    }
+    return [a, b] as const;
+  };
+  let v: P = [-u[1], u[0]];
+  let [u0, u1] = proj(u);
+  let [v0, v1] = proj(v);
+  if (v1 - v0 > u1 - u0) {
+    [u, v] = [v, u];
+    [u0, u1, v0, v1] = [v0, v1, u0, u1];
+  }
+  // Richtung festlegen: u nach rechts bzw. oben, v nach oben bzw. rechts
+  const flipU = u[0] < -1e-9 || (Math.abs(u[0]) <= 1e-9 && u[1] < 0);
+  if (flipU) {
+    u = [-u[0], -u[1]];
+    [u0, u1] = [-u1, -u0];
+  }
+  const flipV = v[1] < -1e-9 || (Math.abs(v[1]) <= 1e-9 && v[0] < 0);
+  if (flipV) {
+    v = [-v[0], -v[1]];
+    [v0, v1] = [-v1, -v0];
+  }
+  const cu = (u0 + u1) / 2;
+  const cv = (v0 + v1) / 2;
+  return { c: [u[0] * cu + v[0] * cv, u[1] * cu + v[1] * cv], u, v, len: u1 - u0, thick: v1 - v0, u0, u1, v0, v1 };
+}
+
+/** Schraffur nach DIN 919-1 für einen Werkstoff. sp in mm auf dem Blatt, ang in Grad */
+export function matHatch(m: Mat, f: Frame | null, scale: number, hatchSp: number): { pat: HatchPattern; ang: number; sp: number; free: boolean } {
+  const angU = f ? (Math.atan2(f.u[1], f.u[0]) * 180) / Math.PI : 0;
+  const thickP = f ? f.thick * scale : 10;
+  if (m.kind === "vollholz") {
+    if (m.faser === "laengs") return { pat: "holz-laengs", ang: angU, sp: Math.min(hatchSp, Math.max(1, thickP / 4)), free: true };
+    // kleinere Querschnitte enger schraffieren
+    return { pat: "holz-quer", ang: angU + 45, sp: Math.min(hatchSp, Math.max(1, thickP / 4)), free: true };
+  }
+  if (m.kind === "platte") {
+    // quer zur Plattenrichtung, Abstand halbe Dicke
+    const t = (m.thick ?? (f ? f.thick : 19)) * scale;
+    return { pat: "werkstoff", ang: angU + 90, sp: Math.max(1, Math.min(12, t / 2)), free: true };
+  }
+  const s = SONST.find((x) => x[0] === m.code);
+  const pat = s?.[2] ?? "metall";
+  if (pat === "glas") return { pat, ang: angU, sp: 6, free: false };
+  if (pat === "daemm") return { pat, ang: angU, sp: Math.max(2, thickP), free: false };
+  return { pat: "metall", ang: angU + 45, sp: 2, free: false };
+}
+
+export const roundThick = (t: number) => Math.round(t * 2) / 2;

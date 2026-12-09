@@ -1,16 +1,16 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { add, angOf, dist, entBox, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
+import { add, angOf, dist, entBox, inPoly, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
 import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
 import { centerMark, corner, explode, extend, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
-import { eid, isGeo, newSheet, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc } from "@/lib/draw/types";
+import { eid, isGeo, newSheet, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc } from "@/lib/draw/types";
 
 export type ToolId =
   | "select" | "line" | "poly" | "rect" | "circle" | "arc" | "text"
   | "dim" | "dimd" | "dimr" | "dima"
   | "move" | "copy" | "rotate" | "mirror" | "scale" | "trim" | "extend" | "offset" | "fillet" | "chamfer" | "array" | "erase"
-  | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure";
+  | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure" | "mat" | "vlabel";
 
 export const NEEDS_SEL: ToolId[] = ["move", "copy", "rotate", "mirror", "scale", "array"];
 
@@ -33,6 +33,7 @@ export type Opts = {
   arcFlip: boolean;
   leaderEnd: "arrow" | "dot";
   dimChain: boolean;
+  lastMat: Mat | null;
 };
 
 export type View = { z: number; x: number; y: number };
@@ -54,7 +55,8 @@ export type DrawState = {
   view: View;
   notice: string | null;
   noticeInfo: boolean;
-  textDraft: { p: P; s: string; id?: string; leader?: { a: P; end: "arrow" | "dot" } } | null;
+  textDraft: { p: P; s: string; id?: string; leader?: { a: P; end: "arrow" | "dot" }; view?: string[] } | null;
+  matDraft: { loops: P[][]; id?: string } | null;
   chain: { o: P; k: "h" | "v" } | null;
   cursor: P | null;
   rev: number;
@@ -82,6 +84,7 @@ const initialOpts = (): Opts => ({
   arcFlip: false,
   leaderEnd: "arrow",
   dimChain: false,
+  lastMat: null,
 });
 
 export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain">;
@@ -132,6 +135,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   notice: null,
   noticeInfo: false,
   textDraft: null,
+  matDraft: null,
   chain: null,
   cursor: null,
   rev: 0,
@@ -270,7 +274,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   setTool: (t) => {
     const s = get();
     const needs = NEEDS_SEL.includes(t);
-    set({ tool: t, pts: [], picks: [], textDraft: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
+    set({ tool: t, pts: [], picks: [], textDraft: null, matDraft: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
   },
   cancel: () => {
     const s = get();
@@ -410,6 +414,58 @@ export function hatchFor(st: ToolState, loops: P[][]): Ent {
   return { id: eid(), t: "hatch", loops, pat: o.pat, ang, sp, free };
 }
 
+const VIEW_SKIP = new Set(["dim", "text", "leader", "bom", "sect", "xline"]);
+
+/** Ansicht unter dem Finger finden (zusammenhängende Kanten) und die Stelle für die Bezeichnung darunter */
+export function viewSpot(doc: DrawingDoc, raw: P, scale: number): P | null {
+  const ents = doc.ents.filter((e) => !VIEW_SKIP.has(e.t) && (isGeo(e) || e.t === "hatch"));
+  if (!ents.length) return null;
+  const boxes = ents.map(entBox);
+  const gap = 3 / scale;
+  let seed = -1;
+  let best = Infinity;
+  boxes.forEach((b, i) => {
+    const dx = Math.max(b[0] - raw[0], 0, raw[0] - b[2]);
+    const dy = Math.max(b[1] - raw[1], 0, raw[1] - b[3]);
+    const d = Math.hypot(dx, dy);
+    const area = (b[2] - b[0]) * (b[3] - b[1]);
+    if (d < best - 1e-9 || (d <= 1e-9 && best <= 1e-9 && area < (boxes[seed]![2] - boxes[seed]![0]) * (boxes[seed]![3] - boxes[seed]![1]))) {
+      best = d;
+      seed = i;
+    }
+  });
+  if (seed < 0 || best > 15 / scale) return null;
+  const inC = new Set([seed]);
+  let box = [...boxes[seed]!];
+  let grown = true;
+  while (grown) {
+    grown = false;
+    boxes.forEach((b, i) => {
+      if (inC.has(i)) return;
+      if (b[0] <= box[2]! + gap && b[2] >= box[0]! - gap && b[1] <= box[3]! + gap && b[3] >= box[1]! - gap) {
+        inC.add(i);
+        box = [Math.min(box[0]!, b[0]), Math.min(box[1]!, b[1]), Math.max(box[2]!, b[2]), Math.max(box[3]!, b[3])];
+        grown = true;
+      }
+    });
+  }
+  // Maße unter der Ansicht mit einbeziehen, damit die Bezeichnung darunter steht
+  let ymin = box[1]!;
+  for (const e of doc.ents) {
+    if (e.t !== "dim" && e.t !== "leader") continue;
+    const b = entBox(e);
+    if (b[2] >= box[0]! && b[0] <= box[2]! && b[3] <= box[1]! + gap && b[1] >= box[1]! - 40 / scale) ymin = Math.min(ymin, b[1]);
+  }
+  return [(box[0]! + box[2]!) / 2, ymin - 11 / scale];
+}
+
+export function viewPresets(doc: DrawingDoc): string[] {
+  const used = new Set(doc.ents.filter((e) => e.t === "text").map((e) => (e as { s: string }).s));
+  const cuts = doc.ents.filter((e) => e.t === "sect").map((e) => `Schnitt ${(e as { lab: string }).lab}–${(e as { lab: string }).lab}`);
+  const all = [...new Set(cuts), "Vorderansicht", "Draufsicht", "Seitenansicht von links", "Seitenansicht von rechts", "Rückansicht", "Untersicht", "Einzelheit Z (M 2:1)"];
+  return [...all.filter((x) => !used.has(x)), ...all.filter((x) => used.has(x))];
+}
+
 function runClick(get: G, set: S, p: P, raw: P, tol: number) {
   const s = get();
   const o = s.opts;
@@ -457,6 +513,21 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
         set({ pts: [] });
       }
       return;
+    case "mat": {
+      const inside = (l: P[][]) => l.reduce((k, loop) => k + (inPoly(raw, loop) ? 1 : 0), 0) % 2 === 1;
+      const ex = [...s.doc.ents].reverse().find((x) => x.t === "hatch" && inside(x.loops));
+      if (ex && ex.t === "hatch") return set({ matDraft: { loops: ex.loops, id: ex.id } });
+      const loops = findRegion(s.doc, raw, scaleOf(s));
+      if (!loops) return get().flash("Hier ist keine geschlossene Fläche. Prüfe, ob die Kanten sich treffen.");
+      set({ matDraft: { loops } });
+      return;
+    }
+    case "vlabel": {
+      const v = viewSpot(s.doc, raw, scaleOf(s));
+      if (!v) return get().flash("Tippe in oder auf eine Ansicht.");
+      set({ textDraft: { p: v, s: "", view: viewPresets(s.doc) } });
+      return;
+    }
     case "text": {
       const e = hit((x) => x.t === "text");
       if (e && e.t === "text") set({ textDraft: { p: e.p, s: e.s, id: e.id } });
@@ -808,6 +879,10 @@ export function prompt(s: ToolState): string {
       return n === 0 ? "Mittelpunkt tippen" : n === 1 ? "Startpunkt (Radius) tippen" : "Endpunkt tippen, der Bogen läuft gegen den Uhrzeigersinn";
     case "text":
       return "Auf die Stelle für den Text tippen, oder auf einen Text zum Ändern";
+    case "mat":
+      return "In eine Schnittfläche tippen: Werkstoff, Schraffur und Beschriftung";
+    case "vlabel":
+      return "In eine Ansicht tippen, die Bezeichnung kommt darunter";
     case "leader":
       return n ? "Knickpunkt tippen, danach Text eingeben" : "Punkt tippen, auf den der Hinweis zeigt";
     case "measure":

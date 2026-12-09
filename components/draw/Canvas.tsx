@@ -352,7 +352,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     const raw = toModel(sx, sy);
     const usesObj = s.tool !== "select" || press.current?.mode === "grip" || press.current?.mode === "drag";
     if (!usesObj) return { p: raw, kind: "free", guides: [] };
-    const sheetPick = ["trim", "erase", "extend", "cmark", "hatch"].includes(s.tool) || (["dimd", "dimr"].includes(s.tool) && !s.picks.length) || (s.tool === "dima" && s.picks.length < 2) || (["offset", "fillet", "chamfer"].includes(s.tool));
+    const sheetPick = ["trim", "erase", "extend", "cmark", "hatch", "mat", "vlabel"].includes(s.tool) || (["dimd", "dimr"].includes(s.tool) && !s.picks.length) || (s.tool === "dima" && s.picks.length < 2) || (["offset", "fillet", "chamfer"].includes(s.tool));
     if (sheetPick || (NEEDS_SEL.includes(s.tool) && s.phase === "pick")) return { p: raw, kind: "free", guides: [] };
     const dir = ["line", "poly", "move", "copy", "mirror", "sect", "rotate", "leader", "measure"].includes(s.tool) || (s.tool === "dim" && s.pts.length === 1 && !s.chain);
     const k = view.z * xf.s;

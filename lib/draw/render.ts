@@ -1,9 +1,12 @@
 import { add, angN, angOf, arcPts, dist, dot, fmtNum, mul, norm, onArc, perp, polar, rot, sub, sweep, TAU } from "./geom";
+import { dashRuns, ISO_PATTERN } from "./dash";
 import { hatchLines } from "./hatch";
+import { coatLabel, edgeLabel, mainLabel, panelFrame, type Frame } from "./material";
 import { textStrokes, textWidth } from "./text";
 import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type LeaderEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
 
-export type Prim = { pts: number[]; w: number; dash?: number[]; fill?: boolean; closed?: boolean; hl?: boolean };
+/** breaks: Punktindizes, an denen ein neuer Teilzug beginnt (gestrichelte Linien) */
+export type Prim = { pts: number[]; w: number; dash?: number[]; breaks?: number[]; fill?: boolean; closed?: boolean; hl?: boolean };
 
 export type Xf = { s: number; ox: number; oy: number; W: number; H: number };
 
@@ -32,15 +35,11 @@ export function widths(g: number) {
   return { breit: g, sehrbreit: g * 2, schmal: g / 2, text: g <= 0.35 ? 2.5 : 3.5 };
 }
 
-const DASH: Partial<Record<LineType, number[]>> = {
-  verdeckt: [5, 1],
-  mittel: [10, 1, 1, 1],
-  zweipunkt: [10, 1, 1, 1, 1, 1],
-};
+export type Dash = { pat: readonly number[]; k: number };
 
-export function lineStyle(lt: LineType, g: number, k = 1): { w: number; dash?: number[] } {
+export function lineStyle(lt: LineType, g: number, k = 1): { w: number; dash?: Dash } {
   const W = widths(g);
-  const dash = DASH[lt];
+  const pat = lt === "verdeckt" || lt === "mittel" || lt === "zweipunkt" ? ISO_PATTERN[lt] : undefined;
   switch (lt) {
     case "breit":
       return { w: W.breit };
@@ -49,7 +48,7 @@ export function lineStyle(lt: LineType, g: number, k = 1): { w: number; dash?: n
     case "hilfs":
       return { w: 0.13 };
     default:
-      return { w: W.schmal, dash: dash && k !== 1 ? dash.map((x) => x * k) : dash };
+      return { w: W.schmal, dash: pat ? { pat, k } : undefined };
   }
 }
 
@@ -88,11 +87,23 @@ export function wobble(pts: P[], seed: string, amp = 0.18, step = 1.6): P[] {
 class Out {
   prims: Prim[] = [];
   constructor(public H: number) {}
-  path(pts: P[], w: number, o?: { dash?: number[]; closed?: boolean; fill?: boolean }) {
+  path(pts: P[], w: number, o?: { dash?: Dash; closed?: boolean; fill?: boolean }) {
     if (pts.length < 2) return;
+    if (o?.dash) {
+      const src = o.closed ? [...pts, pts[0]!] : pts;
+      const parts = dashRuns(src, o.dash.pat, w, o.dash.k);
+      const flat: number[] = [];
+      const breaks: number[] = [];
+      for (const part of parts) {
+        if (flat.length) breaks.push(flat.length / 2);
+        for (const [x, y] of part) flat.push(x, this.H - y);
+      }
+      if (flat.length >= 4) this.prims.push({ pts: flat, w, ...(breaks.length ? { breaks } : {}) });
+      return;
+    }
     const flat: number[] = [];
     for (const [x, y] of pts) flat.push(x, this.H - y);
-    this.prims.push({ pts: flat, w, ...(o?.dash ? { dash: o.dash } : {}), ...(o?.closed ? { closed: true } : {}), ...(o?.fill ? { fill: true } : {}) });
+    this.prims.push({ pts: flat, w, ...(o?.closed ? { closed: true } : {}), ...(o?.fill ? { fill: true } : {}) });
   }
   text(s: string, at: P, h: number, rotDeg: number, al: "l" | "c" | "r" = "l", valign: "base" | "mid" = "base") {
     if (!s) return;
@@ -310,7 +321,7 @@ function renderSect(o: Out, xf: Xf, sh: Sheet, e: SectEnt) {
   const end = Math.min(8, L / 2);
   o.path([A, add(A, mul(u, end))], W.breit);
   o.path([sub(B, mul(u, end)), B], W.breit);
-  if (L > 2 * end + 1) o.path([add(A, mul(u, end)), sub(B, mul(u, end))], W.schmal, { dash: [10, 1, 1, 1] });
+  if (L > 2 * end + 1) o.path([add(A, mul(u, end)), sub(B, mul(u, end))], W.schmal, { dash: { pat: ISO_PATTERN.mittel, k: sh.style.dashScale } });
   const th = 5;
   for (const [p, sgn] of [[A, -1], [B, 1]] as [P, number][]) {
     const tip = add(p, mul(n, 8));
@@ -318,6 +329,193 @@ function renderSect(o: Out, xf: Xf, sh: Sheet, e: SectEnt) {
     o.arrow(tip, n, 3.5);
     const lab = add(add(p, mul(n, 6)), mul(u, sgn * 4));
     o.text(e.lab, lab, th, 0, "c", "mid");
+  }
+}
+
+/** Linien außerhalb eines gedrehten Rechtecks behalten (Schraffur hinter Beschriftung aussparen) */
+function cutBox(lines: P[][], c: P, ang: number, hw: number, hh: number): P[][] {
+  const ca = Math.cos(-ang);
+  const sa = Math.sin(-ang);
+  const loc = (p: P): P => [(p[0] - c[0]) * ca - (p[1] - c[1]) * sa, (p[0] - c[0]) * sa + (p[1] - c[1]) * ca];
+  const out: P[][] = [];
+  for (const ln of lines) {
+    let cur: P[] = [];
+    for (let i = 0; i + 1 < ln.length; i++) {
+      const A = ln[i]!;
+      const B = ln[i + 1]!;
+      const a = loc(A);
+      const b = loc(B);
+      const d: P = [b[0] - a[0], b[1] - a[1]];
+      let t0 = 0;
+      let t1 = 1;
+      let inside = true;
+      for (const [pp, q] of [[-d[0], a[0] + hw], [d[0], hw - a[0]], [-d[1], a[1] + hh], [d[1], hh - a[1]]] as [number, number][]) {
+        if (Math.abs(pp) < 1e-12) {
+          if (q < 0) inside = false;
+        } else {
+          const r = q / pp;
+          if (pp < 0) t0 = Math.max(t0, r);
+          else t1 = Math.min(t1, r);
+        }
+      }
+      const lerp = (t: number): P => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
+      if (!inside || t0 >= t1) {
+        if (!cur.length) cur.push(A);
+        cur.push(B);
+        continue;
+      }
+      if (t0 > 1e-9) {
+        if (!cur.length) cur.push(A);
+        cur.push(lerp(t0));
+      }
+      if (cur.length > 1) out.push(cur);
+      cur = [];
+      if (t1 < 1 - 1e-9) cur.push(lerp(t1), B);
+    }
+    if (cur.length > 1) out.push(cur);
+  }
+  return out;
+}
+
+function drawLeader(o: Out, sh: Sheet, A: P, B: P, s: string, end: "arrow" | "dot" | "none", dirX?: number) {
+  const W = widths(sh.group);
+  const th = sh.style.textH;
+  const dir = dirX ?? (B[0] >= A[0] ? 1 : -1);
+  const tw = textWidth(s, th);
+  const C: P = [B[0] + dir * (tw + 2), B[1]];
+  o.path([A, B, C], W.schmal);
+  if (end === "arrow") o.arrow(A, sub(A, B), sh.style.termLen);
+  if (end === "dot") o.path(arcPts(A, 0.6, 0, TAU, 0.02), 0.05, { closed: true, fill: true });
+  o.text(s, [Math.min(B[0], C[0]) + 1, B[1] + 0.8], th, 0, "l");
+}
+
+function specialHatch(f: Frame, pat: "glas" | "daemm"): P[][] {
+  const at = (u: number, v: number): P => [f.c[0] + f.u[0] * u + f.v[0] * v, f.c[1] + f.u[1] * u + f.v[1] * v];
+  const hl = f.len / 2;
+  const ht = f.thick / 2;
+  const out: P[][] = [];
+  if (pat === "glas") {
+    const groups = Math.max(1, Math.round(f.len / 25));
+    const step = f.len / groups;
+    const sl = Math.min(f.thick * 0.6, 3);
+    for (let gI = 0; gI < groups; gI++) {
+      const u = -hl + step * (gI + 0.5);
+      for (let k = -1; k <= 1; k++) out.push([at(u + k * 0.9 - sl / 2, -ht * 0.85), at(u + k * 0.9 + sl / 2, ht * 0.85)]);
+    }
+  } else {
+    const inset = Math.min(0.4, ht * 0.15);
+    const stp = Math.max(1, f.thick * 0.5);
+    const pts: P[] = [];
+    let up1 = false;
+    for (let u = -hl; u <= hl + 1e-9; u += stp) {
+      pts.push(at(Math.min(u, hl), up1 ? ht - inset : -ht + inset));
+      up1 = !up1;
+    }
+    out.push(pts);
+  }
+  return out;
+}
+
+function renderHatch(o: Out, xf: Xf, sh: Sheet, e: Extract<Ent, { t: "hatch" }>) {
+  const W = widths(sh.group);
+  const loops = e.loops.map((l) => l.map((p) => up(xf, p)));
+  const m = e.mat;
+  const f = m || e.pat === "glas" || e.pat === "daemm" ? panelFrame(loops) : null;
+  let lines = (e.pat === "glas" || e.pat === "daemm") && f ? specialHatch(f, e.pat) : hatchLines(loops, e.ang, e.sp, e.free, e.id);
+  if (!m || !f || m.label === "aus") {
+    for (const ln of lines) o.path(ln, W.schmal);
+    return;
+  }
+  const at = (u: number, v: number): P => [f.c[0] + f.u[0] * u + f.v[0] * v, f.c[1] + f.u[1] * u + f.v[1] * v];
+  const hl = f.len / 2;
+  const ht = f.thick / 2;
+  const angU = Math.atan2(f.u[1], f.u[0]);
+  const tdeg = readable(angU);
+  const trad = (tdeg * Math.PI) / 180;
+  const th0 = sh.style.textH;
+  const main = mainLabel(m);
+  const side = m.lside === 2 ? -1 : 1;
+  // Hinweise nach außen führen: bei stehenden Teilen zur Seite, sonst nach links
+  const outDir = (sg: number) => (Math.abs(f.v[0]) > Math.abs(f.v[1]) ? Math.sign(f.v[0] * sg) || 1 : -1);
+  // Kurzzeichen in den Schnitt, wenn es hineinpasst, sonst Hinweislinie mit Punkt
+  const mfb = m.coat?.t === "mfb";
+  // bei MFB braucht es Platz für die Begleitlinien über bzw. unter dem Kurzzeichen
+  let th = Math.min(th0, f.thick - (mfb ? 2.6 : 1.2));
+  const fitsIn = th >= 1.8 && textWidth(main, th) <= f.len - 4;
+  const box = (c: P, w: number, h: number) => {
+    lines = cutBox(lines, c, trad, w / 2 + 0.8, h / 2 + 0.6);
+  };
+  const mfbLines = (c: P, w: number, h: number) => {
+    if (!mfb) return;
+    const tu: P = [Math.cos(trad), Math.sin(trad)];
+    const tv: P = [-tu[1], tu[0]];
+    const sides = m.coat!.side;
+    for (const sg of sides === 3 ? [1, -1] : [sides === 1 ? 1 : -1]) {
+      const sgn = dot(tv, f.v) >= 0 ? sg : -sg;
+      const mid = add(c, mul(tv, sgn * (fitsIn ? Math.min(h / 2 + 0.6, ht - 0.45) : h / 2 + 0.6)));
+      o.path([add(mid, mul(tu, -w / 2)), add(mid, mul(tu, w / 2))], W.schmal);
+    }
+  };
+  if (fitsIn) {
+    const w = textWidth(main, th);
+    const c = at(m.kind === "platte" && m.coat && !mfb ? -Math.min(hl * 0.4, w) : 0, 0);
+    box(c, w, th);
+    o.text(main, c, th, tdeg, "c", "mid");
+    mfbLines(c, w, th);
+  } else {
+    th = th0;
+    const A = at(-hl * 0.35, 0);
+    const dx = outDir(side);
+    const B = add(at(-hl * 0.35, side * (ht + 6)), [3 * dx, 0]);
+    drawLeader(o, sh, A, B, main, "dot", dx);
+    const w = textWidth(main, th);
+    mfbLines([dx < 0 ? B[0] - 1 - w / 2 - 1 : B[0] + 1 + w / 2, B[1] + 0.8 + th / 2], w, th);
+  }
+  // Beschichtung nachträglich (Furnier, HPL): Linie 30 mm, 1 mm von der Außenkante, Schraffur dort ausgespart
+  const c = m.coat;
+  if (c && c.t !== "mfb") {
+    const off = Math.min(1, f.thick * 0.25);
+    const L = Math.min(30, f.len - 4);
+    const u0 = Math.min(hl - L / 2 - 2, hl * 0.3);
+    const sides = c.side === 3 ? [1, -1] : [c.side === 1 ? 1 : -1];
+    for (const sg of sides) {
+      lines = cutBox(lines, at(u0, sg * (ht - off / 2)), angU, L / 2, off / 2);
+      o.path([at(u0 - L / 2, sg * (ht - off)), at(u0 + L / 2, sg * (ht - off))], W.schmal);
+    }
+    const sg0 = sides[0]!;
+    const A = at(u0 - L / 4, sg0 * (ht - off));
+    const dx = outDir(sg0);
+    const B = add(at(u0 - L / 4, sg0 * (ht + 6)), [3 * dx, 0]);
+    drawLeader(o, sh, A, B, coatLabel(c), "none", dx);
+  }
+  for (const ln of lines) o.path(ln, W.schmal);
+  // Mittellage bei Tischler- und Stäbchenplatte: Kreuz (Hirnholz) oder Pfeil (längs)
+  if ((m.code === "ST" || m.code === "STAE") && m.kern) {
+    const s = Math.min(f.thick * 0.35, 2);
+    const c = at(hl * 0.55, 0);
+    if (m.kern === "quer") {
+      o.path([add(c, [-s, -s]), add(c, [s, s])], W.schmal);
+      o.path([add(c, [-s, s]), add(c, [s, -s])], W.schmal);
+    } else {
+      const L = Math.min(f.len * 0.15, 8);
+      const a = add(c, mul(f.u, -L / 2));
+      const b = add(c, mul(f.u, L / 2));
+      o.path([a, b], W.schmal);
+      o.arrow(b, f.u, Math.min(2, L / 3));
+      o.arrow(a, mul(f.u, -1), Math.min(2, L / 3));
+    }
+  }
+  // Kanten: Hinweislinie mit Pfeil an die Stirnseite
+  const ed = m.edge;
+  if (ed) {
+    const txt = edgeLabel(ed);
+    const ends = ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1];
+    for (const en of ends) {
+      const A = at(en * hl, ht * 0.3);
+      const B = at(en * (hl + 6), ht + 9);
+      const dx = B[0] - A[0];
+      drawLeader(o, sh, A, B, txt, "arrow", Math.abs(dx) > 0.5 ? Math.sign(dx) : 1);
+    }
   }
 }
 
@@ -425,12 +623,9 @@ export function entPrims(e: Ent, xf: Xf, sh: Sheet): Prim[] {
     case "bom":
       renderBom(o, xf, sh, e);
       break;
-    case "hatch": {
-      const loops = e.loops.map((l) => l.map((p) => up(xf, p)));
-      const W = widths(g);
-      for (const ln of hatchLines(loops, e.ang, e.sp, e.free, e.id)) o.path(ln, W.schmal);
+    case "hatch":
+      renderHatch(o, xf, sh, e);
       break;
-    }
   }
   return o.prims;
 }

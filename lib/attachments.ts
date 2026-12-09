@@ -95,6 +95,12 @@ function collect(node: Y.XmlFragment | Y.XmlElement, out: Set<string>) {
     if (child instanceof Y.XmlElement) {
       const att = child.getAttribute("att");
       if (typeof att === "string") out.add(att);
+      if (child.nodeName === "drawing") {
+        try {
+          const d = JSON.parse(String(child.getAttribute("data") ?? "")) as { task?: { images?: unknown[] } };
+          for (const id of d.task?.images ?? []) if (typeof id === "string") out.add(id);
+        } catch {}
+      }
       collect(child, out);
     }
   }

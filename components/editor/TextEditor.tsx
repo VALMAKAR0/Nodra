@@ -17,6 +17,7 @@ import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
 import { insertFiles } from "@/lib/insertFiles";
 import { AttachedImage, Callout, FileAttachment, mathExtensions } from "@/components/editor/extensions";
 import { DrawingNode } from "@/components/editor/drawingNode";
+import { Hashtags, PageLink, PageLinkSuggest, hashtagsOf, linksOf } from "@/components/editor/links";
 import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
 import { SlashCommand } from "@/components/editor/slash";
@@ -60,6 +61,9 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       ...mathExtensions,
       SlashCommand,
       DrawingNode,
+      PageLink,
+      PageLinkSuggest.configure({ pageId: page.id }),
+      Hashtags,
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas …"),
       }),
@@ -93,7 +97,8 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     if (!dirty.current) return;
     dirty.current = false;
     const ed = editorRef.current;
-    let text = (ed?.getText() ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+    const full = (ed?.getText({ blockSeparator: "\n" }) ?? "").replace(/[ \t]+/g, " ").trim();
+    let text = full.replace(/\s+/g, " ").slice(0, 200);
     if (!text && ed) {
       let found = "";
       ed.state.doc.descendants((n) => {
@@ -106,7 +111,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       });
       text = found;
     }
-    await saveDoc(page.id, ydoc, text);
+    await saveDoc(page.id, ydoc, text, ed ? { text: full.slice(0, 50000), links: linksOf(ed.state.doc), htags: hashtagsOf(full) } : undefined);
     if (!dirty.current) setSaving(false);
   }, [page.id, ydoc, setSaving]);
 

@@ -6,7 +6,7 @@ import {
   ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Slice, Spline,
   Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Combine, Rows3,
-  PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
+  PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardList, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
   type LucideIcon,
 } from "lucide-react";
 import { Canvas } from "@/components/draw/Canvas";
@@ -15,9 +15,10 @@ import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolI
 import { download, safeName, toPdf, toPng, toSvg } from "@/lib/draw/export";
 import { toDxf } from "@/lib/draw/dxf";
 import { add, entBox, fmtNum, mul, norm, parseNum, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
-import { dimDrive, explode } from "@/lib/draw/ops";
+import { dimDrive, explode, filletNeighbours, followConnected, joinedSegs, refillet } from "@/lib/draw/ops";
 import { dimText, dimValue, FRAME, sheetSize, sheetXf, TB } from "@/lib/draw/render";
 import { SNAP_LABEL } from "@/lib/draw/snap";
+import { TaskPanel } from "@/components/draw/TaskPanel";
 import { coatLabel, EDGES, FAST_DEFAULT, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
   BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
@@ -44,12 +45,12 @@ function ToolBtn({ id, icon: Icon, label }: { id: ToolId; icon: LucideIcon; labe
       aria-pressed={active}
       data-tool={id}
       className={
-        "flex h-12 min-w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 text-[10.5px] font-medium leading-none transition-colors [@media(pointer:coarse)]:h-14 [@media(pointer:coarse)]:min-w-16 " +
+        "flex h-11 min-w-13 shrink-0 flex-col items-center justify-center gap-[3px] rounded-lg px-1.5 text-[10px] font-medium leading-none transition-colors [@media(pointer:coarse)]:h-12 [@media(pointer:coarse)]:min-w-14 " +
         (active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")
       }
       onClick={() => setTool(active && id !== "select" ? "select" : id)}
     >
-      <Icon size={19} />
+      <Icon size={18} />
       <span className="max-w-20 truncate">{label}</span>
     </button>
   );
@@ -64,18 +65,18 @@ function StripBtn({ icon: Icon, label, onClick, active, testid }: { icon: Lucide
       aria-pressed={active}
       data-testid={testid}
       className={
-        "flex h-12 min-w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 text-[10.5px] font-medium leading-none transition-colors [@media(pointer:coarse)]:h-14 [@media(pointer:coarse)]:min-w-16 " +
+        "flex h-11 min-w-13 shrink-0 flex-col items-center justify-center gap-[3px] rounded-lg px-1.5 text-[10px] font-medium leading-none transition-colors [@media(pointer:coarse)]:h-12 [@media(pointer:coarse)]:min-w-14 " +
         (active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")
       }
       onClick={onClick}
     >
-      <Icon size={19} />
+      <Icon size={18} />
       <span className="max-w-20 truncate">{label}</span>
     </button>
   );
 }
 
-const Sep = () => <div className="mx-1 h-8 w-px shrink-0 self-center bg-line" />;
+const Sep = () => <div className="mx-1 h-7 w-px shrink-0 self-center bg-line" />;
 
 function Pop({ label, trigger, children, className, width = 260, testid }: { label: string; trigger: ReactNode; children: (close: () => void) => ReactNode; className?: string; width?: number; testid?: string }) {
   const [open, setOpen] = useState(false);
@@ -152,7 +153,13 @@ function LineTypePicker() {
   const update = useDraw((s) => s.update);
   const cur = LINE_TYPES.find((l) => l.id === lt)!;
   return (
-    <Pop label="Linienart" testid="lt-menu" width={280} className={ghost + " gap-1"} trigger={<><LtIcon lt={lt} /><ChevronDown size={14} /></>}>
+    <Pop
+      label="Linienart"
+      testid="lt-menu"
+      width={280}
+      className="inline-flex h-7 items-center gap-1 rounded-md border border-line px-1.5 text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-8"
+      trigger={<><LtIcon lt={lt} /><ChevronDown size={14} /></>}
+    >
       {(close) => (
         <div className="flex flex-col">
           {LINE_TYPES.map((l) => (
@@ -1135,7 +1142,7 @@ function ContextBar() {
     useDraw.getState().set({ typed: null });
   }, [fieldKey]);
   return (
-    <div ref={bar} data-testid="context-bar" className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line bg-surface px-3 py-1.5">
+    <div ref={bar} data-testid="context-bar" className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-3 py-1">
       <span data-testid="prompt" className="min-w-0 text-sm font-medium text-text">
         {prompt(s)}
       </span>
@@ -1579,7 +1586,9 @@ function rectInfo(pts: P[]) {
 
 function GeoFields({ e }: { e: Ent }) {
   const update = useDraw((s) => s.update);
+  const flash = useDraw((s) => s.flash);
   const [fix, setFix] = useState<"a" | "m" | "b">("a");
+  const [follow, setFollow] = useState(true);
   if (e.t === "line") {
     const L = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
     let A = (Math.atan2(e.b[1] - e.a[1], e.b[0] - e.a[0]) * 180) / Math.PI;
@@ -1589,11 +1598,26 @@ function GeoFields({ e }: { e: Ent }) {
       const r = (a * Math.PI) / 180;
       const d: P = [Math.cos(r), Math.sin(r)];
       const c: P = fix === "a" ? e.a : fix === "b" ? e.b : [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
-      if (fix === "a") update([{ ...e, b: [c[0] + l * d[0], c[1] + l * d[1]] }]);
-      else if (fix === "b") update([{ ...e, a: [c[0] - l * d[0], c[1] - l * d[1]] }]);
-      else update([{ ...e, a: [c[0] - (l / 2) * d[0], c[1] - (l / 2) * d[1]], b: [c[0] + (l / 2) * d[0], c[1] + (l / 2) * d[1]] }]);
+      const ne: typeof e =
+        fix === "a"
+          ? { ...e, b: [c[0] + l * d[0], c[1] + l * d[1]] }
+          : fix === "b"
+            ? { ...e, a: [c[0] - l * d[0], c[1] - l * d[1]] }
+            : { ...e, a: [c[0] - (l / 2) * d[0], c[1] - (l / 2) * d[1]], b: [c[0] + (l / 2) * d[0], c[1] + (l / 2) * d[1]] };
+      // Angeschlossene Kanten ziehen mit, damit die Kontur geschlossen bleibt
+      const moves = [
+        { from: e.a, d: sub(ne.a, e.a) },
+        { from: e.b, d: sub(ne.b, e.b) },
+      ];
+      const pinned = fix === "a" ? [e.a] : fix === "b" ? [e.b] : [];
+      const extra = follow ? followConnected(useDraw.getState().doc, moves, e.id, pinned, Math.abs(a - A) < 1e-9) : [];
+      update([ne, ...extra]);
     };
-    const moving = (): Hl => ({ segs: [[e.a, e.b]], pts: fix === "a" ? [e.b] : fix === "b" ? [e.a] : [e.a, e.b] });
+    const moving = (): Hl => {
+      const ends = fix === "a" ? [e.b] : fix === "b" ? [e.a] : [e.a, e.b];
+      const doc = useDraw.getState().doc;
+      return { segs: [[e.a, e.b], ...(follow ? ends.flatMap((p) => joinedSegs(doc, p, e.id)) : [])], pts: ends };
+    };
     return (
       <div className="mb-1.5 flex flex-col gap-1.5">
         <div className="flex flex-wrap gap-2">
@@ -1604,14 +1628,28 @@ function GeoFields({ e }: { e: Ent }) {
           Fest
           <Chips value={fix} items={[["a", "Anfang"], ["m", "Mitte"], ["b", "Ende"]]} onPick={setFix} />
         </div>
+        <label className="flex items-center gap-2 text-xs text-muted">
+          <input type="checkbox" data-testid="follow-connected" checked={follow} onChange={(ev) => setFollow(ev.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
+          Angeschlossene Kanten mitziehen
+        </label>
       </div>
     );
   }
   if (e.t === "circle" || e.t === "arc") {
-    const hl = (): Hl => ({ segs: [], circles: [{ c: e.c, r: e.r }] });
+    const nb = e.t === "arc" ? filletNeighbours(useDraw.getState().doc, e) : null;
+    const hl = (): Hl => ({ segs: nb ? nb.map((l) => [l.a, l.b] as [P, P]) : [], circles: [{ c: e.c, r: e.r }] });
+    const setR = (v: number) => {
+      if (v <= 0) return;
+      if (e.t === "arc" && nb) {
+        const res = refillet(useDraw.getState().doc, e, v);
+        if (typeof res === "string") return flash(res);
+        if (res) return update(res);
+      }
+      update([{ ...e, r: v }]);
+    };
     return (
       <div className="mb-1.5 flex flex-wrap gap-2">
-        <GeoField label="Radius" value={e.r} onSet={(v) => v > 0 && update([{ ...e, r: v }])} hl={hl} />
+        <GeoField label="Radius" value={e.r} onSet={setR} hl={hl} />
         {e.t === "circle" && <GeoField label="Ø" value={e.r * 2} onSet={(v) => v > 0 && update([{ ...e, r: v / 2 }])} hl={hl} />}
       </div>
     );
@@ -1787,7 +1825,7 @@ function StatusBar() {
   const info = useDraw((s) => s.noticeInfo);
   const f = (n: number) => fmtNum(n, 1);
   return (
-    <div className="flex h-9 shrink-0 items-center gap-2 border-t border-line bg-surface px-2 font-mono text-[11px] text-muted pb-[env(safe-area-inset-bottom)] [@media(pointer:coarse)]:h-11">
+    <div className="box-content flex h-8 shrink-0 items-center gap-2 border-t border-line bg-surface px-2 pb-[var(--sab)] font-mono text-[11px] text-muted [@media(pointer:coarse)]:h-9">
       <SheetTabs />
       {notice && (
         <span role="status" data-testid="draw-notice" className={"max-w-[45%] truncate font-sans font-medium " + (info ? "text-accent" : "text-danger")}>
@@ -2012,7 +2050,7 @@ function CatTabs({ cat, setCat, open, setOpen, className }: { cat: Cat; setCat: 
             data-cat={k}
             aria-selected={cat === k}
             className={
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-10 " +
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-9 " +
               (active ? "bg-accent text-accent-contrast" : cat === k ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")
             }
             onClick={() => {
@@ -2047,19 +2085,19 @@ function FangStrip() {
         <StripBtn icon={Crosshair} label="Spur" active={snap.track} testid="snap-track" onClick={() => setSnap({ track: !snap.track })} />
         <StripBtn icon={TriangleRight} label="Winkel" active={snap.polar} testid="snap-polar" onClick={() => setSnap({ polar: !snap.polar })} />
         <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
-          <select aria-label="Winkelschritt" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text" value={snap.polarStep} onChange={(e) => setSnap({ polarStep: Number(e.target.value), polar: true })}>
+          <select aria-label="Winkelschritt" className="h-7 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-8" value={snap.polarStep} onChange={(e) => setSnap({ polarStep: Number(e.target.value), polar: true })}>
             {[5, 15, 30, 45, 90].map((v) => (
               <option key={v} value={v}>
                 {v}°
               </option>
             ))}
           </select>
-          <span className="text-[10.5px] text-muted">Schritt</span>
+          <span className="text-[10px] leading-none text-muted">Schritt</span>
         </div>
         <Sep />
         <StripBtn icon={Grid3x3} label="Raster" active={snap.grid} testid="snap-grid" onClick={() => setSnap({ grid: !snap.grid })} />
         <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
-          <select aria-label="Rastermaß" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text" value={grid} onChange={(e) => set({ grid: Number(e.target.value) })}>
+          <select aria-label="Rastermaß" className="h-7 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-8" value={grid} onChange={(e) => set({ grid: Number(e.target.value) })}>
             <option value={0}>auto</option>
             {[1, 2, 5, 10, 20, 25, 50, 100].map((g) => (
               <option key={g} value={g}>
@@ -2067,7 +2105,7 @@ function FangStrip() {
               </option>
             ))}
           </select>
-          <span className="text-[10.5px] text-muted">Raster</span>
+          <span className="text-[10px] leading-none text-muted">Raster</span>
         </div>
         <Sep />
         <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
@@ -2079,12 +2117,12 @@ function FangStrip() {
                 ["l", "groß"],
               ] as const
             ).map(([k, l]) => (
-              <button key={k} type="button" role="radio" aria-checked={snap.radius === k} data-radius={k} className={"h-7 rounded px-2 text-xs " + (snap.radius === k ? "bg-accent-soft text-accent" : "text-muted")} onClick={() => setSnap({ radius: k })}>
+              <button key={k} type="button" role="radio" aria-checked={snap.radius === k} data-radius={k} className={"h-6 rounded px-2 text-xs [@media(pointer:coarse)]:h-7 " + (snap.radius === k ? "bg-accent-soft text-accent" : "text-muted")} onClick={() => setSnap({ radius: k })}>
                 {l}
               </button>
             ))}
           </div>
-          <span className="text-[10.5px] text-muted">Fangradius</span>
+          <span className="text-[10px] leading-none text-muted">Fangradius</span>
         </div>
         <SnapMenu />
       </div>
@@ -2149,7 +2187,7 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
   const st = useDraw.getState;
   const hasSel = useDraw((s) => s.sel.length > 0);
   return (
-    <div role="toolbar" aria-label="Werkzeuge" data-testid="tool-strip" className="scroll-thin flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line bg-surface px-1.5 py-1">
+    <div role="toolbar" aria-label="Werkzeuge" data-testid="tool-strip" className="scroll-thin flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-line bg-surface px-1.5 [@media(pointer:coarse)]:h-[53px]">
       {cat === "auswahl" && (
         <>
           <ToolBtn id="select" icon={MousePointer2} label="Auswählen" />
@@ -2172,7 +2210,7 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
           <Sep />
           <div className="flex shrink-0 flex-col items-center gap-0.5">
             <LineTypePicker />
-            <span className="text-[10.5px] text-muted">Linienart</span>
+            <span className="text-[10px] leading-none text-muted">Linienart</span>
           </div>
         </>
       )}
@@ -2250,6 +2288,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   const [cat, setCat] = useState<Cat>("zeichnen");
   const [stripOpen, setStripOpen] = useState(true);
   const [full, setFull] = useState(false);
+  const [taskOpen, setTaskOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const s = useDrawUi();
   const cb = useRef(onChange);
@@ -2402,17 +2441,30 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       ref={rootRef}
       data-testid="drawing-editor"
       data-full={full || undefined}
-      className={"@container flex min-h-0 flex-col bg-bg text-text " + (full ? "fixed inset-0 z-[70] pt-[env(safe-area-inset-top)]" : "h-full")}
+      className={"@container flex min-h-0 flex-col bg-bg text-text " + (full ? "fixed inset-0 z-[70] pt-[var(--top-gap)]" : "h-full")}
     >
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 [@media(pointer:coarse)]:h-14">
+      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 [@media(pointer:coarse)]:h-12">
         {!full && !embedded && onClose && (
           <button type="button" aria-label="Zeichnung schließen" className={ghost} onClick={onClose}>
             <X size={19} />
           </button>
         )}
         {!full && <span className="hidden min-w-0 max-w-44 shrink truncate px-1 text-sm font-semibold @[1600px]:inline">{s.doc.sheet.fields.title || title}</span>}
-        {catTabs("hidden min-w-0 flex-1 @[1380px]:flex")}
-        <span className="flex-1 @[1380px]:hidden" />
+        {catTabs(full ? "hidden min-w-0 flex-1 @[1180px]:flex" : "hidden min-w-0 flex-1 @[1380px]:flex")}
+        <span className={"flex-1 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")} />
+        <button
+          type="button"
+          data-testid="task-toggle"
+          aria-label="Aufgabe"
+          aria-pressed={taskOpen}
+          title="Aufgabenstellung"
+          className={(taskOpen ? on : ghost) + " relative"}
+          onClick={() => setTaskOpen(!taskOpen)}
+        >
+          <ClipboardList size={18} />
+          <span className="hidden text-[13px] font-medium @[700px]:inline">Aufgabe</span>
+          {s.task && !taskOpen && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent" />}
+        </button>
         <button type="button" aria-label="Rückgängig" className={ghost} disabled={!s.past.length} onClick={s.undo}>
           <Undo2 size={18} />
         </button>
@@ -2450,7 +2502,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
           </button>
         )}
       </div>
-      <div className="flex shrink-0 border-b border-line bg-surface px-1.5 py-1 @[1380px]:hidden">{catTabs("flex min-w-0 flex-1")}</div>
+      <div className={"flex shrink-0 border-b border-line bg-surface px-1.5 py-0.5 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")}>{catTabs("flex min-w-0 flex-1")}</div>
       {stripOpen && <ToolStrip cat={cat} onBom={() => setBomOpen(true)} />}
       <div className="relative min-h-0 flex-1">
         <Canvas onEditText={(id) => {
@@ -2458,6 +2510,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
           if (e?.t === "text") useDraw.getState().set({ textDraft: { p: e.p, s: e.s, id } });
         }} />
         <Props />
+        {taskOpen && <TaskPanel onClose={() => setTaskOpen(false)} />}
       </div>
       <ContextBar />
       <StatusBar />

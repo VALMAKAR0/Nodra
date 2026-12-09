@@ -98,8 +98,12 @@ export function BlockHandle({ editor, wrap }: Props) {
       const i = at(e.clientY);
       setHover(i >= 0 ? i : null);
     };
+    // Antippen auf Touch: Blöcke ohne Textcursor (Zeichnung, Datei) bekommen trotzdem den Griff
     const onTouch = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" && !btn.current?.contains(e.target as Node)) setHover(null);
+      if (e.pointerType === "mouse" || btn.current?.contains(e.target as Node)) return;
+      const i = blocks().findIndex((b) => b.contains(e.target as Node));
+      const n = i >= 0 && i < editor.state.doc.childCount ? editor.state.doc.child(i) : null;
+      setHover(n && n.isAtom && !n.isTextblock ? i : null);
     };
     const onLeave = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && !menu && !g.current?.on) setHover(null);
@@ -112,7 +116,7 @@ export function BlockHandle({ editor, wrap }: Props) {
       w.removeEventListener("pointermove", onMove);
       w.removeEventListener("pointerleave", onLeave);
     };
-  }, [wrap, blocks, menu]);
+  }, [wrap, blocks, menu, editor]);
 
   useEffect(() => {
     if (!menu) return;

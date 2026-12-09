@@ -12,6 +12,8 @@ type Base = {
 
 export type Workspace = Base & { name: string; order: number };
 
+export type Folder = Base & { workspace_id: string; parent_id: string | null; name: string };
+
 export type Page = Base & {
   workspace_id: string;
   title: string;
@@ -21,6 +23,12 @@ export type Page = Base & {
   seed?: "welcome";
   preview?: string;
   thumb?: string;
+  folder_id?: string | null;
+  tags?: string[];
+  htags?: string[];
+  links?: string[];
+  text?: string;
+  archived_at?: number | null;
 };
 
 export type Doc = { page_id: string; update: Uint8Array; updated_at: number };
@@ -35,6 +43,7 @@ class NodraDB extends Dexie {
   meta!: Table<Meta, string>;
   docs!: Table<Doc, string>;
   attachments!: Table<Attachment, string>;
+  folders!: Table<Folder, string>;
 
   constructor() {
     super("nodra");
@@ -56,6 +65,7 @@ class NodraDB extends Dexie {
           }),
       );
     this.version(3).stores({ attachments: "id" });
+    this.version(4).stores({ folders: "id, workspace_id", pages: "id, workspace_id, order, *links" });
   }
 }
 

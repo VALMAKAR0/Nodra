@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ExternalLink, Link2Off } from "lucide-react";
+import { ExternalLink, FileSymlink, Link2Off } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
-import { Planned } from "@/components/ui/Planned";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
@@ -79,9 +78,21 @@ export function LinkDialog() {
           className="h-11 w-full rounded-md border border-line bg-bg px-3 text-sm outline-none placeholder:text-muted focus:border-accent"
         />
         <p className="mt-2 text-xs text-muted">Markiere vorher den Text, der zum Link werden soll.</p>
-        <Planned k="internalLink" className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-2 text-sm text-accent hover:bg-accent-soft">
-          Auf eine Seite in Nodra verlinken
-        </Planned>
+        <button
+          type="button"
+          data-testid="link-page"
+          onClick={() => {
+            setDialog(null);
+            if (!editor) return;
+            const { from, to, empty } = editor.state.selection;
+            const picked = empty ? "" : editor.state.doc.textBetween(from, to, " ");
+            editor.chain().focus().insertContent("[[" + picked).run();
+          }}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-2 text-sm text-accent hover:bg-accent-soft"
+        >
+          <FileSymlink size={15} /> Auf eine Seite in Nodra verlinken
+        </button>
+        <p className="mt-1.5 text-xs text-muted">Geht auch direkt beim Schreiben: [[ tippen und Seite wählen.</p>
       </form>
     </Dialog>
   );

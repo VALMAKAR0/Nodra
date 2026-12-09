@@ -5,7 +5,7 @@ import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
 import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
 import { FAST_DEFAULT, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
-import { eid, isGeo, newSheet, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc } from "@/lib/draw/types";
+import { eid, isGeo, newSheet, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
 
 export type ToolId =
   | "select" | "line" | "poly" | "rect" | "circle" | "arc" | "text"
@@ -77,6 +77,8 @@ export type DrawState = {
   chain: { o: P; k: "h" | "v" } | null;
   cursor: P | null;
   rev: number;
+  task: Task | null;
+  setTask: (t: Task | null) => void;
   sheets: SheetDoc[];
   active: number;
   hist: Record<string, { past: DrawingDoc[]; future: DrawingDoc[] }>;
@@ -167,6 +169,8 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   chain: null,
   cursor: null,
   rev: 0,
+  task: null,
+  setTask: (task) => set((s) => ({ task: task && (task.text.trim() || task.images.length) ? task : null, rev: s.rev + 1 })),
   sheets: [],
   active: 0,
   hist: {},
@@ -174,6 +178,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   load: (book) =>
     set({
       sheets: book.sheets,
+      task: book.task ?? null,
       active: 0,
       hist: {},
       doc: book.sheets[0]!,
@@ -192,7 +197,8 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     }),
   book: () => {
     const s = get();
-    return { v: 2, sheets: s.sheets.map((x, i) => (i === s.active ? ({ ...(s.doc as SheetDoc), id: x.id, name: x.name } as SheetDoc) : x)) };
+    const sheets = s.sheets.map((x, i) => (i === s.active ? ({ ...(s.doc as SheetDoc), id: x.id, name: x.name } as SheetDoc) : x));
+    return s.task ? { v: 2, sheets, task: s.task } : { v: 2, sheets };
   },
   switchSheet: (i) => {
     const s = get();

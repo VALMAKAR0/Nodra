@@ -5,7 +5,7 @@ import type { PageKind } from "@/lib/db";
 export type View = "library" | "editor" | "search" | "trash" | "archive";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
-export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit";
+export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit" | "update" | "workspace" | "folder";
 export type Panel = null | "ai" | "history";
 export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber";
 
@@ -19,6 +19,9 @@ type UiState = {
   sidebarOpen: boolean;
   sidebarCollapsed: boolean;
   spellcheck: boolean;
+  paper: boolean;
+  folderId: string | null;
+  tag: string | null;
   dialog: Dialog;
   dialogTarget: string | null;
   focusTitle: boolean;
@@ -36,6 +39,9 @@ type UiState = {
   setSidebarOpen: (o: boolean) => void;
   setSidebarCollapsed: (c: boolean) => void;
   setSpellcheck: (on: boolean) => void;
+  setPaper: (on: boolean) => void;
+  openFolder: (id: string | null) => void;
+  setTag: (t: string | null) => void;
   setDialog: (d: Dialog, target?: string | null) => void;
   setPanel: (p: Panel) => void;
   setQuery: (q: string) => void;
@@ -59,6 +65,9 @@ export const useUi = create<UiState>((set) => ({
   sidebarOpen: false,
   sidebarCollapsed: false,
   spellcheck: true,
+  paper: false,
+  folderId: null,
+  tag: null,
   dialog: null,
   dialogTarget: null,
   focusTitle: false,
@@ -102,6 +111,14 @@ export const useUi = create<UiState>((set) => ({
       localStorage.setItem("nodra-spell", spellcheck ? "on" : "off");
     } catch {}
   },
+  setPaper: (paper) => {
+    set({ paper });
+    try {
+      localStorage.setItem("nodra-paper", paper ? "on" : "off");
+    } catch {}
+  },
+  openFolder: (folderId) => set({ folderId, view: "library", tag: null, sidebarOpen: false, panel: null }),
+  setTag: (tag) => set({ tag, view: "library", sidebarOpen: false, panel: null }),
   setDialog: (dialog, target = null) => set({ dialog, dialogTarget: target, feature: null }),
   setPanel: (panel) => set({ panel, sidebarOpen: false }),
   setQuery: (query) => set({ query }),

@@ -173,7 +173,17 @@ export type DrawingDoc = {
 };
 
 export type SheetDoc = DrawingDoc & { id: string; name: string };
-export type Book = { v: 2; sheets: SheetDoc[] };
+export type Task = { text: string; images: string[] };
+
+export type Book = { v: 2; sheets: SheetDoc[]; task?: Task };
+
+const normTask = (t: unknown): Task | undefined => {
+  if (!t || typeof t !== "object") return undefined;
+  const o = t as Partial<Task>;
+  const text = typeof o.text === "string" ? o.text : "";
+  const images = Array.isArray(o.images) ? o.images.filter((x): x is string => typeof x === "string") : [];
+  return text || images.length ? { text, images } : undefined;
+};
 
 export const FORMATS: Record<Format, [number, number]> = {
   A5: [148, 210],
@@ -281,7 +291,7 @@ export function parseBook(json: string | null | undefined): Book {
   try {
     const d = JSON.parse(json) as Partial<Book> & Partial<DrawingDoc>;
     if (d.v === 2 && Array.isArray(d.sheets) && d.sheets.length)
-      return { v: 2, sheets: d.sheets.map((x, i) => ({ ...normDoc(x), id: x.id || eid(), name: x.name || `Blatt ${i + 1}` })) };
+      return { v: 2, sheets: d.sheets.map((x, i) => ({ ...normDoc(x), id: x.id || eid(), name: x.name || `Blatt ${i + 1}` })), task: normTask(d.task) };
     return { v: 2, sheets: [newSheet(normDoc(d), "Blatt 1")] };
   } catch {
     return newBook();

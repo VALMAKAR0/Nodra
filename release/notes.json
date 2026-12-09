@@ -1,0 +1,20 @@
+[
+  {
+    "version": "0.11.0",
+    "date": "2026-12-09",
+    "notes": [
+      "Ordner wie bei Google Drive: verschachtelt, Seiten per Ziehen oder Menü hinein",
+      "Workspaces umbenennen, sortieren und löschen",
+      "Verlinkung mit [[Seite]], unter jeder Seite „Verlinkt von“",
+      "Tags unter dem Titel oder als #wort im Text, Filter in Seitenleiste und Bibliothek",
+      "Volltextsuche über Titel, Text und Tags, auch mit Strg+K",
+      "Bibliothek filtern und sortieren, Seiten archivieren",
+      "Weißes Blatt: Textseite wie Papier, auch im dunklen Design",
+      "Zeichnungen und andere Blöcke lassen sich löschen, Tippen daneben hebt die Auswahl auf",
+      "Mehr Abstand zur Statusleiste, zusätzlich einstellbar",
+      "Zeichnen: schmalere Leisten, Reiter „Aufgabe“ für Text und Fotos",
+      "Zeichnen: Abrundungen bleiben beim Radius ändern verbunden, Längen strecken die Kontur",
+      "Updates direkt in der App mit Patchnotes"
+    ]
+  }
+]

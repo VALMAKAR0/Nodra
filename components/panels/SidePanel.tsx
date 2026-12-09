@@ -25,7 +25,7 @@ function Shell({ title, icon, children }: { title: string; icon: React.ReactNode
       aria-label={title}
       className="fixed inset-0 z-40 flex flex-col bg-surface lg:static lg:inset-auto lg:z-auto lg:w-[360px] lg:shrink-0 lg:border-l lg:border-line"
     >
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4 pt-[env(safe-area-inset-top)]">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
         {icon}
         <h2 className="flex-1 text-sm font-semibold">{title}</h2>
         <button type="button" aria-label="Schließen" onClick={() => setPanel(null)} className={iconBtn}>
@@ -54,7 +54,7 @@ export function SidePanel() {
             ))}
           </div>
         </div>
-        <div className="flex gap-2 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex gap-2 border-t border-line p-3 pb-[max(0.75rem,var(--sab))]">
           <textarea
             rows={2}
             placeholder="Frag Claude etwas zu dieser Seite"

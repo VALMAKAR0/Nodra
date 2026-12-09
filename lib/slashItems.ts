@@ -1,6 +1,6 @@
 import {
   Heading1, Heading2, Heading3, Info, ImageIcon as Image, ListChecks, List, ListCollapse, ListOrdered, Minus, Network, Paperclip, PenLine,
-  Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, type LucideIcon,
+  Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, FileSymlink, type LucideIcon,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { applyType, type TypeId } from "@/lib/blocks";
@@ -56,6 +56,10 @@ export const slashItems: SlashItem[] = [
   {
     id: "table", title: "Tabelle", hint: "3 × 3 mit Kopfzeile", keywords: "tabelle table raster", icon: Table, group: "Einfügen",
     run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+  },
+  {
+    id: "pagelink", title: "Link zu Seite", hint: "Andere Seite verlinken", keywords: "link verlinken seite verweis wiki", icon: FileSymlink, group: "Einfügen",
+    run: (e) => e.chain().focus().insertContent("[[").run(),
   },
   { id: "image", title: "Bild", hint: "Aus Galerie oder Kamera", keywords: "bild foto image kamera galerie", icon: Image, group: "Einfügen", run: (e) => pickFiles(e, "image") },
   { id: "file", title: "Datei", hint: "Datei anhängen", keywords: "datei anhang pdf file", icon: Paperclip, group: "Einfügen", run: (e) => pickFiles(e, "file") },

@@ -365,7 +365,7 @@ export function ImageEditor() {
   const showCrop = tab === "crop" || tab === "rotate";
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Bild bearbeiten" className="fixed inset-0 z-[60] flex h-dvh flex-col bg-bg text-text">
+    <div role="dialog" aria-modal="true" aria-label="Bild bearbeiten" className="fixed inset-0 z-[60] flex h-dvh flex-col bg-bg pt-[var(--top-gap)] text-text">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
         <button type="button" aria-label="Abbrechen" onClick={close} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text">
           <X size={20} />
@@ -456,7 +456,7 @@ export function ImageEditor() {
         )}
       </div>
 
-      <div className="shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+      <div className="shrink-0 border-t border-line bg-surface pb-[var(--sab)]">
         <div role="tablist" aria-label="Werkzeug" className="flex border-b border-line">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button

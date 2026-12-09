@@ -17,15 +17,21 @@ import { LinkDialog } from "@/components/dialogs/LinkDialog";
 import { FormulaDialog } from "@/components/dialogs/FormulaDialog";
 import { ImageEditor } from "@/components/dialogs/ImageEditor";
 import { DrawingOverlay } from "@/components/draw/DrawingOverlay";
-import { EmptyTrashDialog, MoveDialog, NewWorkspaceDialog, RenameDialog } from "@/components/dialogs/PageDialogs";
+import { EmptyTrashDialog, FolderDialog, MoveDialog, NewWorkspaceDialog, RenameDialog, WorkspaceDialog } from "@/components/dialogs/PageDialogs";
 import { ensureSeed, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { usePwaSetup } from "@/lib/pwa";
+import { setupInsets } from "@/lib/insets";
+import { useUpdate } from "@/lib/update";
+import { usePageIndexSync } from "@/lib/pageIndex";
+import { backfillIndex } from "@/lib/indexer";
+import { UpdateBanner, UpdateDialog } from "@/components/UpdateUi";
 
 export function Shell() {
   const { view, dialog, theme, setTheme, setDialog, setSidebarCollapsed, setSpellcheck } = useUi();
   const { active } = useWorkspaces();
   usePwaSetup();
+  usePageIndexSync();
 
   useEffect(() => {
     const done = () => {
@@ -37,9 +43,18 @@ export function Shell() {
     void ensureSeed()
       .catch(() => {})
       .then(done)
-      .then(requestPersistentStorage);
+      .then(requestPersistentStorage)
+      .then(() => backfillIndex())
+      .catch(() => {});
     const safety = setTimeout(done, 4000);
     return () => clearTimeout(safety);
+  }, []);
+
+  useEffect(() => setupInsets(), []);
+
+  useEffect(() => {
+    const t = setTimeout(() => void useUpdate.getState().check(), 1500);
+    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
@@ -48,6 +63,7 @@ export function Shell() {
       if (saved === "light" || saved === "dark" || saved === "system") setTheme(saved);
       if (localStorage.getItem("nodra-sidebar") === "collapsed") setSidebarCollapsed(true);
       if (localStorage.getItem("nodra-spell") === "off") setSpellcheck(false);
+      if (localStorage.getItem("nodra-paper") === "on") useUi.getState().setPaper(true);
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -78,9 +94,10 @@ export function Shell() {
   }, [setDialog]);
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh overflow-hidden bg-surface pt-[var(--top-gap)]">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
+        <UpdateBanner />
         <Topbar />
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1">
@@ -97,6 +114,7 @@ export function Shell() {
 
       {dialog === "palette" && <CommandPalette />}
       {dialog === "settings" && <SettingsDialog />}
+      {dialog === "update" && <UpdateDialog />}
       {dialog === "export" && <ExportDialog />}
       {dialog === "import" && <ImportDialog />}
       {dialog === "share" && <ShareDialog />}
@@ -107,6 +125,8 @@ export function Shell() {
       <DrawingOverlay />
       {dialog === "move" && <MoveDialog />}
       {dialog === "newWorkspace" && <NewWorkspaceDialog />}
+      {dialog === "workspace" && <WorkspaceDialog />}
+      {dialog === "folder" && <FolderDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}
       <FeaturePopoverHost />
     </div>

@@ -1,4 +1,4 @@
-import { add, angN, angOf, curves, dist, dot, inLoops, intersect, lineLine, mul, nearestOnCurve, norm, perp, polar, sub, sweep, TAU, type Curve } from "./geom";
+import { add, angN, angOf, cross, curves, dist, dot, inLoops, intersect, lineLine, mul, nearestOnCurve, norm, perp, polar, sub, sweep, TAU, type Curve } from "./geom";
 import { entPrims, sheetXf, type Prim, type Xf } from "./render";
 import { textStrokes } from "./text";
 import { eid, isGeo, layerOf, type ArcEnt, type DrawingDoc, type Ent, type Geo, type LineEnt, type P } from "./types";
@@ -464,6 +464,10 @@ export function dimDrive(doc: DrawingDoc, dim: Extract<Ent, { t: "dim" }>, value
     if (!tgt || (tgt.t !== "circle" && tgt.t !== "arc")) return null;
     const r1 = value === null ? r0 : (dim.k === "d" ? value / 2 : value) * scl;
     if (r1 <= 1e-9) return null;
+    if (tgt.t === "arc" && value !== null && Math.abs(r1 - r0) > 1e-9) {
+      const rf = refillet(doc, tgt, r1);
+      if (Array.isArray(rf)) return { ents: rf, segs: [], pts: [], circles: [] };
+    }
     const k = r1 / r0;
     const na: P = [c[0] + (dim.a[0] - c[0]) * k, c[1] + (dim.a[1] - c[1]) * k];
     return { ents: [{ ...tgt, r: r1 }, { ...dim, a: na, b: na }], segs: [], pts: [], circles: [{ c, r: r1 }] };
@@ -513,4 +517,128 @@ export function dimDrive(doc: DrawingDoc, dim: Extract<Ent, { t: "dim" }>, value
   }
   out.push({ ...dim, ...(side === "b" ? { b: add(dim.b, d) } : { a: add(dim.a, d) }), ...(dim.k === "al" ? {} : {}) });
   return { ents: out, segs, pts, circles: [] };
+}
+
+const JOIN_TOL = 0.01;
+
+const arcEnds = (e: ArcEnt): [P, P] => [polar(e.c, e.r, e.a0), polar(e.c, e.r, e.a1)];
+
+/** Linien, die an den Enden einer Abrundung tangential anschließen */
+export function filletNeighbours(doc: DrawingDoc, arc: ArcEnt): [LineEnt, LineEnt] | null {
+  const ends = arcEnds(arc);
+  const found: LineEnt[] = [];
+  for (const P0 of ends) {
+    const rad = norm(sub(P0, arc.c));
+    const l = doc.ents.find(
+      (e): e is LineEnt =>
+        e.t === "line" &&
+        !found.includes(e) &&
+        (dist(e.a, P0) < JOIN_TOL || dist(e.b, P0) < JOIN_TOL) &&
+        Math.abs(dot(norm(sub(e.b, e.a)), rad)) < 1e-3,
+    );
+    if (!l) return null;
+    found.push(l);
+  }
+  return [found[0]!, found[1]!];
+}
+
+/** Radius einer Abrundung ändern: Bogen bleibt tangential an beiden Kanten, die Kanten werden gekürzt oder verlängert */
+export function refillet(doc: DrawingDoc, arc: ArcEnt, r: number): Ent[] | string | null {
+  const nb = filletNeighbours(doc, arc);
+  if (!nb) return null;
+  const [l1, l2] = nb;
+  const [P0, P1] = arcEnds(arc);
+  const farOf = (l: LineEnt, p: P) => (dist(l.a, p) < JOIN_TOL ? l.b : l.a);
+  const res = corner(l1, farOf(l1, P0), l2, farOf(l2, P1), r, "fillet");
+  if (typeof res === "string") return res;
+  const out = res.map((x) => (x.t === "arc" ? { ...arc, c: x.c, r: x.r, a0: x.a0, a1: x.a1 } : x));
+  // Maße, die am Bogen hängen, wandern mit
+  for (const e of doc.ents) {
+    if (e.t !== "dim" || (e.k !== "r" && e.k !== "d")) continue;
+    const c = e.c ?? e.a;
+    if (dist(c, arc.c) > JOIN_TOL || Math.abs(dist(c, e.a) - arc.r) > JOIN_TOL) continue;
+    const nc = (out.find((x) => x.id === arc.id) as ArcEnt).c;
+    const na = add(nc, mul(norm(sub(e.a, c)), r));
+    out.push({ ...e, ...(e.c ? { c: nc } : {}), a: na, b: e.k === "r" ? na : e.b });
+  }
+  return out;
+}
+
+type Move = { from: P; d: P };
+
+/**
+ * Länge oder Winkel einer Kante geändert: angeschlossene Kanten folgen.
+ * Bei reiner Längenänderung wird gestreckt wie in CAD: Kanten quer zur Bewegung wandern mit, parallele werden länger oder kürzer.
+ * Bei Winkeländerung ziehen nur die anschließenden Endpunkte nach.
+ */
+export function followConnected(doc: DrawingDoc, moves: Move[], skip: string, pinned: P[], stretch: boolean): Ent[] {
+  const near = (a: P, b: P) => dist(a, b) < JOIN_TOL;
+  const isPinned = (p: P) => pinned.some((q) => near(p, q));
+  const done = new Map<string, Ent>();
+  const queue: Move[] = moves.filter((m) => Math.hypot(m.d[0], m.d[1]) > 1e-9);
+  const all: Move[] = [...queue];
+  let guard = 0;
+  while (queue.length && guard++ < 500) {
+    const { from, d } = queue.shift()!;
+    const dn = norm(d);
+    for (const e0 of doc.ents) {
+      if (e0.id === skip) continue;
+      if (e0.t === "line") {
+        const e = (done.get(e0.id) as LineEnt | undefined) ?? e0;
+        const atA = near(e0.a, from);
+        const atB = near(e0.b, from);
+        if (!atA && !atB) continue;
+        if (done.has(e0.id)) {
+          // schon verschoben: nur noch den zweiten Endpunkt nachziehen, falls er noch am alten Ort liegt
+          if (atA && near(e.a, e0.a)) done.set(e0.id, { ...e, a: add(e.a, d) });
+          if (atB && near(e.b, e0.b)) done.set(e0.id, { ...e, b: add(e.b, d) });
+          continue;
+        }
+        const u = norm(sub(e0.b, e0.a));
+        const other = atA ? e0.b : e0.a;
+        const parallel = Math.abs(cross(u, dn)) < 1e-4;
+        if (!stretch || parallel || isPinned(other)) {
+          done.set(e0.id, atA ? { ...e0, a: add(e0.a, d) } : { ...e0, b: add(e0.b, d) });
+        } else {
+          done.set(e0.id, { ...e0, a: add(e0.a, d), b: add(e0.b, d) });
+          const m = { from: other, d };
+          queue.push(m);
+          all.push(m);
+        }
+      } else if (e0.t === "arc" && !done.has(e0.id)) {
+        const [P0, P1] = arcEnds(e0);
+        const at0 = near(P0, from);
+        const at1 = near(P1, from);
+        if (!at0 && !at1) continue;
+        const other = at0 ? P1 : P0;
+        if (!stretch || isPinned(other)) continue;
+        done.set(e0.id, { ...e0, c: add(e0.c, d) });
+        const m = { from: other, d };
+        queue.push(m);
+        all.push(m);
+      } else if (e0.t === "poly") {
+        if (!e0.pts.some((p) => near(p, from))) continue;
+        const e = (done.get(e0.id) as typeof e0 | undefined) ?? e0;
+        done.set(e0.id, { ...e, pts: e.pts.map((p, i) => (near(e0.pts[i]!, from) ? add(p, d) : p)) });
+      }
+    }
+  }
+  // Maße an bewegten Punkten nachziehen
+  for (const e of doc.ents) {
+    if (e.t !== "dim" || e.k === "ang" || e.k === "r" || e.k === "d") continue;
+    const ma = all.find((m) => near(m.from, e.a));
+    const mb = all.find((m) => near(m.from, e.b));
+    if (ma || mb) done.set(e.id, { ...e, a: ma ? add(e.a, ma.d) : e.a, b: mb ? add(e.b, mb.d) : e.b });
+  }
+  return [...done.values()];
+}
+
+/** Kanten, die an einem Punkt anschließen (für die Vorschau) */
+export function joinedSegs(doc: DrawingDoc, p: P, skip: string): [P, P][] {
+  const out: [P, P][] = [];
+  for (const e of doc.ents) {
+    if (e.id === skip) continue;
+    if (e.t === "line" && (dist(e.a, p) < JOIN_TOL || dist(e.b, p) < JOIN_TOL)) out.push([e.a, e.b]);
+  }
+  return out;
 }

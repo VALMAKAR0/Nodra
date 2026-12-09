@@ -12,6 +12,9 @@ import { ghostBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
 import { Logo } from "@/components/ui/Logo";
+import { APP_VERSION } from "@/lib/version";
+import { readTopExtra, setTopExtra, TOP_EXTRA } from "@/lib/insets";
+import { useUpdate } from "@/lib/update";
 
 const tabs: { id: SettingsTab; label: string }[] = [
   { id: "erscheinung", label: "Erscheinung" },
@@ -68,6 +71,57 @@ function SpellRow() {
   );
 }
 
+function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      className={"relative h-7 w-12 rounded-full transition-colors " + (on ? "bg-accent" : "bg-line")}
+    >
+      <span className={"absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all " + (on ? "left-[22px]" : "left-0.5")} />
+    </button>
+  );
+}
+
+function TopGapRow() {
+  const [v, setV] = useState(0);
+  useEffect(() => setV(readTopExtra()), []);
+  return (
+    <Row title="Abstand oben" desc="Mehr Platz unter der Statusleiste des Tablets, falls sie etwas verdeckt.">
+      <div className="flex rounded-md border border-line bg-bg p-0.5" role="radiogroup" aria-label="Abstand oben">
+        {TOP_EXTRA.map((px) => (
+          <button
+            key={px}
+            type="button"
+            role="radio"
+            aria-checked={v === px}
+            onClick={() => {
+              setTopExtra(px);
+              setV(px);
+            }}
+            className={"rounded px-2.5 py-1.5 text-sm " + (v === px ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}
+          >
+            {px === 0 ? "Auto" : `+${px}`}
+          </button>
+        ))}
+      </div>
+    </Row>
+  );
+}
+
+function PaperRow() {
+  const on = useUi((s) => s.paper);
+  const set = useUi((s) => s.setPaper);
+  return (
+    <Row title="Textseite als weißes Blatt" desc="Die Seite wird wie Papier dargestellt: weiß mit schwarzer Schrift, auch im dunklen Design.">
+      <Toggle on={on} label="Weißes Blatt" onClick={() => set(!on)} />
+    </Row>
+  );
+}
+
 function Erscheinung() {
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
@@ -94,6 +148,8 @@ function Erscheinung() {
           ))}
         </div>
       </Row>
+      <PaperRow />
+      <TopGapRow />
       <Row title="Akzentfarbe"><Select k="accentColor" value="Violett" /></Row>
       <Row title="Oberfläche" desc="Rundungen, Schatten und Dichte."><Select k="uiDetail" value="Standard" /></Row>
       <Row title="Animationen"><Select k="animations" value="Normal" /></Row>
@@ -106,6 +162,7 @@ function EditorTab() {
     <>
       <Row title="Schrift und Textbreite"><Select k="editorTypography" value="Inter, 16 px" /></Row>
       <SpellRow />
+      <PaperRow />
       <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften, ** für Fett."><span className="text-sm text-muted">Immer an</span></Row>
     </>
   );
@@ -185,6 +242,37 @@ function DatenTab() {
   );
 }
 
+function UpdateRow() {
+  const u = useUpdate();
+  const setDialog = useUi((s) => s.setDialog);
+  return (
+    <div className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-3">
+      <p className="min-w-0 text-sm">
+        {u.status === "checking"
+          ? "Suche nach Updates …"
+          : u.latest && u.newer
+            ? `Version ${u.latest.version} ist verfügbar.`
+            : u.status === "error"
+              ? "Update-Server nicht erreichbar."
+              : u.status === "off"
+                ? "Updates sind noch nicht eingerichtet."
+                : "Du hast die neueste Version."}
+      </p>
+      <div className="flex shrink-0 gap-2">
+        {u.latest && u.newer ? (
+          <button type="button" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => setDialog("update")}>
+            Ansehen
+          </button>
+        ) : (
+          <button type="button" className={ghostBtn + " !py-1.5 text-xs"} disabled={u.status === "checking" || u.status === "off"} onClick={() => void u.check(true)}>
+            Prüfen
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function UeberTab() {
   const entries = Object.entries(features) as [FeatureKey, (typeof features)[FeatureKey]][];
   return (
@@ -193,9 +281,10 @@ function UeberTab() {
         <Logo size={44} />
         <div>
           <p className="font-semibold">Nodra</p>
-          <p className="text-xs text-muted">Version 0.10.7, Seiten, Texte und Workspaces lokal gespeichert</p>
+          <p className="text-xs text-muted">Version {APP_VERSION}, alles lokal auf diesem Gerät gespeichert</p>
         </div>
       </div>
+      <UpdateRow />
       <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>
       <p className="mb-3 text-xs text-muted">Alles, was noch ein Platzhalter ist, nach Version sortiert.</p>
       <div className="space-y-2">

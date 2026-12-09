@@ -25,7 +25,7 @@ export const DrawingNode = Node.create({
     return ["div", HTMLAttributes];
   },
   addNodeView() {
-    return ({ node, getPos }) => {
+    return ({ node, getPos, editor }) => {
       const dom = document.createElement("div");
       dom.className = "nodra-drawing";
       dom.contentEditable = "false";
@@ -33,10 +33,20 @@ export const DrawingNode = Node.create({
       sheet.type = "button";
       sheet.className = "nodra-drawing-sheet";
       sheet.setAttribute("aria-label", "Zeichnung bearbeiten");
-      const hint = document.createElement("span");
-      hint.className = "nodra-drawing-hint";
-      hint.textContent = "Zum Bearbeiten antippen";
-      dom.append(sheet, hint);
+      const bar = document.createElement("div");
+      bar.className = "nodra-drawing-bar";
+      const mk = (label: string, text: string, cls: string) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = cls;
+        b.textContent = text;
+        b.setAttribute("aria-label", label);
+        bar.appendChild(b);
+        return b;
+      };
+      const editBtn = mk("Zeichnung bearbeiten", "Bearbeiten", "nodra-drawing-btn");
+      const delBtn = mk("Zeichnung entfernen", "Entfernen", "nodra-drawing-btn is-danger");
+      dom.append(sheet, bar);
       let data = "";
       const paint = (json: string) => {
         data = json;
@@ -53,9 +63,19 @@ export const DrawingNode = Node.create({
       };
       paint(node.attrs.data as string);
       let id = node.attrs.id as string | null;
-      sheet.addEventListener("click", () => {
+      const edit = () => {
         const pos = typeof getPos === "function" ? getPos() : undefined;
         if (typeof pos === "number" && id) useEditorStore.getState().setDrawEdit({ pos, id });
+      };
+      sheet.addEventListener("click", edit);
+      editBtn.addEventListener("click", edit);
+      delBtn.addEventListener("click", () => {
+        const pos = typeof getPos === "function" ? getPos() : undefined;
+        if (typeof pos !== "number" || !editor || editor.isDestroyed) return;
+        const n = editor.state.doc.nodeAt(pos);
+        if (!n || n.type.name !== "drawing") return;
+        editor.chain().focus().deleteRange({ from: pos, to: pos + n.nodeSize }).run();
+        editor.commands.blur();
       });
       return {
         dom,

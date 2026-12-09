@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: V0.10 (vorgezogen nach V0.4). Seiten, Workspaces, Favoriten, Papierkorb, Sortieren, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11 (V0.10 plus Knowledge Core aus V0.5 und Organisation aus V0.7). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -29,7 +29,19 @@ Neue Symbolform in `assets/glyph.svg.txt` (und `public/icon.svg`, `components/ui
 
 ## Neue Version ausliefern
 
-`VERSION` in `public/sw.js` bei jeder Version erhöhen, sonst behalten installierte Web-Apps alte Icons und Dateien im Offline-Speicher. Dazu `package.json`, `android/app/build.gradle` (`versionName`) und die Versionszeile in den Einstellungen.
+`VERSION` in `public/sw.js` bei jeder Version erhöhen, sonst behalten installierte Web-Apps alte Icons und Dateien im Offline-Speicher. Dazu `package.json` (und `package-lock.json`), `android/app/build.gradle` (`versionName`) und `lib/version.ts`. Die Patchnotes kommen oben in `release/notes.json`, sie erscheinen in der App auf der Update-Seite.
+
+## Updates in der App
+
+Beim Start fragt die Android-App `latest.json` im öffentlichen Repo `nodra-releases` ab. Ist die Version neuer, erscheint oben ein Hinweis. Antippen öffnet die Update-Seite mit Patchnotes und „Installieren“: Nodra lädt die APK und übergibt sie dem Android-Installer (eigenes kleines Capacitor-Plugin `NodraUpdatePlugin.java`). Klappt das nicht, öffnet „Im Browser laden“ den Download. Die Seiten bleiben beim Update erhalten.
+
+Einmal einrichten:
+1. Auf GitHub ein **öffentliches** Repo `nodra-releases` anlegen, mit README (damit es einen `main`-Zweig hat).
+2. Unter Settings → Developer settings → Fine-grained tokens einen Token anlegen: nur Repo `nodra-releases`, Berechtigung „Contents: Read and write“. Ablaufdatum so lang wie möglich.
+3. Im Nodra-Repo unter Settings → Secrets → Actions ein Secret `RELEASES_TOKEN` mit diesem Token anlegen.
+4. Pushen. Der Workflow legt bei jeder **neuen** Versionsnummer ein Release `v0.11.0` mit der APK an und schreibt `latest.json`. Gleiche Version zweimal: kein neues Release.
+
+Voraussetzungen: Die APK muss signiert sein (die vier Schlüssel-Secrets), sonst lässt Android das Update nicht über die alte App. Die erste Version mit Update-Funktion (0.11.0) muss einmal von Hand installiert werden. Android fragt beim ersten Update, ob Nodra Apps installieren darf.
 
 ## Normschrift
 
@@ -47,7 +59,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 09.12.2026 (0.10.7). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System) und, vorgezogen, V0.10 (Technisches Zeichnen) sind gebaut, Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“. V0.5 bis V0.9 sind noch offen. Der erste Prototyp wurde verworfen.
+**Stand:** 09.12.2026 (0.11.0). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System), vorgezogen V0.10 (Technisches Zeichnen) und mit 0.11 der Knowledge Core aus V0.5 sowie die Organisation aus V0.7 (Ordner, Archiv, Suche, Filter, Command Palette). Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“ (Abschnitt „Seit 0.11.0“). Offen sind Offline-Anzeige (V0.6), Seitenverlauf (V0.7), Freihand (V0.8) und Mindmaps (V0.9). Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -333,7 +345,7 @@ Noch nicht geprüft: Ziehen und Menü auf einem echten Tablet mit Finger und Sti
 
 ### V0.5 — Knowledge Core
 
-Interne Links (`[[Seite]]` oder `@Seite`), automatische Backlinks, Tags (`#schule`), Grundsuche (Titel, Text, Tags, Blöcke). Links werden explizit als `Page A → Page B` gespeichert (Basis für einen späteren Graph).
+Umgesetzt in 0.11 (siehe „Seit 0.11.0“ unter V0.10). Ursprünglicher Plan: Interne Links (`[[Seite]]` oder `@Seite`), automatische Backlinks, Tags (`#schule`), Grundsuche (Titel, Text, Tags, Blöcke). Links werden explizit als `Page A → Page B` gespeichert (Basis für einen späteren Graph).
 
 > **Daily Driver — Meilenstein.** Ab hier ist die App für dich persönlich nutzbar: Editor, Links, Tags, Suche. Bewusster Zwischenstopp, bevor Freihand, Mindmap und Zeichnen (aufwendig, aber eher Zusatz) drankommen.
 
@@ -466,6 +478,32 @@ Gebaut am 09.12.2026, vor V0.5 bis V0.9 vorgezogen. Getestet mit Maus und simuli
 - *Vorschau der Zahleneingabe:* Beim Tippen von Länge, Winkel, Breite, Höhe oder Radius unten zeigt das Blatt sofort, welche Linie entsteht.
 - *Behoben:* Prüfung auf Rechteck las über das Ende der Punktliste hinaus, die App stürzte beim Auswählen eines Rechtecks ab (vor Auslieferung gefunden).
 
+**Seit 0.11.0 (App, Schreiben, Organisation):**
+- *Statusleiste:* Die ganze App hält oben Abstand zur Statusleiste des Tablets. Nodra liest den Wert von Android (CSS `env()` und die Variable `--safe-area-inset-top`, die Capacitor 8 setzt). Meldet die WebView nichts, nimmt Nodra in der APK 28 px. Zusätzlich einstellbar unter Einstellungen → Erscheinung → „Abstand oben“ (Auto, +8 … +32). Unten genauso für die Navigationsleiste.
+- *Blöcke löschen:* Unter jeder Zeichnung stehen „Bearbeiten“ und „Entfernen“. Auf dem Tablet holt Antippen einer Zeichnung oder Datei auch den Block-Griff dorthin, „Löschen“ im Block-Menü geht damit für alle Blöcke.
+- *Auswahl aufheben:* Tippen neben das Blatt, auf den Rand oder unter den Text hebt die Auswahl eines Bildes, einer Zeichnung oder Datei auf.
+- *Weißes Blatt:* Einstellungen → Erscheinung oder Seitenmenü → „Weißes Blatt an“. Die Textseite wird weiß wie Papier mit schwarzer Schrift und Schatten, auch im dunklen Design.
+- *Workspaces bearbeiten:* im Workspace-Menü oben links. Umbenennen, Reihenfolge, löschen (mit Bestätigung, löscht alle Seiten und Ordner darin endgültig; der letzte Workspace bleibt).
+- *Ordner wie Google Drive:* beliebig verschachtelt, in der Seitenleiste als aufklappbarer Baum, in der Bibliothek als Kacheln mit Pfad oben. Seiten per Ziehen auf einen Ordner (Seitenleiste und Bibliothek, auf Touch lange drücken), per Menü „Verschieben“ (auch in einen anderen Workspace) oder direkt im Ordner neu anlegen. Ordner löschen legt die Seiten darin in den Papierkorb. Wiederhergestellte Seiten ohne Ordner landen oben.
+- *Verlinkung:* `[[` tippen, Seite wählen oder neu anlegen. Der Link zeigt immer den aktuellen Titel, gelöschte Seiten erscheinen durchgestrichen. Auch über den Link-Dialog und das Slash-Menü („Link zu Seite“). Unter jeder Seite „Verlinkt von“ mit allen Rückverweisen.
+- *Tags:* unter dem Titel mit „+ Tag“ (mit Vorschlägen) oder als `#wort` im Text (wird farbig). Seitenleiste zeigt alle Tags mit Anzahl, Antippen filtert die Bibliothek.
+- *Suche:* Volltext über Titel, Text und Tags, mit Treffer-Ausschnitt und Markierung, Filter nach Tag und Art, Sortierung. Strg+K sucht ebenso, `#` sucht Tags. Ältere Seiten bekommen ihren Suchtext beim ersten Start einmalig nachgetragen.
+- *Bibliothek:* Filter (Alle, Seiten, Zeichnungen) und Sortierung (zuletzt geändert, erstellt, Name, eigene Reihenfolge) funktionieren und bleiben gespeichert.
+- *Archiv:* Seiten archivieren und zurückholen. Archivierte Seiten verschwinden aus Listen, bleiben aber verlinkbar.
+- *Updates in der App:* siehe oben im README. Die Version steht klein unten in der Seitenleiste.
+
+**Seit 0.11.0 (Zeichnen):**
+- *Schmalere Leisten:* obere Leiste, Gruppenreiter, Werkzeugleiste und Statuszeile sind flacher (auf dem Tablet zusammen etwa 40 px weniger). Im Vollbild sitzen die Gruppenreiter ab 1180 px Breite in der oberen Leiste, dann bleiben über dem Blatt nur noch 101 px.
+- *Aufgabe:* Knopf „Aufgabe“ oben öffnet rechts ein Feld für Aufgabentext und Fotos vom Arbeitsblatt. Bild antippen zeigt es groß. Wird mit der Zeichnung gespeichert, ein Punkt am Knopf zeigt, dass es eine Aufgabe gibt.
+- *Abrundung bleibt verbunden:* Radius eines Bogens ändern, der zwischen zwei Linien sitzt, rundet neu ab: Der Bogen bleibt tangential, die Linien werden passend gekürzt oder verlängert. Gilt auch für „Maß ändert das Teil“ an R-Maßen. Ist der Radius zu groß für die Linien, kommt eine Meldung.
+- *Längen bleiben verbunden:* Länge einer Linie ändern streckt die Kontur wie in CAD: Kanten quer zur Bewegung wandern mit, parallele werden länger oder kürzer, Abrundungen wandern mit, Maße an den Punkten auch. Beim Winkel ziehen nur die anschließenden Endpunkte nach. Der feste Punkt (Anfang, Mitte, Ende) bleibt immer fest. Abschaltbar mit „Angeschlossene Kanten mitziehen“.
+
+Bewusst so gelöst: Ordner sind alphabetisch sortiert und lassen sich per Menü verschieben, nicht per Ziehen. Links zeigen auf Seiten-IDs, ein umbenannter Titel stimmt deshalb immer. Abrunden neu berechnen geht nur zwischen zwei Linien, nicht zwischen Linie und Bogen. Das Strecken arbeitet über Endpunkte, die auf 0,01 mm übereinanderliegen, Polylinien und Rechtecke ziehen nur den berührten Punkt mit.
+
+10 Registry-Einträge sind ersetzt, übrig sind 37.
+
+Noch nicht geprüft: Update-Installation in der echten APK (das Plugin ist gegen die Capacitor-Schnittstellen geprüft, aber hier nicht mit dem Android-SDK gebaut), Statusleisten-Abstand auf deinem Tablet, Ziehen in Ordner mit echtem Finger.
+
 **Ansichten benennen (Werkzeug „Benennen“, Taste B):** in eine Ansicht tippen, Bezeichnung wählen. Vorschläge: alle Schnitte der Zeichnung („Schnitt A–A“, noch nicht benutzte zuerst), Vorderansicht, Draufsicht, Seitenansichten, Rückansicht, Untersicht, Einzelheit. Die Ansicht wird aus zusammenhängenden Kanten erkannt, die Bezeichnung steht mittig darunter (5 mm hoch), unter den Maßen.
 
 **Stückliste:** Knopf in der Werkzeugleiste. Tabelle mit Pos., Menge, Benennung, Werkstoff, Maße L × B × D, Kopfzeile unten, sitzt bündig über dem Schriftfeld (180 mm breit) und lässt sich verschieben. Zu lange Einträge werden kleiner geschrieben und notfalls gekürzt.
@@ -550,6 +588,10 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 - Block-Griff: am Rand, auf Touch immer sichtbar, Antippen öffnet das Menü, Ziehen verschiebt.
 - Tablet muss immer funktionieren: Touch-Bedienung ist bei jeder Version Abnahmekriterium, nicht nur die Maus.
 - Life Planner ist komplett beendet.
+- Ordner wie Google Drive: verschachtelt, eigene Tabelle `folders`, Seite trägt `folder_id` (09.12.2026).
+- Updates über ein öffentliches Release-Repo `nodra-releases`, Hinweis in der App beim Start statt Systembenachrichtigung (09.12.2026).
+- Weißes Blatt ist eine Einstellung für die Textseite, unabhängig vom Design (09.12.2026).
+- Desktop: am PC läuft Nodra als PWA über Chrome/Edge. Ein echtes Desktop-Programm (Tauri) und Cloud-Sync kommen erst nach V1.0; Kandidat für Sync ist Supabase (kostenloser Tarif). Vorher als Brücke „Alle Daten sichern“ als Datei (09.12.2026, noch nicht bestätigt).
 
 ### Offene Entscheidungen
 
@@ -559,24 +601,14 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 
 ---
 
-### Anhang A — Feature-Registry (Stand V0.10)
+### Anhang A — Feature-Registry (Stand 0.11)
 
 Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Backlinks | Zeigt automatisch, welche anderen Seiten auf diese Seite verweisen. | V0.5 |
-| Tags | Seiten mit #Tags versehen und danach filtern. | V0.5 |
-| Interner Link | Mit [[Seitenname]] direkt auf eine andere Seite verlinken. | V0.5 |
-| Suche | Volltextsuche über Titel, Text, Tags und Blöcke. | V0.5 |
 | Offline-Modus | Die App funktioniert vollständig ohne Internetverbindung, die Anzeige zeigt den Status. | V0.6 |
-| Command Palette | Mit Strg+K Seiten öffnen, neue anlegen oder Aktionen ausführen. | V0.7 |
-| Suchfilter und Sortierung | Suchergebnisse nach Tag, Datum und Inhalt filtern und sortieren. | V0.7 |
-| Sortieren | Die Bibliothek nach Name, zuletzt geändert oder erstellt sortieren. | V0.7 |
-| Filtern | Die Bibliothek nach Tag und Inhalt filtern: Seiten, Freihand, Zeichnungen, Mindmaps. | V0.7 |
 | Seitenverlauf | Frühere Versionen einer Seite ansehen und wiederherstellen. | V0.7 |
-| Archivieren | Eine Seite ins Archiv legen: nicht gelöscht, aber aus dem Weg. | V0.7 |
-| Aus dem Archiv holen | Eine archivierte Seite wieder in die normale Liste legen. | V0.7 |
 | Freihand-Fläche | Eine Fläche in der Seite, auf der du mit Stift, Maus oder Finger zeichnest und schreibst. | V0.8 |
 | Neue Freihand-Seite | Eine Seite anlegen, die mit einer Freihand-Fläche beginnt. | V0.8 |
 | Freihand-Fläche einfügen | Eine Freihand-Fläche an dieser Stelle der Seite einfügen. | V0.8 |

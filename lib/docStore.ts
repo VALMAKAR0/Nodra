@@ -43,13 +43,20 @@ export async function loadDoc(pageId: string) {
   return { ydoc, hasStored: !!stored || !!stash };
 }
 
-export async function saveDoc(pageId: string, ydoc: Y.Doc, preview: string) {
+export type DocIndex = { text: string; links: string[]; htags: string[] };
+
+export async function saveDoc(pageId: string, ydoc: Y.Doc, preview: string, index?: DocIndex) {
   const t = Date.now();
   await db.transaction("rw", db.docs, db.pages, async () => {
     await db.docs.put({ page_id: pageId, update: Y.encodeStateAsUpdate(ydoc), updated_at: t });
     await db.pages.where("id").equals(pageId).modify((page) => {
       page.preview = preview;
       page.updated_at = t;
+      if (index) {
+        page.text = index.text;
+        page.links = index.links;
+        page.htags = index.htags;
+      }
       delete page.seed;
     });
   });

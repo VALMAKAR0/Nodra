@@ -27,7 +27,7 @@ export function Topbar() {
   const menuFor = usePageMenu();
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 pt-[env(safe-area-inset-top)] sm:px-4">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 sm:px-4">
       <button
         type="button"
         aria-label="Seitenleiste öffnen"

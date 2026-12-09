@@ -61,7 +61,7 @@ export function DrawingOverlay() {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] h-dvh" role="dialog" aria-modal="false" aria-label="Zeichnung bearbeiten">
+    <div className="fixed inset-0 z-[60] h-dvh bg-surface pt-[var(--top-gap)]" role="dialog" aria-modal="false" aria-label="Zeichnung bearbeiten">
       <DrawingEditor
         key={target.id}
         initial={initial}

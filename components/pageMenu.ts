@@ -1,14 +1,16 @@
 import { useCallback } from "react";
-import { Archive, Copy, Download, FolderInput, History, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, FileText, FolderInput, History, Pencil, Star, StarOff, Trash2 } from "lucide-react";
 import type { MenuItem } from "@/components/ui/Menu";
 import type { Page, PageKind } from "@/lib/db";
-import { duplicatePage, toggleFavorite } from "@/lib/actions";
+import { archivePage, duplicatePage, toggleFavorite } from "@/lib/actions";
 import { trashAndLeave } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 
 export function usePageMenu() {
   const setDialog = useUi((s) => s.setDialog);
   const setPanel = useUi((s) => s.setPanel);
+  const paper = useUi((s) => s.paper);
+  const setPaper = useUi((s) => s.setPaper);
 
   return useCallback(
     (page: Page, variant: "list" | "editor" = "list"): MenuItem[] => [
@@ -24,13 +26,24 @@ export function usePageMenu() {
         ? ([
             { label: "Exportieren", icon: Download, onSelect: () => setDialog("export") },
             { label: "Verlauf", icon: History, onSelect: () => setPanel("history") },
+            ...(page.kind === "text" ? [{ label: paper ? "Weißes Blatt aus" : "Weißes Blatt an", icon: FileText, onSelect: () => setPaper(!paper) }] : []),
           ] satisfies MenuItem[])
         : []),
-      { label: "Archivieren", icon: Archive, feature: "pageArchive" },
+      page.archived_at
+        ? { label: "Aus dem Archiv holen", icon: ArchiveRestore, onSelect: () => void archivePage(page.id, false) }
+        : {
+            label: "Archivieren",
+            icon: Archive,
+            onSelect: () => {
+              void archivePage(page.id, true);
+              const st = useUi.getState();
+              if (st.view === "editor" && st.pageId === page.id) st.setView("archive");
+            },
+          },
       { divider: true },
       { label: "Löschen", icon: Trash2, onSelect: () => void trashAndLeave(page.id), danger: true },
     ],
-    [setDialog, setPanel],
+    [setDialog, setPanel, paper, setPaper],
   );
 }
 

@@ -1,25 +1,18 @@
 "use client";
 
 import {
-  Archive, ChevronsUpDown, Home, PanelLeftClose, MoreHorizontal, Plus, Search, Settings, Sparkles, Trash2, X,
+  Archive, ChevronsUpDown, FolderPlus, Home, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
 } from "lucide-react";
-import {
-  DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
-} from "@dnd-kit/core";
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { tagList } from "@/lib/sampleData";
-import type { Page } from "@/lib/db";
-import { reorderPages, setActiveWorkspace } from "@/lib/actions";
+import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
-import { usePages, useWorkspaces } from "@/lib/hooks";
+import { useAllTags, useFolders, usePages, useWorkspaces } from "@/lib/hooks";
+import { APP_VERSION } from "@/lib/version";
 import { useUi } from "@/store/ui";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
-import { Planned } from "@/components/ui/Planned";
 import { Logo } from "@/components/ui/Logo";
 import { chip, iconBtn } from "@/components/ui/styles";
 import { KindIcon } from "@/components/kindIcon";
-import { usePageMenu } from "@/components/pageMenu";
+import { PageTree } from "@/components/PageTree";
 
 const navBtn =
   "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-text transition-colors hover:bg-surface2";
@@ -33,48 +26,13 @@ function SectionTitle({ children, actions }: { children: string; actions?: React
   );
 }
 
-function SortableRow({ page }: { page: Page }) {
-  const view = useUi((s) => s.view);
-  const pageId = useUi((s) => s.pageId);
-  const openPage = useUi((s) => s.openPage);
-  const menuFor = usePageMenu();
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: page.id });
-
-  return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      style={{ transform: CSS.Translate.toString(transform ? { ...transform, x: 0 } : null), transition }}
-      className={
-        "group flex touch-manipulation items-center rounded-md hover:bg-surface2 " +
-        (view === "editor" && pageId === page.id ? "bg-accent-soft text-accent " : "") +
-        (isDragging ? "relative z-10 bg-surface shadow-[var(--shadow)]" : "")
-      }
-    >
-      <button type="button" onClick={() => openPage(page.id, page.kind)} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm">
-        <KindIcon kind={page.kind} className="shrink-0 opacity-70" />
-        <span className="truncate">{page.title}</span>
-      </button>
-      <Menu
-        label="Seitenmenü"
-        className={iconBtn + " !h-7 !w-7 mr-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 aria-expanded:opacity-100"}
-        trigger={<MoreHorizontal size={15} />}
-        items={menuFor(page)}
-        align="right"
-      />
-    </div>
-  );
-}
-
 export function Sidebar() {
-  const { view, pageId, sidebarOpen, sidebarCollapsed, setSidebarOpen, setSidebarCollapsed, setView, openPage, setPanel, setDialog } = useUi();
+  const { view, pageId, sidebarOpen, sidebarCollapsed, setSidebarOpen, setSidebarCollapsed, setView, openPage, setPanel, setDialog, openFolder, setTag, tag } = useUi();
 
   const { workspaces, active: activeWs } = useWorkspaces();
   const pages = usePages();
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
-  );
+  const folders = useFolders();
+  const tags = useAllTags();
 
   const workspaceItems: MenuItem[] = [
     ...(workspaces ?? []).map((w): MenuItem => ({
@@ -82,21 +40,13 @@ export function Sidebar() {
       checked: w.id === activeWs?.id,
       onSelect: () => {
         void setActiveWorkspace(w.id);
-        setView("library");
+        openFolder(null);
       },
     })),
     { divider: true },
     { label: "Neuer Workspace", icon: Plus, onSelect: () => setDialog("newWorkspace") },
+    { label: "Workspaces bearbeiten", icon: Settings2, onSelect: () => setDialog("workspace") },
   ];
-
-  const onDragEnd = (e: DragEndEvent) => {
-    const { active, over } = e;
-    if (!pages || !over || active.id === over.id) return;
-    const from = pages.findIndex((p) => p.id === active.id);
-    const to = pages.findIndex((p) => p.id === over.id);
-    if (from < 0 || to < 0) return;
-    void reorderPages(arrayMove(pages, from, to).map((p) => p.id));
-  };
 
   const active = (v: string) => (view === v ? "!bg-accent-soft !text-accent font-medium" : "");
 
@@ -108,7 +58,7 @@ export function Sidebar() {
       <aside
         aria-label="Seitenleiste"
         className={
-          "fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-line bg-surface transition-transform duration-200 lg:static lg:translate-x-0 " +
+          "fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-line bg-surface pt-[var(--top-gap)] transition-transform duration-200 lg:static lg:translate-x-0 lg:pt-0 " +
           (sidebarOpen ? "translate-x-0" : "-translate-x-full") +
           (sidebarCollapsed ? " lg:hidden" : "")
         }
@@ -145,7 +95,7 @@ export function Sidebar() {
         </div>
 
         <nav className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          <button type="button" onClick={() => setView("library")} className={navBtn + " " + active("library")}>
+          <button type="button" onClick={() => openFolder(null)} className={navBtn + " " + active("library")}>
             <Home size={17} /> Startseite
           </button>
           <button type="button" onClick={() => setView("search")} className={navBtn + " " + active("search")}>
@@ -169,38 +119,61 @@ export function Sidebar() {
             <p className="px-2.5 py-1 text-xs text-muted">Seiten mit Stern erscheinen hier.</p>
           )}
 
-          <SectionTitle
-            actions={
-              <button
-                type="button"
-                aria-label="Neue Seite"
-                title="Neue Seite"
-                onClick={() => activeWs && void newPageAndOpen(activeWs.id)}
-                className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}
-              >
-                <Plus size={15} />
-              </button>
-            }
-          >
-            Seiten
-          </SectionTitle>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={(pages ?? []).map((p) => p.id)} strategy={verticalListSortingStrategy}>
-              {(pages ?? []).map((p) => (
-                <SortableRow key={p.id} page={p} />
-              ))}
-            </SortableContext>
-          </DndContext>
-          {pages?.length === 0 && <p className="px-2.5 py-1 text-xs text-muted">Noch keine Seiten.</p>}
+          {activeWs && (
+            <PageTree
+              pages={pages ?? []}
+              folders={folders ?? []}
+              workspaceId={activeWs.id}
+              header={
+                <SectionTitle
+                  actions={
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Neuer Ordner"
+                        title="Neuer Ordner"
+                        onClick={() => setDialog("folder", "new:root")}
+                        className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}
+                      >
+                        <FolderPlus size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Neue Seite"
+                        title="Neue Seite"
+                        onClick={() => void newPageAndOpen(activeWs.id, "text", "Neue Seite", null)}
+                        className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}
+                      >
+                        <Plus size={15} />
+                      </button>
+                    </>
+                  }
+                >
+                  Seiten
+                </SectionTitle>
+              }
+            />
+          )}
+          {pages?.length === 0 && !folders?.length && <p className="px-2.5 py-1 text-xs text-muted">Noch keine Seiten.</p>}
 
           <SectionTitle>Tags</SectionTitle>
-          <div className="flex flex-wrap gap-1.5 px-2.5">
-            {tagList.map((t) => (
-              <Planned key={t} k="tags" className={chip + " !px-2.5 !py-0.5"}>
-                # {t}
-              </Planned>
-            ))}
-          </div>
+          {tags.length ? (
+            <div className="flex flex-wrap gap-1.5 px-2.5">
+              {tags.slice(0, 30).map((t) => (
+                <button
+                  key={t.tag}
+                  type="button"
+                  aria-pressed={tag === t.tag}
+                  onClick={() => setTag(tag === t.tag ? null : t.tag)}
+                  className={chip + " !px-2.5 !py-0.5 [@media(pointer:coarse)]:!py-1.5 " + (tag === t.tag ? "!border-accent !bg-accent-soft !text-accent" : "")}
+                >
+                  #{t.tag} <span className="opacity-60">{t.n}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="px-2.5 py-1 text-xs text-muted">Tags vergibst du unter dem Seitentitel oder mit #wort im Text.</p>
+          )}
 
           <div className="mt-5 border-t border-line pt-3">
             <button type="button" onClick={() => setView("trash")} className={navBtn + " " + active("trash")}>
@@ -212,7 +185,7 @@ export function Sidebar() {
           </div>
         </nav>
 
-        <div className="flex gap-1 border-t border-line p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="flex gap-1 border-t border-line p-2 pb-1">
           <button type="button" onClick={() => setPanel("ai")} className={navBtn + " flex-1"}>
             <Sparkles size={17} className="text-accent" /> KI
           </button>
@@ -220,6 +193,17 @@ export function Sidebar() {
             <Settings size={17} /> Einstellungen
           </button>
         </div>
+        <button
+          type="button"
+          data-testid="app-version"
+          onClick={() => {
+            useUi.getState().setSettingsTab("ueber");
+            setDialog("settings");
+          }}
+          className="-mt-1 px-4 pb-[max(0.4rem,var(--sab))] text-left text-[10.5px] text-muted hover:text-text"
+        >
+          Nodra {APP_VERSION}
+        </button>
       </aside>
     </>
   );

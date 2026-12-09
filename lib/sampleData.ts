@@ -1,5 +1,3 @@
-export const tagList = ["Schule", "Tischlerei", "Projekt", "Idee", "Zeichnen", "Beispiel"];
-
 export const history = [
   { when: "Heute, 12:40", what: "Aktuelle Version" },
   { when: "Heute, 11:02", what: "Abschnitt „Verbindungen“ ergänzt" },

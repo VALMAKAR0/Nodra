@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, FilePlus2, Search, Settings, Sparkles, Tag, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, FilePlus2, FolderPlus, Hash, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
-import { usePages, useWorkspaces } from "@/lib/hooks";
+import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
+import { searchPages } from "@/components/views/SearchView";
 import { newPageAndOpen } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
@@ -12,7 +13,7 @@ import { KindIcon } from "@/components/kindIcon";
 type Command = { label: string; icon: LucideIcon; feature?: FeatureKey; run?: () => void };
 
 export function CommandPalette() {
-  const { setDialog, openPage, setView, setPanel } = useUi();
+  const { setDialog, openPage, setView, setPanel, setTag } = useUi();
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -28,14 +29,17 @@ export function CommandPalette() {
   const term = q.trim().toLowerCase();
   const { active } = useWorkspaces();
   const pages = usePages() ?? [];
-  const found = pages.filter((p) => p.title.toLowerCase().includes(term));
+  const found = term ? searchPages(pages, term).slice(0, 12).map((h) => h.page) : pages.slice(0, 8);
+  const tags = useAllTags();
+  const tagHits = term.startsWith("#") ? tags.filter((t) => t.tag.toLowerCase().includes(term.slice(1))) : [];
   const create = (title?: string) => {
     if (!active) return;
     void newPageAndOpen(active.id, "text", title);
   };
   const all: Command[] = [
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
-    { label: "Tag suchen", icon: Tag, feature: "tags" },
+    { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },
+    { label: "Volltextsuche", icon: Search, run: () => { setDialog(null); setView("search"); } },
     { label: "Claude fragen", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
     { label: "Einstellungen", icon: Settings, run: () => setDialog("settings") },
     { label: "Papierkorb", icon: Trash2, run: () => { setDialog(null); setView("trash"); } },
@@ -45,6 +49,7 @@ export function CommandPalette() {
   const exact = pages.some((p) => p.title.toLowerCase() === term);
   const commands = [
     ...(rawTerm && !exact ? [{ label: `Seite „${rawTerm}“ anlegen`, icon: FilePlus2, run: () => create(rawTerm) }] : []),
+    ...tagHits.map((t) => ({ label: `Tag #${t.tag} (${t.n})`, icon: Hash, run: () => { setDialog(null); setTag(t.tag); } })),
     ...all.filter((c) => c.label.toLowerCase().includes(term)),
   ];
 
@@ -63,13 +68,11 @@ export function CommandPalette() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && found[0]) openPage(found[0].id, found[0].kind);
             }}
-            placeholder="Seite suchen oder Befehl eingeben"
+            placeholder="Seite suchen, #tag oder Befehl"
             aria-label="Suchen oder Befehl"
             className="h-14 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
-          <Planned k="commandPalette" className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-            Vorschau
-          </Planned>
+          <kbd className="hidden rounded border border-line px-1.5 text-[11px] text-muted sm:inline">Esc</kbd>
         </div>
         <div className="scroll-thin max-h-[50vh] overflow-y-auto p-2">
           {found.length > 0 && (

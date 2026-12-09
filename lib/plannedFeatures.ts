@@ -15,23 +15,12 @@ export const features = {
 
   // V0.4 Block-System
 
-  // V0.5 Knowledge Core
-  backlinks: f("Backlinks", "Zeigt automatisch, welche anderen Seiten auf diese Seite verweisen.", "V0.5"),
-  tags: f("Tags", "Seiten mit #Tags versehen und danach filtern.", "V0.5"),
-  internalLink: f("Interner Link", "Mit [[Seitenname]] direkt auf eine andere Seite verlinken.", "V0.5"),
-  search: f("Suche", "Volltextsuche über Titel, Text, Tags und Blöcke.", "V0.5"),
 
   // V0.6 Offline
   offlineMode: f("Offline-Modus", "Die App funktioniert vollständig ohne Internetverbindung, die Anzeige zeigt den Status.", "V0.6"),
 
   // V0.7 Suche & Organisation
-  commandPalette: f("Command Palette", "Mit Strg+K Seiten öffnen, neue anlegen oder Aktionen ausführen.", "V0.7"),
-  searchFilter: f("Suchfilter und Sortierung", "Suchergebnisse nach Tag, Datum und Inhalt filtern und sortieren.", "V0.7"),
-  librarySort: f("Sortieren", "Die Bibliothek nach Name, zuletzt geändert oder erstellt sortieren.", "V0.7"),
-  libraryFilter: f("Filtern", "Die Bibliothek nach Tag und Inhalt filtern: Seiten, Freihand, Zeichnungen, Mindmaps.", "V0.7"),
   historyRestore: f("Seitenverlauf", "Frühere Versionen einer Seite ansehen und wiederherstellen.", "V0.7"),
-  pageArchive: f("Archivieren", "Eine Seite ins Archiv legen: nicht gelöscht, aber aus dem Weg.", "V0.7"),
-  archiveRestore: f("Aus dem Archiv holen", "Eine archivierte Seite wieder in die normale Liste legen.", "V0.7"),
 
   // V0.8 Freihand
   freehandBlock: f("Freihand-Fläche", "Eine Fläche in der Seite, auf der du mit Stift, Maus oder Finger zeichnest und schreibst.", "V0.8"),

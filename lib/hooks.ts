@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type Page, type Workspace } from "@/lib/db";
+import { db, type Folder, type Page, type Workspace } from "@/lib/db";
 
 export function useWorkspaces(): { workspaces: Workspace[] | undefined; active: Workspace | undefined } {
   const workspaces = useLiveQuery(async () => (await db.workspaces.orderBy("order").toArray()).filter((w) => !w.deleted_at), []);
@@ -16,7 +16,7 @@ export function usePages(): Page[] | undefined {
     async () => {
       if (!active) return [];
       const list = await db.pages.where("workspace_id").equals(active.id).toArray();
-      return list.filter((p) => !p.deleted_at).sort((a, b) => a.order - b.order);
+      return list.filter((p) => !p.deleted_at && !p.archived_at).sort((a, b) => a.order - b.order);
     },
     [active?.id],
   );
@@ -36,4 +36,57 @@ export function useTrashed(): Page[] | undefined {
 
 export function usePage(id: string | null): Page | undefined {
   return useLiveQuery(async () => (id ? db.pages.get(id) : undefined), [id]);
+}
+
+export function useFolders(): Folder[] | undefined {
+  const { active } = useWorkspaces();
+  return useLiveQuery(
+    async () => {
+      if (!active) return [];
+      const list = await db.folders.where("workspace_id").equals(active.id).toArray();
+      return list.filter((f) => !f.deleted_at).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+    },
+    [active?.id],
+  );
+}
+
+export function useArchived(): Page[] | undefined {
+  const { active } = useWorkspaces();
+  return useLiveQuery(
+    async () => {
+      if (!active) return [];
+      const list = await db.pages.where("workspace_id").equals(active.id).toArray();
+      return list.filter((p) => !p.deleted_at && p.archived_at).sort((a, b) => (b.archived_at ?? 0) - (a.archived_at ?? 0));
+    },
+    [active?.id],
+  );
+}
+
+export function useBacklinks(id: string | null): Page[] | undefined {
+  return useLiveQuery(
+    async () => {
+      if (!id) return [];
+      const list = await db.pages.where("links").equals(id).toArray();
+      return list.filter((p) => !p.deleted_at && p.id !== id).sort((a, b) => b.updated_at - a.updated_at);
+    },
+    [id],
+  );
+}
+
+export const pageTags = (p: Page) => {
+  const out: string[] = [];
+  for (const t of [...(p.tags ?? []), ...(p.htags ?? [])]) if (!out.some((x) => x.toLowerCase() === t.toLowerCase())) out.push(t);
+  return out;
+};
+
+export function useAllTags(): { tag: string; n: number }[] {
+  const pages = usePages();
+  const m = new Map<string, { tag: string; n: number }>();
+  for (const p of pages ?? []) for (const t of pageTags(p)) {
+    const k = t.toLowerCase();
+    const e = m.get(k);
+    if (e) e.n++;
+    else m.set(k, { tag: t, n: 1 });
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag, "de"));
 }

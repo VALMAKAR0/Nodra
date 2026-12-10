@@ -1,9 +1,37 @@
 {
-  "version": "0.11.2",
-  "build": 17,
-  "date": "2026-12-09",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.11.2/nodra-0.11.2.apk",
+  "version": "0.11.4",
+  "build": 18,
+  "date": "2026-12-10",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.11.4/nodra-0.11.4.apk",
   "history": [
+    {
+      "version": "0.11.4",
+      "date": "2026-12-10",
+      "notes": [
+        "Tags verwalten: umbenennen, zusammenführen, löschen, Farbe, Anzahl, Suchen und Sortieren",
+        "Umbenennen ändert auch die #wörter im Text, Formatierung bleibt",
+        "Tag-Farben in der Seitenleiste und unter dem Seitentitel, auch in der Sicherung",
+        "Zeichnen: „Maße ordnen“ legt Längenmaße nach DIN 406 in Reihen, kurze innen, Ketten zusammen",
+        "Zeichnen: Teil bemaßen und Maßkette rücken in die nächste freie Reihe statt übereinander",
+        "Zeichnen: doppelte Maße werden beim Ordnen gemeldet",
+        "Einführung für Zeichnen (12 Schritte) und Freihand (7 Schritte), Willkommensseite erklärt Freihand, Mindmaps und Verlauf"
+      ]
+    },
+    {
+      "version": "0.11.3",
+      "date": "2026-12-10",
+      "notes": [
+        "Freihand: Fläche in jeder Seite und eigene Freihand-Seiten, mit Stift, Marker, Radierer, Lasso, Formen, Farben, Hintergrund",
+        "Mindmaps: als Block oder eigene Seite, Knoten mit Seiten verlinken (zählt als Rückverweis), Layout beidseitig, nach rechts oder frei",
+        "Seitenverlauf: alle 10 Minuten ein Stand, Stand sichern, ansehen und wiederherstellen",
+        "Offline-Anzeige in der Statusleiste und Hinweis beim Verbindungswechsel",
+        "Zeichnen: Hinweise kleiner und nach Norm, Text mittig am Ende der Hinweislinie, an Kanten ohne Pfeil (einstellbar)",
+        "Zeichnen: Hinweise werden automatisch frei gelegt, Knopf „Hinweise ordnen“",
+        "Zeichnen: Dübel als Umriss mit Bohrung, Länge und Luft einstellbar, Mitte auf die Fuge",
+        "Zeichnen: Furnier nur mit Holzart, Dicke und Faserrichtung neben der Linie",
+        "Zeichnen: Seiten für Furnier und Kanten in einer Skizze einzeln antippen, auf dem Blatt orange markiert"
+      ]
+    },
     {
       "version": "0.11.2",
       "date": "2026-12-09",

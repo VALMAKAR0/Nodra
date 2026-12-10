@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight, Bold, Box, ChevronDown, ChevronUp, Circle, Code, Copy, Eraser, FileOutput, FlipHorizontal, Grid3x3, Heading1,
   Highlighter, Image as ImageIcon, Info, Italic, Lasso, Layers, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered,
   Magnet, Minus, Network, Paperclip, Pen, PenLine, Pilcrow, Palette, Quote, Redo2, RectangleHorizontal, Ruler,
   RulerDimensionLine, Scaling, Scissors, Shapes, Sigma, Slice, Spline, Square, SquareCode, Strikethrough, Table, Type,
-  Underline, Undo2, PanelsTopLeft, Waypoints,
+  Underline, Undo2, PanelsTopLeft, Waypoints, Hand,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Columns3, Crop, Download, FilePlus2, Heading2, Heading3, PencilRuler, Rows3, Trash2 } from "lucide-react";
+import { CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, PencilRuler, Rows3, Trash2 } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
@@ -20,12 +20,17 @@ import { openAttachment } from "@/lib/attachments";
 import { insertFiles } from "@/lib/insertFiles";
 import { calloutTypes } from "@/components/editor/extensions";
 import { insertDrawing, findDrawing } from "@/components/editor/drawingNode";
+import { insertFreehand } from "@/components/editor/freehandNode";
+import { insertMindmap } from "@/components/editor/mindmapNode";
+import { useFree } from "@/components/free/store";
+import { FREE_COLORS, FREE_SIZES, type FreeBg, type FreeTool } from "@/lib/free/types";
 import { newPageAndOpen } from "@/lib/uiActions";
 import { useWorkspaces } from "@/lib/hooks";
+import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
 
 function Group({ label, children, anchor }: { label: string; children: ReactNode; anchor?: string }) {
   return (
-    <div data-anchor={anchor} className="flex shrink-0 flex-col items-center justify-between gap-1 border-r border-line pr-3 last:border-0">
+    <div data-anchor={anchor} data-group={label} className="flex shrink-0 flex-col items-center justify-between gap-1 border-r border-line pr-3 last:border-0">
       <div className="flex items-center gap-0.5">{children}</div>
       <span className="text-[10px] font-medium uppercase tracking-wide text-muted">{label}</span>
     </div>
@@ -45,22 +50,6 @@ function Tool({ k, icon: Icon, label, text, active }: { k: FeatureKey; icon: Luc
     >
       <Icon size={text ? 18 : 17} />
       {text && <span className="text-[10px] leading-none">{text}</span>}
-    </Planned>
-  );
-}
-
-function Swatch({ color }: { color: string }) {
-  return (
-    <Planned k="penColor" label="Farbe" className="flex h-9 w-7 items-center justify-center rounded-md hover:bg-surface2">
-      <span className="h-4 w-4 rounded-full border border-line" style={{ background: color }} />
-    </Planned>
-  );
-}
-
-function Width({ w }: { w: number }) {
-  return (
-    <Planned k="penWidth" label="Strichstärke" className="flex h-9 w-8 items-center justify-center rounded-md hover:bg-surface2">
-      <span className="rounded-full bg-text" style={{ height: w, width: 18 }} />
     </Planned>
   );
 }
@@ -316,50 +305,92 @@ function Schreiben() {
         </Group>
       )}
       <Group label="Blöcke">
-        <Tool k="insertFreehand" icon={PenLine} label="Freihand-Fläche einfügen" />
-        <Tool k="insertMindmap" icon={Network} label="Mindmap einfügen" />
+        <Btn icon={PenLine} label="Freihand-Fläche einfügen" disabled={off} onClick={() => editor && insertFreehand(editor)} />
+        <Btn icon={Network} label="Mindmap einfügen" disabled={off} onClick={() => editor && insertMindmap(editor)} />
         <Btn icon={Ruler} label="Zeichenblatt einfügen" disabled={off} onClick={() => editor && insertDrawing(editor)} />
       </Group>
     </>
   );
 }
 
+const FREE_TOUR: TourStep[] = [
+  { title: "Freihand", text: "Freihand-Flächen liegen mitten im Text oder sind eine eigene Seite. Gezeichnet wird mit Stift, Finger oder Maus, die Fläche wächst nach unten mit." },
+  { sel: '[data-group="Werkzeuge"]', title: "Werkzeuge", text: "Stift mit Druckstärke, Marker (durchscheinend, zum Hervorheben), Radierer: über Striche wischen löscht sie ganz.\nAuswahl: frei umkreisen, dann verschieben, duplizieren oder löschen." },
+  { sel: '[data-group="Farbe"]', title: "Farbe und Stärke", text: "Eine Farbe antippen schaltet vom Radierer oder der Auswahl zurück auf den Stift. Daneben die Stärken." },
+  { sel: '[data-group="Formen"]', title: "Formen", text: "Linie, Pfeil, Rechteck, Kreis: ziehen. Mit gedrückter Umschalttaste werden Linien waagrecht oder senkrecht und Rechteck und Kreis gleichmäßig." },
+  { sel: '[data-group="Fläche"]', title: "Fläche", text: "Hintergrund leer, kariert, liniert oder gepunktet. Wer unten weiterzeichnet, bekommt automatisch Platz, „Mehr Platz unten“ gibt sofort welchen." },
+  { sel: '[data-group="Bearbeiten"]', title: "Finger und Handballen", text: "Freihand hat ein eigenes Rückgängig. „Finger zeichnet“ oder „Finger scrollt“: im zweiten Fall zeichnen nur Stift und Maus. Nach dem Stift werden Berührungen 0,7 s lang ignoriert, so stört der Handballen nicht." },
+  { sel: '[data-group="Einfügen"]', title: "Einfügen", text: "„Fläche“ setzt eine Freihand-Fläche an die Stelle im Text, „Neue Seite“ legt eine eigene Freihand-Seite an. Im Modus Schreiben ist die Fläche nur zum Ansehen, „Bearbeiten“ an der Fläche schaltet hierher." },
+];
+
 function Freihand() {
+  const f = useFree();
+  const [tour, setTour] = useState(false);
+  const [fresh] = useState(() => !tourDone("freihand"));
+  const api = f.api;
+  const editor = useEditorStore((s) => s.editor);
+  const pageId = useUi((s) => s.pageId);
+  const ws = useWorkspaces().active?.id;
+  const T = ({ t, icon, text }: { t: FreeTool; icon: LucideIcon; text: string }) => <Btn icon={icon} text={text} label={text} active={f.tool === t} onClick={() => f.set({ tool: t })} />;
   return (
     <>
       <Group label="Werkzeuge">
-        <Tool k="penTool" icon={Pen} label="Stift" text="Stift" active />
-        <Tool k="markerTool" icon={Highlighter} label="Marker" text="Marker" />
-        <Tool k="eraserTool" icon={Eraser} label="Radierer" text="Radierer" />
-        <Tool k="lassoTool" icon={Lasso} label="Auswahl (Lasso)" text="Auswahl" />
+        <T t="pen" icon={Pen} text="Stift" />
+        <T t="marker" icon={Highlighter} text="Marker" />
+        <T t="eraser" icon={Eraser} text="Radierer" />
+        <T t="lasso" icon={Lasso} text="Auswahl" />
       </Group>
       <Group label="Farbe">
-        {["#17171c", "#6d28d9", "#2563eb", "#16a34a", "#dc2626", "#f59e0b"].map((c) => (
-          <Swatch key={c} color={c} />
+        {FREE_COLORS.map((c) => (
+          <button key={c} type="button" aria-label={"Farbe " + c} aria-pressed={f.color === c} data-color={c} onMouseDown={(e) => e.preventDefault()} onClick={() => f.set({ color: c, tool: f.tool === "eraser" || f.tool === "lasso" ? "pen" : f.tool })} className={"flex h-9 w-7 items-center justify-center rounded-md hover:bg-surface2 [@media(pointer:coarse)]:h-11 " + (f.color === c ? "bg-accent-soft" : "")}>
+            <span className={"h-4 w-4 rounded-full border " + (f.color === c ? "border-accent ring-2 ring-accent/40" : "border-line")} style={{ background: c }} />
+          </button>
         ))}
       </Group>
       <Group label="Stärke">
-        <Width w={2} />
-        <Width w={4} />
-        <Width w={7} />
+        {FREE_SIZES.map((w) => (
+          <button key={w} type="button" aria-label={"Stärke " + w} aria-pressed={f.size === w} onMouseDown={(e) => e.preventDefault()} onClick={() => f.set({ size: w })} className={"flex h-9 w-8 items-center justify-center rounded-md hover:bg-surface2 [@media(pointer:coarse)]:h-11 " + (f.size === w ? "bg-accent-soft" : "")}>
+            <span className="rounded-full bg-text" style={{ height: Math.max(2, w / 1.4), width: 18 }} />
+          </button>
+        ))}
       </Group>
       <Group label="Formen">
-        <Tool k="shapes" icon={Minus} label="Linie" />
-        <Tool k="shapes" icon={ArrowUpRight} label="Pfeil" />
-        <Tool k="shapes" icon={Square} label="Rechteck" />
-        <Tool k="shapes" icon={Circle} label="Kreis" />
+        <Btn icon={Minus} label="Linie" active={f.tool === "line"} onClick={() => f.set({ tool: "line" })} />
+        <Btn icon={ArrowUpRight} label="Pfeil" active={f.tool === "arrow"} onClick={() => f.set({ tool: "arrow" })} />
+        <Btn icon={Square} label="Rechteck" active={f.tool === "rect"} onClick={() => f.set({ tool: "rect" })} />
+        <Btn icon={Circle} label="Kreis" active={f.tool === "ellipse"} onClick={() => f.set({ tool: "ellipse" })} />
       </Group>
       <Group label="Fläche">
-        <Tool k="canvasBackground" icon={Square} label="Leer" />
-        <Tool k="canvasBackground" icon={Grid3x3} label="Kariert" />
-        <Tool k="canvasBackground" icon={List} label="Liniert" />
-        <Tool k="canvasBackground" icon={Waypoints} label="Punkte" />
+        {(
+          [
+            ["leer", Square, "Leer"],
+            ["kariert", Grid3x3, "Kariert"],
+            ["liniert", List, "Liniert"],
+            ["punkte", Waypoints, "Punkte"],
+          ] as [FreeBg, LucideIcon, string][]
+        ).map(([b, I, l]) => (
+          <Btn key={b} icon={I} label={l} active={api?.bg === b} disabled={!api} onClick={() => api?.setBg(b)} />
+        ))}
+        <Btn icon={ChevronDown} label="Mehr Platz unten" disabled={!api} onClick={() => api?.grow()} />
       </Group>
       <Group label="Bearbeiten">
-        <Tool k="freehandUndo" icon={Undo2} label="Rückgängig" />
-        <Tool k="freehandUndo" icon={Redo2} label="Wiederholen" />
+        <Btn icon={Undo2} label="Rückgängig" disabled={!api?.canUndo} onClick={() => api?.undo()} />
+        <Btn icon={Redo2} label="Wiederholen" disabled={!api?.canRedo} onClick={() => api?.redo()} />
+        <Btn icon={Hand} text={f.finger ? "Finger zeichnet" : "Finger scrollt"} label="Mit dem Finger zeichnen oder scrollen" active={f.finger} onClick={() => f.set({ finger: !f.finger })} />
         <Tool k="handwritingToText" icon={Type} label="Handschrift in Text" />
       </Group>
+      <Group label="Einfügen">
+        <Btn icon={PenLine} text="Fläche" label="Freihand-Fläche einfügen" disabled={!editor} onClick={() => editor && insertFreehand(editor)} />
+        <Btn icon={FilePlus2} text="Neue Seite" label="Neue Freihand-Seite" disabled={!ws} onClick={() => ws && void newPageAndOpen(ws, "freehand", "Neue Freihand-Seite")} />
+      </Group>
+      <Group label="Hilfe">
+        <span className="relative">
+          <Btn icon={CircleHelp} text="Einführung" label="Einführung Freihand" onClick={() => setTour(true)} />
+          {fresh && !tour && !tourDone("freihand") && <span className="pointer-events-none absolute right-1 top-1 h-2 w-2 animate-pulse rounded-full bg-accent" />}
+        </span>
+      </Group>
+      {tour && <Tour id="freihand" steps={FREE_TOUR} onClose={() => setTour(false)} />}
+      {!pageId && <span />}
     </>
   );
 }

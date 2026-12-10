@@ -5,10 +5,10 @@ import type { FastEnt, FastKind, HatchPattern, P } from "./types";
 export type MatKind = "vollholz" | "platte" | "sonst";
 export type Side = 1 | 2 | 3; // 1 = oben bzw. rechts, 2 = unten bzw. links, 3 = beide
 /** len: „kurz“ = Ausschnitt ab der Kante (Länge aus Größen und Abstände), „ganz“ = ganze Länge */
-export type Coat = { t: "furnier" | "hpl" | "mfb"; art?: string; d?: number; side: Side; over?: boolean; len?: "kurz" | "ganz" };
+export type Coat = { t: "furnier" | "hpl" | "mfb"; art?: string; d?: number; side: Side; over?: boolean; len?: "kurz" | "ganz"; faser?: "laengs" | "quer"; note?: "parallel" | "hinweis" };
 export type EdgeKind = "anleimer" | "abs" | "furnier" | "melamin" | "hpl";
 /** pos: „innen“ = Kante liegt im gezeichneten Umriss, „aussen“ = an den Umriss angesetzt; draw: false = nur beschriften */
-export type Edge = { t: EdgeKind; art?: string; d?: number; ends: Side; pos?: "innen" | "aussen"; draw?: boolean };
+export type Edge = { t: EdgeKind; art?: string; d?: number; ends: Side; pos?: "innen" | "aussen"; draw?: boolean; label?: boolean };
 
 export const EDGE_D: Record<EdgeKind, number> = { anleimer: 5, abs: 2, furnier: 0.6, melamin: 0.4, hpl: 1 };
 export type Mat = {
@@ -69,6 +69,12 @@ export function coatLabel(c?: Coat): string {
   // Furnier: Dicke nur angeben, wenn sie von 0,5 mm abweicht
   const d = c.d && Math.abs(c.d - 0.5) > 1e-6 ? " " + n1(c.d) : "";
   return `Furnier ${c.art ?? "EI"}${d}${both}`;
+}
+
+/** Furnier-Angabe parallel zur Beschichtung: nur Holzart und Dicke (bzw. HPL und Dicke) */
+export function coatShort(c: Coat): string {
+  if (c.t === "hpl") return `HPL ${n1(c.d ?? 0.8)}`;
+  return `${c.art ?? "EI"} ${n1(c.d ?? 0.5)}`;
 }
 
 export function edgeLabel(e?: Edge): string {
@@ -212,17 +218,23 @@ export const FAST_SIZES: Record<FastKind, { d?: number[]; L?: number[] }> = {
   boden: { d: [5, 8] },
 };
 export const FAST_DEFAULT: Record<FastKind, Partial<FastEnt>> = {
-  duebel: { d: 8, L: 40, art: "BU", view: "achse" },
+  duebel: { d: 8, L: 40, art: "BU", view: "achse", draw: "umriss", luft: 1, place: "mitte" },
   schraube: { norm: "DIN 7997", d: 4, L: 30, drive: "Z", mat: "St", view: "achse" },
   nagel: { norm: "DIN 1151 A", d: 2.2, L: 45, mat: "St", view: "achse" },
-  flach: { nr: "20", L: 20, view: "achse" },
-  domino: { d: 8, L: 40, view: "achse" },
+  flach: { nr: "20", L: 20, view: "achse", draw: "umriss", luft: 1, place: "mitte" },
+  domino: { d: 8, L: 40, view: "achse", draw: "umriss", luft: 1, place: "mitte" },
   topf: { d: 35, L: 13, view: "bohrung" },
   exzenter: { d: 15, L: 13.5, view: "bohrung" },
   konfirmat: { d: 7, L: 50, view: "achse" },
   muffe: { d: 6, L: 13, view: "achse" },
   boden: { d: 5, L: 12, n: 1, sp: 32, view: "bohrung" },
 };
+/** Dübelartige Verbinder: als Umriss mit Bohrung zeichnen (Standard) */
+export const DOWEL_KINDS: FastKind[] = ["duebel", "domino", "flach"];
+export const isUmriss = (e: Pick<FastEnt, "kind" | "view" | "draw">) => e.view !== "bohrung" && DOWEL_KINDS.includes(e.kind) && e.draw !== "linie";
+/** Dicke des Umrisses im Schnitt: Dübel Ø, Domino Dicke, Flachdübel 4 mm */
+export const dowelThick = (e: Pick<FastEnt, "kind" | "d">) => (e.kind === "flach" ? 4 : (e.d ?? 8));
+
 /** Bohrungsdurchmesser im Bohrbild */
 export function fastHole(e: Pick<FastEnt, "kind" | "d" | "nr">): number {
   if (e.kind === "flach") return e.nr === "0" ? 4 : 4;

@@ -1,3 +1,4 @@
+import { mindLinks, parseMind } from "@/lib/mind/types";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -27,6 +28,7 @@ export function linksOf(doc: PMNode): string[] {
   const out = new Set<string>();
   doc.descendants((n) => {
     if (n.type.name === "pageLink" && n.attrs.id) out.add(n.attrs.id as string);
+    if (n.type.name === "mindmap") for (const id of mindLinks(parseMind(n.attrs.data as string))) out.add(id);
     return true;
   });
   return [...out];

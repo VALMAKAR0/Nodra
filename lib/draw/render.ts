@@ -1,7 +1,7 @@
 import { add, angN, angOf, arcPts, dist, dot, fmtNum, inLoops, mid, mul, norm, onArc, perp, polar, rot, sub, sweep, TAU } from "./geom";
 import { dashRuns, ISO_PATTERN } from "./dash";
 import { hatchLines } from "./hatch";
-import { coatLabel, EDGE_D, edgeLabel, fastHole, fastLabel, mainLabel, panelFrame, type Frame } from "./material";
+import { coatLabel, coatShort, dowelThick, EDGE_D, edgeLabel, fastHole, isUmriss, fastLabel, mainLabel, panelFrame, type Frame } from "./material";
 import { textStrokes, textWidth } from "./text";
 import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type FastEnt, type GrainEnt, type HatchEnt, type LeaderEnt, type PosEnt, type SurfEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
 
@@ -377,16 +377,43 @@ function cutBox(lines: P[][], c: P, ang: number, hw: number, hh: number): P[][] 
   return out;
 }
 
-function drawLeader(o: Out, sh: Sheet, A: P, B: P, s: string, end: "arrow" | "dot" | "none", dirX?: number, h?: number) {
+/** Hinweislinie: an Kante (Pfeil oder ohne), in Fläche (Punkt). Text mittig am Ende (ISO 128-22) oder auf einer Bezugslinie. */
+function drawLeader(o: Out, sh: Sheet, A: P, B: P, s: string, end: "arrow" | "dot" | "none", dirX?: number, h?: number, edge = true) {
   const W = widths(sh.group);
-  const th = h ?? sh.style.noteH;
+  const st = sh.style;
+  const th = h ?? st.noteH;
   const dir = dirX ?? (B[0] >= A[0] ? 1 : -1);
   const tw = textWidth(s, th);
-  const C: P = [B[0] + dir * (tw + 2), B[1]];
-  o.path([A, B, C], W.schmal);
-  if (end === "arrow") o.arrow(A, sub(A, B), sh.style.termLen);
-  if (end === "dot") o.path(arcPts(A, 0.6, 0, TAU, 0.02), 0.05, { closed: true, fill: true });
-  o.text(s, [Math.min(B[0], C[0]) + 1, B[1] + sh.style.noteGap], th, 0, "l");
+  const term = end === "arrow" && edge && st.edgeTerm === "none" ? "none" : end;
+  if (st.leadEnd === "linie") {
+    const C: P = [B[0] + dir * (tw + 2), B[1]];
+    o.path([A, B, C], W.schmal);
+    o.text(s, [Math.min(B[0], C[0]) + 1, B[1] + st.noteGap], th, 0, "l");
+  } else {
+    // kurzes waagrechtes Stück, Text mittig dahinter
+    const knee = Math.max(1, th * 0.6);
+    const K: P = [B[0] + dir * knee, B[1]];
+    o.path(dist(A, B) > 0.01 ? [A, B, K] : [B, K], W.schmal);
+    o.text(s, [K[0] + dir * st.noteGap, B[1]], th, 0, dir > 0 ? "l" : "r", "mid");
+  }
+  if (dist(A, B) > 0.01) {
+    if (term === "arrow") o.arrow(A, sub(A, B), st.termLen);
+    if (term === "dot") o.path(arcPts(A, 0.6, 0, TAU, 0.02), 0.05, { closed: true, fill: true });
+  }
+}
+
+/** Ausdehnung eines Hinweistexts ab dem Knickpunkt (Blatt-mm, y nach oben) */
+export function leaderBox(sh: Sheet, B: P, s: string, dir: number, h?: number): [number, number, number, number] {
+  const st = sh.style;
+  const th = h ?? st.noteH;
+  const tw = textWidth(s, th);
+  if (st.leadEnd === "linie") {
+    const x0 = dir > 0 ? B[0] : B[0] - tw - 2;
+    return [x0, B[1], x0 + tw + 2, B[1] + st.noteGap + th];
+  }
+  const knee = Math.max(1, th * 0.6) + st.noteGap;
+  const x0 = dir > 0 ? B[0] : B[0] - knee - tw;
+  return [x0, B[1] - th / 2, x0 + knee + tw, B[1] + th / 2];
 }
 
 function specialHatch(f: Frame, pat: "glas" | "daemm"): P[][] {
@@ -422,7 +449,7 @@ type HatchLayout = {
   f: Frame;
   at: (u: number, v: number) => P;
   main: { text: string; th: number; inside: boolean; c: P; A?: P; B?: P; dir: number };
-  coat?: { lines: [P, P][]; strips: { c: P; hw: number; hh: number }[]; A: P; B: P; dir: number; text: string };
+  coat?: { lines: [P, P][]; strips: { c: P; hw: number; hh: number }[]; A: P; B: P; dir: number; text: string; par?: { sg: number; u: number; text: string; faser: "laengs" | "quer" }[] };
   edges: { key: "e1" | "e2"; A: P; B: P; dir: number; text: string }[];
   /** gezeichnete Kanten: en Ende (+1/−1), dp Dicke auf dem Blatt, aussen angesetzt */
   edgeGeo: { en: number; dp: number; aussen: boolean; wood: boolean }[];
@@ -449,9 +476,21 @@ function hatchLayout(xf: Xf, sh: Sheet, e: HatchEnt): HatchLayout | null {
   const text = mainLabel(m);
   const mfb = m.coat?.t === "mfb";
   const dirOf = (A: P, B: P, d: number) => (Math.abs(B[0] - A[0]) > 0.5 ? Math.sign(B[0] - A[0]) : d);
+  const ed = m.edge;
+  const edgeGeo: HatchLayout["edgeGeo"] = [];
+  if (ed && ed.draw !== false) {
+    const dp = Math.max((ed.d ?? EDGE_D[ed.t]) * xf.s, ed.t === "anleimer" ? 0.8 : 0.7);
+    for (const en of ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1])
+      if (dp < f.len / 2) edgeGeo.push({ en, dp, aussen: ed.pos === "aussen", wood: ed.t === "anleimer" });
+  }
+  // Kurzzeichen in der Mitte der Platte ohne eingelassene Kanten
+  const cutL = edgeGeo.find((g) => g.en === -1 && !g.aussen)?.dp ?? 0;
+  const cutR = edgeGeo.find((g) => g.en === 1 && !g.aussen)?.dp ?? 0;
+  const uMid = (cutL - cutR) / 2;
+  const lenIn = f.len - cutL - cutR;
   let main: HatchLayout["main"];
   const thIn = Math.min(thMat, f.thick - (mfb ? 2.6 : 1.2));
-  const fitsIn = thIn >= 1.8 && textWidth(text, thIn) <= f.len - 4;
+  const fitsIn = thIn >= 1.4 && textWidth(text, thIn) <= lenIn - 4;
   if (lp.main) {
     const B = up(xf, lp.main);
     const inside = inLoops(B, loops) && fitsIn;
@@ -462,19 +501,12 @@ function hatchLayout(xf: Xf, sh: Sheet, e: HatchEnt): HatchLayout | null {
     }
   } else if (fitsIn) {
     const w = textWidth(text, thIn);
-    main = { text, th: thIn, inside: true, c: at(m.kind === "platte" && m.coat && !mfb ? -Math.min(hl * 0.4, w) : 0, 0), dir: 1 };
+    main = { text, th: thIn, inside: true, c: at(uMid, 0), dir: 1 };
   } else {
     const A = at(-hl * 0.35, 0);
     const dx = outDir(side);
     const B = add(at(-hl * 0.35, side * (ht + off6)), [3 * dx, 0]);
     main = { text, th: th0, inside: false, c: B, A, B, dir: dx };
-  }
-  const ed = m.edge;
-  const edgeGeo: HatchLayout["edgeGeo"] = [];
-  if (ed && ed.draw !== false) {
-    const dp = Math.max((ed.d ?? EDGE_D[ed.t]) * xf.s, ed.t === "anleimer" ? 0.8 : 0.7);
-    for (const en of ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1])
-      if (dp < f.len / 2) edgeGeo.push({ en, dp, aussen: ed.pos === "aussen", wood: ed.t === "anleimer" });
   }
   // äußeres Ende an einer Seite (mit angesetzter Kante)
   const outerU = (en: number) => en * hl + en * (edgeGeo.find((g) => g.en === en && g.aussen)?.dp ?? 0);
@@ -503,10 +535,13 @@ function hatchLayout(xf: Xf, sh: Sheet, e: HatchEnt): HatchLayout | null {
     const A = at(ua0, sg0 * (ht - off));
     const dx = outDir(sg0);
     const B = lp.coat ? up(xf, lp.coat) : add(at(ua0, sg0 * (ht + off6)), [3 * dx, 0]);
-    coat = { lines, strips, A, B, dir: lp.coat ? dirOf(A, B, dx) : dx, text: coatLabel(c) };
+    // Standard: Holzart und Dicke parallel neben der Beschichtung, mit Faserrichtung; verschoben oder gewählt: Hinweislinie
+    const parallel = !lp.coat && c.note !== "hinweis";
+    const Bg = parallel ? at(u0, sg0 * (ht + st.noteGap + th0 / 2)) : B;
+    coat = { lines, strips, A, B: Bg, dir: lp.coat ? dirOf(A, B, dx) : dx, text: parallel ? coatShort(c) : coatLabel(c), ...(parallel ? { par: sides.map((sg) => ({ sg, u: u0, text: coatShort(c), faser: c.faser ?? "laengs" })) } : {}) };
   }
   const edges: HatchLayout["edges"] = [];
-  if (ed) {
+  if (ed && (ed.draw === false || ed.label)) {
     const txt = edgeLabel(ed);
     const ends = ed.ends === 3 ? [1, -1] : [ed.ends === 1 ? 1 : -1];
     for (const en of ends) {
@@ -518,6 +553,47 @@ function hatchLayout(xf: Xf, sh: Sheet, e: HatchEnt): HatchLayout | null {
     }
   }
   return { f, at, main, coat, edges, edgeGeo };
+}
+
+/** Hinweise mit Hinweislinie, die automatisch platziert werden können (Blatt-mm, y nach oben) */
+export type LabelSlot = { key: string; A: P; text: string; th: number };
+
+export function labelSlots(e: Ent, sh: Sheet): LabelSlot[] {
+  const xf = sheetXf(sh);
+  if (e.t === "fast") {
+    const text = fastLabel(e);
+    const th = e.h ?? sh.style.noteH;
+    const A = up(xf, e.a);
+    if (e.view === "bohrung") {
+      const r = (fastHole(e) / 2) * xf.s;
+      return [{ key: "lp", A: add(A, [r * 0.7, r * 0.7]), text, th }];
+    }
+    const B = up(xf, e.b);
+    return [{ key: "lp", A: add(A, mul(sub(B, A), 0.3)), text, th }];
+  }
+  if (e.t !== "hatch" || !e.mat) return [];
+  const L = hatchLayout(xf, sh, { ...e, mat: { ...e.mat, lp: undefined } });
+  if (!L) return [];
+  const th = e.mat.h ?? sh.style.noteH;
+  const out: LabelSlot[] = [];
+  if (!L.main.inside && L.main.A) out.push({ key: "main", A: L.main.A, text: L.main.text, th: L.main.th });
+  if (L.coat && !L.coat.par) out.push({ key: "coat", A: L.coat.A, text: L.coat.text, th });
+  for (const x of L.edges) out.push({ key: x.key, A: x.A, text: x.text, th });
+  return out;
+}
+
+/** Kurzzeichen in der Fläche: Mitte, Richtung, Textbreite und Spielraum entlang der Platte (Blatt-mm, y nach oben) */
+export function insideLabel(e: Ent, sh: Sheet): { c: P; u: P; v: P; w: number; th: number; room: number } | null {
+  if (e.t !== "hatch" || !e.mat) return null;
+  const xf = sheetXf(sh);
+  const L = hatchLayout(xf, sh, { ...e, mat: { ...e.mat, lp: undefined } });
+  if (!L || !L.main.inside) return null;
+  const f = L.f;
+  const deg = readable(Math.atan2(f.u[1], f.u[0]));
+  const r = (deg * Math.PI) / 180;
+  const u: P = [Math.cos(r), Math.sin(r)];
+  const w = textWidth(L.main.text, L.main.th);
+  return { c: L.main.c, u, v: perp(u), w, th: L.main.th, room: Math.max(0, f.len - w - 4) };
 }
 
 /** Griffe für verschiebbare Werkstoff-Hinweise, in Modell-mm */
@@ -563,7 +639,7 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
     }
   };
   if (mn.inside) {
-    lines = cutBox(lines, mn.c, trad, w / 2 + 0.8, mn.th / 2 + 0.6);
+    lines = cutBox(lines, mn.c, trad, w / 2 + 1.2, mn.th / 2 + 0.9);
     o.text(mn.text, mn.c, mn.th, tdeg, "c", "mid");
     mfbLines(mn.c);
   } else if (mn.A && mn.B) {
@@ -585,7 +661,33 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
   if (L.coat) {
     for (const st of L.coat.strips) lines = cutBox(lines, st.c, angU, st.hw, st.hh);
     for (const ln of L.coat.lines) o.path(ln, W.schmal);
-    drawLeader(o, sh, L.coat.A, L.coat.B, L.coat.text, "none", L.coat.dir, m.h);
+    if (L.coat.par) {
+      const th = m.h ?? sh.style.noteH;
+      const deg = readable(angU);
+      const tr = (deg * Math.PI) / 180;
+      const tu: P = [Math.cos(tr), Math.sin(tr)];
+      for (const pc of L.coat.par) {
+        const tw = textWidth(pc.text, th);
+        const sym = pc.faser === "quer" ? th * 0.8 : th * 2.6;
+        const total = tw + 1.2 + sym;
+        // außen neben der Oberfläche, Mitte auf der Linie
+        const base = at(pc.u, pc.sg * (ht + sh.style.noteGap + th / 2));
+        const start = add(base, mul(tu, -total / 2));
+        o.text(pc.text, add(start, mul(tu, tw / 2)), th, deg, "c", "mid");
+        const sc = add(start, mul(tu, tw + 1.2 + sym / 2));
+        if (pc.faser === "quer") {
+          const r = th * 0.35;
+          o.path([add(sc, [-r, -r]), add(sc, [r, r])], W.schmal);
+          o.path([add(sc, [-r, r]), add(sc, [r, -r])], W.schmal);
+        } else {
+          const a = add(sc, mul(tu, -sym / 2));
+          const b = add(sc, mul(tu, sym / 2));
+          o.path([a, b], W.schmal);
+          o.arrow(b, tu, Math.min(1.6, sym / 3));
+          o.arrow(a, mul(tu, -1), Math.min(1.6, sym / 3));
+        }
+      }
+    } else drawLeader(o, sh, L.coat.A, L.coat.B, L.coat.text, "none", L.coat.dir, m.h);
   }
   for (const ln of lines) o.path(ln, W.schmal);
   // Mittellage bei Tischler- und Stäbchenplatte: Kreuz (Hirnholz) oder Pfeil (längs)
@@ -679,9 +781,23 @@ function renderFast(o: Out, xf: Xf, sh: Sheet, e: FastEnt) {
   }
   if (dist(A, B) < 0.05) return;
   const u = norm(sub(B, A));
-  o.path([sub(A, mul(u, st.fastPre)), B], W.schmal, { dash });
-  const M = mid(A, B);
-  // Hinweis standardmäßig außerhalb des Werkstücks: entgegen der Einschraubrichtung und seitlich
+  if (isUmriss(e)) {
+    // Dübel im Schnitt: Umriss (nicht geschnitten), Bohrung um die Luft länger, Mittellinie durchgehend
+    const r = (dowelThick(e) / 2) * xf.s;
+    const lu = Math.max(0, e.luft ?? 1) * xf.s;
+    const n = perp(u);
+    const A0 = sub(A, mul(u, lu));
+    const B0 = add(B, mul(u, lu));
+    o.path([add(A0, mul(n, r)), add(B0, mul(n, r)), sub(B0, mul(n, r)), sub(A0, mul(n, r))], W.breit, { closed: true });
+    if (lu > 0.05) {
+      o.path([add(A, mul(n, r)), sub(A, mul(n, r))], W.breit);
+      o.path([add(B, mul(n, r)), sub(B, mul(n, r))], W.breit);
+    }
+    const ov = st.fastPre;
+    o.path([sub(A0, mul(u, ov)), add(B0, mul(u, ov))], W.schmal, { dash });
+  } else o.path([sub(A, mul(u, st.fastPre)), B], W.schmal, { dash });
+  // Hinweislinie beginnt im ersten Drittel (nicht auf der Fuge), Text außerhalb
+  const M = add(A, mul(sub(B, A), 0.3));
   const Lp = fastLabelAt(xf, sh, e);
   drawLeader(o, sh, M, Lp, text, "none", Lp[0] >= M[0] ? 1 : -1, th);
 }
@@ -736,19 +852,9 @@ function renderGrain(o: Out, xf: Xf, sh: Sheet, e: GrainEnt) {
 }
 
 function renderLeader(o: Out, xf: Xf, sh: Sheet, e: LeaderEnt) {
-  const W = widths(sh.group);
-  const th = e.h ?? sh.style.noteH;
   const A = up(xf, e.a);
   const B = up(xf, e.b);
-  const dir = B[0] >= A[0] ? 1 : -1;
-  const tw = textWidth(e.s, th);
-  const C: P = [B[0] + dir * (tw + 2), B[1]];
-  o.path([A, B, C], W.schmal);
-  if (dist(A, B) > 0.01) {
-    if (e.end === "arrow") o.arrow(A, sub(A, B), sh.style.termLen);
-    else o.path(arcPts(A, 0.6, 0, TAU, 0.02), 0.05, { closed: true, fill: true });
-  }
-  o.text(e.s, [Math.min(B[0], C[0]) + 1, B[1] + sh.style.noteGap], th, 0, "l");
+  drawLeader(o, sh, A, B, e.s, e.end, B[0] >= A[0] ? 1 : -1, e.h, false);
 }
 
 export const BOM_ROW = 7;
@@ -800,6 +906,100 @@ function clipLine(p: P, d: P, W: number, H: number): [P, P] | null {
   }
   if (t0 > t1) return null;
   return [add(p, mul(d, t0)), add(p, mul(d, t1))];
+}
+
+/** Ausschnitt (Blatt-mm wie die Prims): Mitte, Richtung, halbe Länge und Breite */
+export type CutRect = { c: P; u: P; hl: number; hw: number };
+
+/** Bohrungen der Dübel als Ausschnitte für die Schraffur (Blattkoordinaten der Prims) */
+export function dowelCuts(doc: DrawingDoc): CutRect[] {
+  const xf = sheetXf(doc.sheet);
+  const out: CutRect[] = [];
+  for (const e of doc.ents) {
+    if (e.t !== "fast" || !isUmriss(e)) continue;
+    const A = toPaper(xf, e.a);
+    const B = toPaper(xf, e.b);
+    const L = dist(A, B);
+    if (L < 0.05) continue;
+    const lu = Math.max(0, e.luft ?? 1) * xf.s;
+    out.push({ c: mid(A, B), u: norm(sub(B, A)), hl: L / 2 + lu, hw: (dowelThick(e) / 2) * xf.s });
+  }
+  return out;
+}
+
+/** Teile der Prims innerhalb der Rechtecke entfernen */
+export function cutPrims(prims: Prim[], rects: CutRect[]): Prim[] {
+  if (!rects.length) return prims;
+  const out: Prim[] = [];
+  for (const p of prims) {
+    if (p.fill) {
+      out.push(p);
+      continue;
+    }
+    const a = p.pts;
+    const br = new Set(p.breaks ?? []);
+    let cur: number[] = [];
+    const flush = () => {
+      if (cur.length >= 4) out.push({ pts: cur, w: p.w });
+      cur = [];
+    };
+    const n = a.length / 2;
+    const segs = p.closed ? n : n - 1;
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % n;
+      if (br.has(j) && j !== 0) {
+        flush();
+        continue;
+      }
+      let parts: [number, number][] = [[0, 1]];
+      const P0: P = [a[2 * i]!, a[2 * i + 1]!];
+      const P1: P = [a[2 * j]!, a[2 * j + 1]!];
+      for (const r of rects) {
+        const v: P = [-r.u[1], r.u[0]];
+        const l0 = [dot(sub(P0, r.c), r.u), dot(sub(P0, r.c), v)];
+        const l1 = [dot(sub(P1, r.c), r.u), dot(sub(P1, r.c), v)];
+        let t0 = 0;
+        let t1 = 1;
+        let hit = true;
+        const clip = (p0: number, d: number, lo: number, hi: number) => {
+          if (Math.abs(d) < 1e-12) {
+            if (p0 < lo || p0 > hi) hit = false;
+            return;
+          }
+          let ta = (lo - p0) / d;
+          let tb = (hi - p0) / d;
+          if (ta > tb) [ta, tb] = [tb, ta];
+          t0 = Math.max(t0, ta);
+          t1 = Math.min(t1, tb);
+        };
+        clip(l0[0]!, l1[0]! - l0[0]!, -r.hl, r.hl);
+        clip(l0[1]!, l1[1]! - l0[1]!, -r.hw, r.hw);
+        if (!hit || t1 <= t0) continue;
+        parts = parts.flatMap(([s0, s1]) => {
+          const res: [number, number][] = [];
+          if (t0 > s0) res.push([s0, Math.min(s1, t0)]);
+          if (t1 < s1) res.push([Math.max(s0, t1), s1]);
+          return res.filter(([x, y]) => y - x > 1e-6);
+        });
+      }
+      const pt = (t: number) => [P0[0] + (P1[0] - P0[0]) * t, P0[1] + (P1[1] - P0[1]) * t];
+      for (let k = 0; k < parts.length; k++) {
+        const [s0, s1] = parts[k]!;
+        const q0 = pt(s0);
+        const q1 = pt(s1);
+        const last = cur.length ? [cur[cur.length - 2]!, cur[cur.length - 1]!] : null;
+        if (!last || Math.hypot(last[0]! - q0[0]!, last[1]! - q0[1]!) > 1e-6) {
+          flush();
+          cur.push(q0[0]!, q0[1]!);
+        }
+        cur.push(q1[0]!, q1[1]!);
+        if (s1 < 1 - 1e-6) flush();
+      }
+      if (!parts.length) flush();
+    }
+    flush();
+  }
+  return out;
 }
 
 export function entPrims(e: Ent, xf: Xf, sh: Sheet): Prim[] {
@@ -958,12 +1158,14 @@ const fit = (s: string, w: number, h: number) => (textWidth(s, fitH(s, w, h)) <=
 export function docPrims(doc: DrawingDoc, mode: "print" | "screen", sheetLabel = ""): { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] {
   const xf = sheetXf(doc.sheet);
   const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [{ layer: "frame", prims: frameLines(doc.sheet, sheetLabel) }];
+  const cuts = dowelCuts(doc);
   for (const e of doc.ents) {
     const ly = layerOf(e);
     const st = doc.layers[ly];
     if (!st.visible) continue;
     if (mode === "print" && !st.print) continue;
-    out.push({ layer: ly, id: e.id, prims: entPrims(e, xf, doc.sheet) });
+    const pr = entPrims(e, xf, doc.sheet);
+    out.push({ layer: ly, id: e.id, prims: e.t === "hatch" && cuts.length ? cutPrims(pr, cuts) : pr });
   }
   return out;
 }

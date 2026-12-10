@@ -15,6 +15,7 @@ export type BackupFile = {
   pages: Page[];
   docs: DocOut[];
   attachments: AttOut[];
+  tagColors?: Record<string, string>;
 };
 
 const bytesB64 = (u: Uint8Array) => blobToBase64(new Blob([u as BlobPart]));
@@ -42,6 +43,7 @@ export async function makeBackup(): Promise<{ blob: Blob; name: string; pages: n
     db.docs.toArray(),
     db.attachments.toArray(),
   ]);
+  const tagColors = (await db.meta.get("tagColors"))?.value;
   const out: BackupFile = {
     app: "nodra",
     format: 1,
@@ -54,6 +56,7 @@ export async function makeBackup(): Promise<{ blob: Blob; name: string; pages: n
     attachments: await Promise.all(
       atts.map(async ({ blob, original, ...rest }) => ({ ...rest, blob: await blobToBase64(blob), ...(original ? { original: await blobToBase64(original) } : {}) })),
     ),
+    ...(tagColors ? { tagColors: JSON.parse(tagColors) as Record<string, string> } : {}),
   };
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -80,10 +83,10 @@ const toDoc = (d: DocOut): Doc => ({ page_id: d.page_id, update: base64ToBytes(d
 
 // Zusammenführen: Neueres gewinnt, Seiteninhalte werden über Yjs verlustfrei vereint. Ersetzen: alles Lokale weg.
 export async function restoreBackup(data: BackupFile, mode: "merge" | "replace") {
-  const tables = [db.workspaces, db.folders, db.pages, db.docs, db.attachments, db.meta];
+  const tables = [db.workspaces, db.folders, db.pages, db.docs, db.attachments, db.meta, db.versions];
   await db.transaction("rw", tables, async () => {
     if (mode === "replace") {
-      await Promise.all([db.workspaces.clear(), db.folders.clear(), db.pages.clear(), db.docs.clear(), db.attachments.clear()]);
+      await Promise.all([db.workspaces.clear(), db.folders.clear(), db.pages.clear(), db.docs.clear(), db.attachments.clear(), db.versions.clear()]);
       await db.workspaces.bulkPut(data.workspaces);
       await db.folders.bulkPut(data.folders ?? []);
       await db.pages.bulkPut(data.pages);
@@ -91,6 +94,8 @@ export async function restoreBackup(data: BackupFile, mode: "merge" | "replace")
       await db.attachments.bulkPut(data.attachments.map(toAtt));
       const first = [...data.workspaces].filter((w) => !w.deleted_at).sort((a, b) => a.order - b.order)[0];
       if (first) await db.meta.put({ key: "activeWorkspace", value: first.id });
+      if (data.tagColors) await db.meta.put({ key: "tagColors", value: JSON.stringify(data.tagColors) });
+      else await db.meta.delete("tagColors");
       return;
     }
     const newer = async <T extends { id: string; updated_at: number }>(table: typeof db.pages | typeof db.workspaces | typeof db.folders, rows: T[]) => {
@@ -109,6 +114,15 @@ export async function restoreBackup(data: BackupFile, mode: "merge" | "replace")
       else await db.docs.put({ page_id: d.page_id, update: Y.mergeUpdates([cur.update, inc]), updated_at: Math.max(cur.updated_at, d.updated_at) });
     }
     for (const a of data.attachments) if (!(await db.attachments.get(a.id))) await db.attachments.put(toAtt(a));
+    if (data.tagColors) {
+      let cur: Record<string, string> = {};
+      try {
+        cur = JSON.parse((await db.meta.get("tagColors"))?.value ?? "{}") as Record<string, string>;
+      } catch {}
+      const next = { ...cur };
+      for (const [k, v] of Object.entries(data.tagColors)) if (!Object.keys(next).some((x) => x.toLowerCase() === k.toLowerCase())) next[k] = v;
+      await db.meta.put({ key: "tagColors", value: JSON.stringify(next) });
+    }
   });
 }
 

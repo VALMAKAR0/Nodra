@@ -38,6 +38,9 @@ export type Attachment = Base & { name: string; mime: string; size: number; blob
 
 export type Meta = { key: string; value: string };
 
+/** Gespeicherter Stand einer Seite (Seitenverlauf) */
+export type Version = { id: string; page_id: string; created_at: number; update: Uint8Array; words: number; preview: string; text?: string; reason: "auto" | "manual" | "restore" };
+
 class NodraDB extends Dexie {
   workspaces!: Table<Workspace, string>;
   pages!: Table<Page, string>;
@@ -45,6 +48,7 @@ class NodraDB extends Dexie {
   docs!: Table<Doc, string>;
   attachments!: Table<Attachment, string>;
   folders!: Table<Folder, string>;
+  versions!: Table<Version, string>;
 
   constructor() {
     super("nodra");
@@ -67,6 +71,7 @@ class NodraDB extends Dexie {
       );
     this.version(3).stores({ attachments: "id" });
     this.version(4).stores({ folders: "id, workspace_id", pages: "id, workspace_id, order, *links" });
+    this.version(5).stores({ versions: "id, page_id, created_at" });
   }
 }
 

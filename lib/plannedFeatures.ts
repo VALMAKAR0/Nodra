@@ -16,30 +16,10 @@ export const features = {
   // V0.4 Block-System
 
 
-  // V0.6 Offline
-  offlineMode: f("Offline-Modus", "Die App funktioniert vollständig ohne Internetverbindung, die Anzeige zeigt den Status.", "V0.6"),
-
-  // V0.7 Suche & Organisation
-  historyRestore: f("Seitenverlauf", "Frühere Versionen einer Seite ansehen und wiederherstellen.", "V0.7"),
 
   // V0.8 Freihand
-  freehandBlock: f("Freihand-Fläche", "Eine Fläche in der Seite, auf der du mit Stift, Maus oder Finger zeichnest und schreibst.", "V0.8"),
-  newFreehand: f("Neue Freihand-Seite", "Eine Seite anlegen, die mit einer Freihand-Fläche beginnt.", "V0.8"),
-  insertFreehand: f("Freihand-Fläche einfügen", "Eine Freihand-Fläche an dieser Stelle der Seite einfügen.", "V0.8"),
-  penTool: f("Stift", "Freihand schreiben und zeichnen.", "V0.8"),
-  markerTool: f("Marker", "Mit einem breiten, halbtransparenten Stift markieren.", "V0.8"),
-  eraserTool: f("Radierer", "Gezeichnete Striche entfernen.", "V0.8"),
-  lassoTool: f("Auswahl (Lasso)", "Gezeichnetes umranden, verschieben oder löschen.", "V0.8"),
-  penColor: f("Farbe", "Die Farbe von Stift und Marker wählen.", "V0.8"),
-  penWidth: f("Strichstärke", "Die Dicke von Stift und Marker einstellen.", "V0.8"),
-  shapes: f("Formen und Linien", "Linien, Pfeile, Rechtecke und Kreise sauber einfügen.", "V0.8"),
-  canvasBackground: f("Flächen-Hintergrund", "Hintergrund der Freihand-Fläche wählen: leer, kariert, liniert oder Punkte.", "V0.8"),
-  freehandUndo: f("Rückgängig und Wiederholen", "Striche zurücknehmen und wiederherstellen.", "V0.8"),
 
   // V0.9 Mindmaps
-  mindmapBlock: f("Mindmap-Block", "Eine Mindmap, deren Knoten direkt auf andere Seiten verweisen können.", "V0.9"),
-  newMindmap: f("Neue Mindmap", "Eine Seite anlegen, die mit einer Mindmap beginnt.", "V0.9"),
-  insertMindmap: f("Mindmap einfügen", "Eine Mindmap an dieser Stelle der Seite einfügen.", "V0.9"),
 
 
   // V0.11 Export / Import

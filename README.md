@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11.2 (V0.10 plus Knowledge Core aus V0.5 und Organisation aus V0.7). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11.4 (V0.2 bis V0.10 gebaut, offen sind Export/Import, KI und Anpassung). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 09.12.2026 (0.11.2). V0.1 (Design-Shell) und V0.2 (App Core) sind gebaut, V0.3 (Editor Core), V0.4 (Block-System), vorgezogen V0.10 (Technisches Zeichnen) und mit 0.11 der Knowledge Core aus V0.5 sowie die Organisation aus V0.7 (Ordner, Archiv, Suche, Filter, Command Palette). Zustand siehe „Status V0.1“ bis „Status V0.4“ und „Status V0.10“ (Abschnitt „Seit 0.11.0“). Offen sind Offline-Anzeige (V0.6), Seitenverlauf (V0.7), Freihand (V0.8) und Mindmaps (V0.9). Der erste Prototyp wurde verworfen.
+**Stand:** 10.12.2026 (0.11.4). V0.1 bis V0.10 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9) und vorgezogen das technische Zeichnen (V0.10). Zustand siehe „Status“ unter jeder Version. Offen sind Export/Import (V0.11), Claude (V0.12) und Anpassung (V0.13). Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -349,9 +349,25 @@ Umgesetzt in 0.11 (siehe „Seit 0.11.0“ unter V0.10). Ursprünglicher Plan: I
 
 Die App funktioniert komplett ohne Internet. Y.Doc lokal, später an einen Sync-Server anbindbar.
 
+#### Status V0.6
+
+Gebaut am 10.12.2026 (0.11.3). Offline lief Nodra schon seit V0.2 (Service Worker, Daten in IndexedDB, APK mit allen Dateien). Neu ist die Anzeige:
+- Statusleiste unten rechts: „Online“ oder „Offline“ (orange). Antippen erklärt, was ohne Netz geht (alles außer Update-Suche und später KI) und ob die App ohne Netz startet: in der APK immer, im Browser sobald der Service Worker die App gespeichert hat.
+- Bricht die Verbindung weg oder kommt zurück, erscheint unten kurz ein Hinweis.
+- Grundlage ist `navigator.onLine` mit den Ereignissen `online`/`offline` (`lib/online.ts`). Das meldet nur, ob ein Netz da ist, nicht ob das Internet wirklich erreichbar ist (z. B. WLAN ohne Internet zählt als online).
+
 ### V0.7 — Suche & Organisation
 
 Bibliothek als Startseite mit Karten- und Listenansicht und Vorschau-Miniaturen, globale Suche mit Filtern, Suche innerhalb einer Seite, Tag-Filter, zuletzt geöffnet/geändert, Sortierung, Archivieren, Seitenhistorie, Command Palette (`Strg+K`: neue Seite, Seite suchen, Einstellungen, zuletzt geöffnet, Tag suchen, KI fragen). Favoriten und Papierkorb gibt es seit V0.2.
+
+#### Status V0.7
+
+Organisation, Suche, Filter und Archiv kamen mit 0.11.0 (siehe „Seit 0.11.0“). Der Seitenverlauf folgte am 10.12.2026 (0.11.3):
+- Neue Dexie-Tabelle `versions` (Datenbank Version 5): kompletter Yjs-Stand der Seite, Wortzahl, Vorschau und Suchtext.
+- Beim Speichern legt Nodra höchstens alle 10 Minuten einen Stand an, nur wenn sich etwas geändert hat; der erste entsteht 10 Minuten nach dem ersten Speichern. Je Seite bleiben die letzten 60.
+- Seitenmenü → „Verlauf“: Liste nach Zeit mit Wortzahl und Unterschied zu jetzt, Antippen zeigt den Text, „Wiederherstellen“ fragt nach. Vorher wird der jetzige Stand gesichert („vor Wiederherstellen“), Wiederherstellen ist damit selbst umkehrbar. „Stand jetzt sichern“ legt sofort einen an.
+- Wiederherstellen ersetzt den Inhalt im laufenden Yjs-Dokument (kein zweites Dokument), damit bleibt es sync-fähig. Gilt für Text-, Zeichnungs-, Freihand- und Mindmap-Seiten.
+- Aufräumen von Anhängen berücksichtigt alte Stände, Bilder in früheren Versionen bleiben erhalten. Endgültiges Löschen einer Seite löscht ihre Stände mit. Die Sicherungsdatei (`.nodra`) nimmt den Verlauf nicht mit.
 
 ### V0.8 — Freihand
 
@@ -361,9 +377,32 @@ Das Whiteboard (unendliche Leinwand mit Sticky Notes, Ebenen und Gruppieren) ist
 
 **Engine:** entschieden am 09.12.2026 mit V0.10: eigene SVG-Engine (`lib/draw`), kein tldraw. Freihand setzt darauf auf (Ansicht, Zoom/Pan, Pinch, Pointer Events, Export), Strichglättung zum Beispiel mit perfect-freehand.
 
+#### Status V0.8
+
+Gebaut am 10.12.2026 (0.11.3):
+- **Freihand-Fläche als Block:** per „/freihand“, Knopf „Freihand“ unter der Seite oder im Freihand-Menü. Gezeichnet wird direkt in der Seite, sobald oben „Freihand“ gewählt ist (der Rahmen leuchtet violett). In „Schreiben“ steht unter der Fläche „Zeichnen“ und „Entfernen“.
+- **Freihand-Seite:** „Neu“ → „Freihand-Seite“ oder im Freihand-Menü. Eine große Fläche, mit Vorschau-Miniatur in der Bibliothek. Filter „Freihand“ in der Bibliothek.
+- **Werkzeuge (Freihand-Menü):** Stift (druckempfindlich mit Stift, sonst simuliert), Marker (breit, halbtransparent), Radierer (löscht ganze Striche, auch bei schnellem Wischen), Auswahl (Lasso, dann verschieben, duplizieren, löschen), Linie, Pfeil, Rechteck, Kreis (Umschalt: gerade, Quadrat, Kreis), sechs Farben, drei Stärken, Hintergrund leer, kariert, liniert, Punkte, „Mehr Platz unten“, Rückgängig und Wiederholen je Fläche.
+- **Finger:** „Finger zeichnet“ (Standard) oder „Finger scrollt“, dann zeichnen nur Stift und Maus. Handballen werden ignoriert, solange der Stift aktiv war (0,7 s).
+- **Technik:** Striche werden mit `perfect-freehand` (MIT, kostenlos) geglättet und als SVG-Pfad gezeichnet. Daten als JSON (`{ v, h, bg, items }`, logische Breite 800) im Attribut des Blocks bzw. im Element „freehand“ der Seite. Änderungen der Fläche gehen nicht in den Rückgängig-Verlauf des Textes, die Fläche hat einen eigenen. Die Fläche wächst automatisch, wenn man nahe am unteren Rand zeichnet. Werkzeug, Farbe, Stärke und Finger-Einstellung bleiben gespeichert.
+
+Bewusst so gelöst: Die Fläche ist immer so breit wie die Seite, Zoom und Verschieben innerhalb der Fläche gibt es nicht (die Seite scrollt). Der Radierer löscht ganze Striche, nicht Teile davon. Handschrift in Text bleibt Platzhalter.
+
 ### V0.9 — Mindmaps
 
 Mindmap-Block, dessen Knoten direkt auf Seiten (`[[Formeln]]`) zeigen können. Die Mindmap ist mit dem Knowledge-System verbunden, nicht nur eine Zeichnung.
+
+#### Status V0.9
+
+Gebaut am 10.12.2026 (0.11.3):
+- **Als Block** („/mindmap“, Knopf unter der Seite, Schreiben-Menü) und **als Seite** („Neu“ → „Mindmap“). Neue Mindmaps starten mit dem Thema und zwei Ideen.
+- **Bearbeiten:** Knoten antippen wählt ihn, oben erscheinen Kind, Daneben, Text, Seite, Farbe, Zuklappen, Löschen. Tastatur: Tab Kind, Enter daneben, F2 oder doppelt antippen Text, Entf löschen, Strg+Z/Umschalt+Strg+Z. Der gewählte Knoten bleibt im Bild.
+- **Layout:** beidseitig (Standard), nach rechts oder frei. Einen Knoten ziehen schaltet auf frei und nimmt seine Unterknoten mit. Hauptäste bekommen eigene Farben, jeder Knoten kann eine feste haben.
+- **Verlinken:** „Seite“ öffnet eine Suche, der Knoten zeigt danach ein Link-Zeichen und ohne eigenen Text den aktuellen Seitentitel. „Öffnen“ springt hin. Verlinkte Seiten zählen als Verlinkung, unter der Zielseite erscheint die Mindmap bei „Verlinkt von“. Knotentexte sind durchsuchbar.
+- **Ansicht:** Hintergrund verschieben, Strg+Mausrad oder zwei Finger zoomen, „Einpassen“, Vollbild (Zurück-Geste beendet es).
+- **Technik:** JSON (`{ v, nodes, layout, h }`) im Block-Attribut bzw. im Element „mindmap“ der Seite, eigener Rückgängig-Verlauf, Layout in `lib/mind/types.ts`.
+
+Bewusst so gelöst: Knoten haben eine Zeile Text (lange Texte werden gekürzt angezeigt). Kein Export der Mindmap als Bild (kommt mit V0.11). „Notiz zu Mindmap“ bleibt KI (V0.12).
 
 ### V0.10 — Technisches Zeichnen
 
@@ -482,7 +521,7 @@ Gebaut am 09.12.2026, vor V0.5 bis V0.9 vorgezogen. Getestet mit Maus und simuli
 - *Workspaces bearbeiten:* im Workspace-Menü oben links. Umbenennen, Reihenfolge, löschen (mit Bestätigung, löscht alle Seiten und Ordner darin endgültig; der letzte Workspace bleibt).
 - *Ordner wie Google Drive:* beliebig verschachtelt, in der Seitenleiste als aufklappbarer Baum, in der Bibliothek als Kacheln mit Pfad oben. Seiten per Ziehen auf einen Ordner (Seitenleiste und Bibliothek, auf Touch lange drücken), per Menü „Verschieben“ (auch in einen anderen Workspace) oder direkt im Ordner neu anlegen. Ordner löschen legt die Seiten darin in den Papierkorb. Wiederhergestellte Seiten ohne Ordner landen oben.
 - *Verlinkung:* `[[` tippen, Seite wählen oder neu anlegen. Der Link zeigt immer den aktuellen Titel, gelöschte Seiten erscheinen durchgestrichen. Auch über den Link-Dialog und das Slash-Menü („Link zu Seite“). Unter jeder Seite „Verlinkt von“ mit allen Rückverweisen.
-- *Tags:* unter dem Titel mit „+ Tag“ (mit Vorschlägen) oder als `#wort` im Text (wird farbig). Seitenleiste zeigt alle Tags mit Anzahl, Antippen filtert die Bibliothek.
+- *Tags:* unter dem Titel mit „+ Tag“ (mit Vorschlägen) oder als `#wort` im Text (wird farbig). Seitenleiste zeigt alle Tags mit Anzahl, Antippen filtert die Bibliothek. Verwalten seit 0.11.4, siehe unten.
 - *Suche:* Volltext über Titel, Text und Tags, mit Treffer-Ausschnitt und Markierung, Filter nach Tag und Art, Sortierung. Strg+K sucht ebenso, `#` sucht Tags. Ältere Seiten bekommen ihren Suchtext beim ersten Start einmalig nachgetragen.
 - *Bibliothek:* Filter (Alle, Seiten, Zeichnungen) und Sortierung (zuletzt geändert, erstellt, Name, eigene Reihenfolge) funktionieren und bleiben gespeichert.
 - *Archiv:* Seiten archivieren und zurückholen. Archivierte Seiten verschwinden aus Listen, bleiben aber verlinkbar.
@@ -528,6 +567,29 @@ Noch nicht geprüft: Speichern unter „Dokumente/Nodra“ und Teilen in der ech
 Bewusst so gelöst: Verbinden und Teilen greifen nur bei Linien (nicht bei Polylinien) und nur bei gleicher Linienart. Bestehende Zeichnungen werden beim Öffnen nicht umgebaut, erst wenn an einer Stelle etwas geändert wird. Eine Kante „im Umriss“ verkürzt die Platte nicht, die Platte geht bis zur Trennlinie.
 
 Noch nicht geprüft: Zurück-Geste in der echten APK (im Browser über `window.__nodraBack()` getestet), Lasso mit Finger und Stift auf dem Tablet.
+
+**Seit 0.11.3 (Zeichnen, nach den Beobachtungen vom 09.12.2026):**
+- *Hinweise kleiner:* Standard für Hinweise und Werkstoff-Kurzzeichen jetzt 2,5 mm bei Liniengruppe 0,5 (1,8 bei 0,35, 3,5 bei 0,7). Bestehende Blätter mit den alten Standardwerten werden beim Öffnen umgestellt, eigene Werte bleiben.
+- *Hinweislinie nach ISO 128-22:* endet mit einem kurzen waagrechten Stück, der Text steht mittig dahinter (statt auf einer Unterstreichung). An Kanten ohne Zeichen, in Flächen mit Punkt. Beides umstellbar in der DIN-Übersicht unter Bemaßung („auf Bezugslinie“, „mit Pfeil“). Das Hinweis-Werkzeug behält den gewählten Pfeil.
+- *Hinweise frei legen:* Werkstoff- und Verbinder-Hinweise sucht Nodra beim Anlegen einen Platz ohne Kreuzung mit Kanten, Schraffur, anderen Hinweisen und dem Teil selbst, innerhalb des Zeichenrahmens. Auch das Kurzzeichen in der Fläche weicht Dübeln aus. „Hinweise ordnen“ (Werkstoff und Verbinder) legt alle neu, „Hinweise neu legen“ in der Auswahl nur einen. Selbst verschobene bleiben, bis man neu legen lässt.
+- *Furnier:* Standard ist jetzt Holzart und Dicke neben der Beschichtung (parallel, außen) mit Faserrichtung als Doppelpfeil (längs) oder Kreuz (quer). „Mit Hinweislinie“ zeigt die alte Langform.
+- *Kanten nicht ausschreiben:* Eingezeichnete Anleimer und Kanten bekommen keinen Hinweis mehr, „Zusätzlich beschriften“ holt ihn zurück. Das Kurzzeichen der Platte sitzt in der Mitte ohne eingelassene Kanten.
+- *Seiten einzeln:* Im Werkstoff-Fenster zeigt eine kleine Skizze das Teil in seiner Lage. Oberfläche (lange Seiten) und Kanten (Enden) einzeln antippen, die Beschreibung nennt oben, unten, links oder rechts. Auf dem Blatt leuchten die gewählten Seiten orange, solange das Fenster offen ist.
+- *Dübel nach Norm:* Holzdübel, Domino und Flachdübel im Schnitt als Umriss (breite Volllinie, nicht geschnitten) mit Bohrung, die je Ende um die Luft tiefer ist, und durchgehender Mittellinie. Die Schraffur der Teile bleibt in der Bohrung frei. „Nur Mittellinie (vereinfacht)“ zeigt die alte Darstellung. Gesetzt wird mit der Mitte auf der Fuge (oder „Am Ende ansetzen“).
+- *Länge und Luft:* Im Verbinder-Fenster Luft je Ende (0 bis 3 mm, frei), in der Auswahl direkt Ø, Länge und Luft. Beim Dübel auf der Fuge bleibt die Mitte fest.
+
+Bewusst so gelöst: Die Darstellung der Dübel (Umriss, Bohrung mit Luft, keine Schraffur im Dübel) folgt der allgemeinen Regel, dass Stifte und Dübel im Längsschnitt nicht geschnitten werden, und den Lehrunterlagen. DIN 919-1 selbst lag nicht vor. Wenn die Berufsschule es anders zeigt, ist es über die Einstellungen schnell änderbar. Die automatische Lage der Hinweise ist eine Suche über Kandidaten (16 Richtungen, 6 Abstände), kein vollständiges Layout aller Hinweise gleichzeitig.
+
+**Seit 0.11.4 (Tags und Maße):**
+- *Tags verwalten:* Knopf neben „Tags“ in der Seitenleiste oder Strg+K → „Tags verwalten“. Liste mit Anzahl der Seiten, Suche, Sortierung nach Anzahl oder Name (wird gemerkt). Je Tag: Farbe (9 Farben oder Standard), Umbenennen, Löschen, Antippen zeigt die Seiten.
+- *Umbenennen und Zusammenführen:* ein Ablauf. Heißt der neue Name wie ein vorhandener Tag, wird zusammengeführt (Knopf zeigt „Zusammenführen“). Geändert werden eigene Tags unter dem Titel und `#wörter` im Text, auch in Seiten, die gerade nicht offen sind. Fett, kursiv usw. bleiben, Code und Links werden nicht angefasst. Groß- und Kleinschreibung zählt nicht als Unterschied, außer man ändert genau sie.
+- *Löschen:* entfernt den Tag von allen Seiten. Im Text bleibt das Wort stehen, nur ohne #.
+- *Farben:* in der Seitenleiste und unter dem Seitentitel. Gespeichert in `meta` (Schlüssel `tagColors`), in der Sicherung enthalten (beim Zusammenführen einer Sicherung gewinnen die Farben im Gerät).
+- *Maße ordnen:* Knopf in Bemaßen, bei gewählten Maßen auch in der Auswahl. Längenmaße (waagrecht, senkrecht) einer Seite einer Ansicht kommen nach DIN 406 in Reihen: erste Maßlinie im Abstand „Erste Maßlinie“ (10 mm) von der Ansicht, jede weitere „Weitere Maßlinien“ (8 mm) weiter außen. Kurze Maße innen, lange außen, Maßketten bleiben in einer Reihe, bei gleicher Länge Kette vor Gesamtmaß. Kurze Maße, deren Zahl außen steht, bekommen Platz dafür. Maße, die bewusst in der Ansicht stehen, bleiben. Mit Auswahl wird nur deren Seite geordnet. Doppelte Maße werden gemeldet.
+- *Automatisch:* „Teil bemaßen“ und „Maßkette“ legen neue Maße gleich in die nächste freie Reihe, vorhandene bleiben stehen. Abschaltbar unter Fang → Verhalten.
+- *Einführung (vorgezogen aus 0.12):* geführte Touren, die nacheinander die Bedienelemente hervorheben und die Regeln dazu erklären. Zeichnen: Fragezeichen → „Einführung starten“, 12 Schritte (Blatt, Gruppen, genaue Maße, Fang und Spurpunkte, Auswahl, Linien verbinden, Werkstoff, Verbinder, Bemaßen, DIN-Übersicht, Hilfe und Zurück-Geste). Freihand: Leiste Freihand → „Einführung“, 7 Schritte. Ein Punkt am Knopf zeigt, solange man sie noch nicht gesehen hat (je Gerät gemerkt). Weiter mit Knopf, Enter oder Pfeiltasten, Esc oder Zurück-Geste beendet. Die Willkommensseite nennt beide und erklärt jetzt auch Freihand, Mindmaps und den Verlauf (nur bei neuen Installationen oder Beispielseiten neu anlegen).
+
+Bewusst so gelöst: Die Ansicht für „Maße ordnen“ ist dieselbe wie beim Benennen (zusammenhängende Kanten). Schräge, Durchmesser-, Radius- und Winkelmaße bleiben, wie sie sind. Der Seitenverlauf ist nicht in der Sicherung (die Datei bliebe sonst sehr groß).
 
 **Ansichten benennen (Werkzeug „Benennen“, Taste B):** in eine Ansicht tippen, Bezeichnung wählen. Vorschläge: alle Schnitte der Zeichnung („Schnitt A–A“, noch nicht benutzte zuerst), Vorderansicht, Draufsicht, Seitenansichten, Rückansicht, Untersicht, Einzelheit. Die Ansicht wird aus zusammenhängenden Kanten erkannt, die Bezeichnung steht mittig darunter (5 mm hoch), unter den Maßen.
 
@@ -594,19 +656,12 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 
 ### Offene Beobachtungen (09.12.2026)
 
-Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellbar sein, und wo möglich passt Nodra sie automatisch an. Automatik ist Standard, jeder Wert lässt sich überschreiben und zurücksetzen. Erledigt in 0.11.2: Ecke schließen, Linien verbinden und teilen, Furnierlinie ab Kante, Kanten einzeichnen, Auswahl bei Berührung, Lasso, Spurpunkte, Zurück-Geste, Aufgaben-Bilder bearbeiten, DIN-Übersicht.
+Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellbar sein, und wo möglich passt Nodra sie automatisch an. Automatik ist Standard, jeder Wert lässt sich überschreiben und zurücksetzen. Erledigt in 0.11.2: Ecke schließen, Linien verbinden und teilen, Furnierlinie ab Kante, Kanten einzeichnen, Auswahl bei Berührung, Lasso, Spurpunkte, Zurück-Geste, Aufgaben-Bilder bearbeiten, DIN-Übersicht. Erledigt in 0.11.3: Beschriftung nach Norm, Seiten einzeln mit Markierung, Hinweise frei legen, Dübel als Umriss mit Länge und Luft. Erledigt in 0.11.4: Tags verwalten, Maße ordnen, Einführung für Zeichnen und Freihand.
 
-**0.11.3: Beschriftung, Werkstoff-Seiten, Platzierung, Tags**
-- Beschriftung nach Norm: deutlich kleiner. Hinweislinie beginnt auf der Kante und endet mitten im Text (an Kante nur Strich, in Fläche Strich mit Punkt). Furnier und Anleimer nicht ausschreiben, da eingezeichnet. Beim Furnier parallel zur Linie nur Holzart, Dicke und Faserrichtung.
-- Werkstoff und Furnier: oben, unten, links und rechts einzeln wählbar statt Sammelangabe, die gemeinten Kanten werden beim Wählen farbig eingeblendet.
-- Maße und automatische Beschriftung so platzieren, dass sie nicht auf dem Werkstoff liegen oder auf etwas Falsches zeigen.
-- Tags verwalten: umbenennen, löschen, zusammenführen, Farbe, Übersicht mit Anzahl, dazu Sortieren und Suchen nach Tags.
-
-**0.12: Verbinder, Verleimen, Layer, Tutorial** (die KI-Funktionen aus V0.12 folgen danach)
-- Verbinder so detailliert wie Werkstoffe (Länge, Ø, bei Dübeln die Luft). Nodra erkennt Stoßkanten zwischen zwei Teilen und setzt mittig. Die Art bestimmt, wo ein Verbinder hin darf (verdeckter Flachdübel, Schraube nur von einer Seite, nicht mitten ins Vollholz).
+**Als Nächstes (0.12): Verbinder, Verleimen, Layer** (die KI-Funktionen aus V0.12 folgen danach)
+- Verbinder: Stoßkanten zwischen zwei Teilen automatisch erkennen und mittig setzen. Die Art bestimmt, wo ein Verbinder hin darf (verdeckter Flachdübel, Schraube nur von einer Seite, nicht mitten ins Vollholz). Länge, Ø und Luft sind seit 0.11.3 einstellbar.
 - Verleimen: Striche an der Leimkante nach Norm. Die genaue Darstellung muss noch belegt werden.
 - Layer deutlich feiner: Beschriftung, Werkstoff-Hinweise, Furnier, Anleimer, Verbinder, Positionsnummern, Maße getrennt, je sichtbar, druckbar, sperrbar.
-- Willkommensseite mit Tutorial für Freihand und Zeichnen (Fang, Spurpunkte, Werkstoff, Verbinder, Bemaßung).
 
 ### Entscheidungen bisher
 
@@ -635,6 +690,11 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 - Weißes Blatt ist eine Einstellung für die Textseite, unabhängig vom Design (09.12.2026).
 - Desktop: am PC läuft Nodra als PWA über Chrome/Edge. Ein echtes Desktop-Programm (Tauri) und Cloud-Sync kommen erst nach V1.0; Kandidat für Sync ist Supabase (kostenloser Tarif). Vorher als Brücke „Alle Daten sichern“ als Datei, wird vorgezogen (09.12.2026, bestätigt).
 
+- Freihand: Striche mit `perfect-freehand`, gezeichnet direkt in der Seite im Modus „Freihand“, Radierer löscht ganze Striche (10.12.2026).
+- Seitenverlauf als eigene Tabelle mit vollen Yjs-Ständen, höchstens alle 10 Minuten und 60 je Seite, Wiederherstellen schreibt ins laufende Dokument (10.12.2026).
+- Mindmap-Knoten verweisen auf Seiten-IDs und zählen als Verlinkung (10.12.2026).
+- Hinweise im Zeichnen: Text mittig am Ende der Hinweislinie, an Kanten ohne Pfeil, automatische Lage; Dübel als Umriss mit Bohrung und Luft (10.12.2026, nach Rückmeldung zur Berufsschul-Darstellung).
+
 ### Offene Entscheidungen
 
 1. **Design-Abnahme:** Entwurf 2 steht in der Shell. Palette, Schrift und Rundungen sind erst festgelegt, wenn du ihn abnimmst.
@@ -643,29 +703,12 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 
 ---
 
-### Anhang A — Feature-Registry (Stand 0.11)
+### Anhang A — Feature-Registry (Stand 0.11.4)
 
 Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Offline-Modus | Die App funktioniert vollständig ohne Internetverbindung, die Anzeige zeigt den Status. | V0.6 |
-| Seitenverlauf | Frühere Versionen einer Seite ansehen und wiederherstellen. | V0.7 |
-| Freihand-Fläche | Eine Fläche in der Seite, auf der du mit Stift, Maus oder Finger zeichnest und schreibst. | V0.8 |
-| Neue Freihand-Seite | Eine Seite anlegen, die mit einer Freihand-Fläche beginnt. | V0.8 |
-| Freihand-Fläche einfügen | Eine Freihand-Fläche an dieser Stelle der Seite einfügen. | V0.8 |
-| Stift | Freihand schreiben und zeichnen. | V0.8 |
-| Marker | Mit einem breiten, halbtransparenten Stift markieren. | V0.8 |
-| Radierer | Gezeichnete Striche entfernen. | V0.8 |
-| Auswahl (Lasso) | Gezeichnetes umranden, verschieben oder löschen. | V0.8 |
-| Farbe | Die Farbe von Stift und Marker wählen. | V0.8 |
-| Strichstärke | Die Dicke von Stift und Marker einstellen. | V0.8 |
-| Formen und Linien | Linien, Pfeile, Rechtecke und Kreise sauber einfügen. | V0.8 |
-| Flächen-Hintergrund | Hintergrund der Freihand-Fläche wählen: leer, kariert, liniert oder Punkte. | V0.8 |
-| Rückgängig und Wiederholen | Striche zurücknehmen und wiederherstellen. | V0.8 |
-| Mindmap-Block | Eine Mindmap, deren Knoten direkt auf andere Seiten verweisen können. | V0.9 |
-| Neue Mindmap | Eine Seite anlegen, die mit einer Mindmap beginnt. | V0.9 |
-| Mindmap einfügen | Eine Mindmap an dieser Stelle der Seite einfügen. | V0.9 |
 | Export als PDF | Seite mit Titel, Inhaltsverzeichnis und Bildern als PDF exportieren. | V0.11 |
 | Export als Markdown | Seite als Markdown-Datei exportieren. | V0.11 |
 | Export als Text oder HTML | Seite als einfache Textdatei oder als HTML-Datei exportieren. | V0.11 |

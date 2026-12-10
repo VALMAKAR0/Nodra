@@ -62,6 +62,12 @@ export type FastEnt = Base & {
   sp?: number;
   lp?: P;
   h?: number;
+  /** Achse: nur Mittellinie (vereinfacht) oder Umriss mit Bohrung */
+  draw?: "linie" | "umriss";
+  /** Luft je Bohrungsende in mm */
+  luft?: number;
+  /** Setzen: erster Punkt ist die Mitte (Fuge) oder ein Ende */
+  place?: "mitte" | "ende";
 };
 /** Furnier- bzw. Faserrichtung in der Ansicht */
 export type GrainEnt = Base & { t: "grain"; a: P; b: P; face: "oben" | "unten"; s?: string; h?: number };
@@ -119,6 +125,12 @@ export type Style = {
   tbTitleH: number;
   /** Schrift kursiv (ISO 3098 Schriftform B, 15°) */
   slant: boolean;
+  /** Hinweislinie: endet mittig am Text (ISO 128-22) oder Bezugslinie unter dem Text */
+  leadEnd: "mitte" | "linie";
+  /** Ende der Hinweislinie an einer Kante: ohne Zeichen oder Pfeil */
+  edgeTerm: "none" | "arrow";
+  /** Stand der Standardwerte (Migration) */
+  sv?: number;
 };
 
 export type Sheet = {
@@ -149,10 +161,10 @@ export const styleFor = (norm: Norm, group = 0.5): Style => ({
   hatchSp: 3,
   textDef: 3.5,
   dimGap: 0.8,
-  noteH: group <= 0.35 ? 2.5 : group >= 0.7 ? 5 : 3.5,
+  noteH: group <= 0.35 ? 1.8 : group >= 0.7 ? 3.5 : 2.5,
   noteGap: 0.8,
   noteOff: 6,
-  matH: group <= 0.35 ? 2.5 : group >= 0.7 ? 5 : 3.5,
+  matH: group <= 0.35 ? 1.8 : group >= 0.7 ? 3.5 : 2.5,
   posH: 5,
   viewH: 5,
   coatLen: 30,
@@ -162,7 +174,21 @@ export const styleFor = (norm: Norm, group = 0.5): Style => ({
   tbH: 3.5,
   tbTitleH: 5,
   slant: false,
+  leadEnd: "mitte",
+  edgeTerm: "none",
+  sv: 2,
 });
+
+/** Alte Standardwerte der Hinweise (bis 0.11.2) durch die kleineren ersetzen, eigene Werte bleiben */
+function migrateStyle(st: Partial<Style>, group: number): Partial<Style> {
+  if (!st || st.sv === 2) return st;
+  const old = group <= 0.35 ? 2.5 : group >= 0.7 ? 5 : 3.5;
+  const neu = styleFor("din919", group);
+  const out: Partial<Style> = { ...st, sv: 2 };
+  if (st.noteH === old) out.noteH = neu.noteH;
+  if (st.matH === old) out.matH = neu.matH;
+  return out;
+}
 
 export type LayerState = { visible: boolean; print: boolean };
 
@@ -274,7 +300,7 @@ export function normDoc(d: Partial<DrawingDoc>): DrawingDoc {
       ...base.sheet,
       ...sh,
       fields: { ...base.sheet.fields, ...(sh.fields ?? {}) },
-      style: { ...styleFor(norm, sh.group ?? 0.5), ...(sh.style ?? {}) },
+      style: { ...styleFor(norm, sh.group ?? 0.5), ...migrateStyle(sh.style ?? {}, sh.group ?? 0.5) },
     },
     ents: Array.isArray(d.ents) ? d.ents : [],
     layers: { ...base.layers, ...(d.layers ?? {}) },

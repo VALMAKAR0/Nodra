@@ -1,5 +1,6 @@
 "use client";
 
+import { TagsDialog } from "@/components/dialogs/TagsDialog";
 import { useEffect } from "react";
 import { useUi } from "@/store/ui";
 import { Sidebar } from "@/components/Sidebar";
@@ -26,6 +27,7 @@ import { useUpdate } from "@/lib/update";
 import { usePageIndexSync } from "@/lib/pageIndex";
 import { backfillIndex } from "@/lib/indexer";
 import { UpdateBanner, UpdateDialog } from "@/components/UpdateUi";
+import { OnlineToast } from "@/components/OfflineStatus";
 import { installBack, runBack, setBackFallback, useBack } from "@/lib/back";
 import { useEditorStore } from "@/store/editor";
 
@@ -153,6 +155,7 @@ export function Shell() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <UpdateBanner />
+        <OnlineToast />
         <Topbar />
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1">
@@ -182,6 +185,7 @@ export function Shell() {
       {dialog === "newWorkspace" && <NewWorkspaceDialog />}
       {dialog === "workspace" && <WorkspaceDialog />}
       {dialog === "folder" && <FolderDialog />}
+      {dialog === "tags" && <TagsDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}
       <FeaturePopoverHost />
     </div>

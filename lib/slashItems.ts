@@ -6,6 +6,8 @@ import type { Editor } from "@tiptap/react";
 import { applyType, type TypeId } from "@/lib/blocks";
 import { pickFiles } from "@/lib/pickFiles";
 import { insertDrawing } from "@/components/editor/drawingNode";
+import { insertFreehand } from "@/components/editor/freehandNode";
+import { insertMindmap } from "@/components/editor/mindmapNode";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
@@ -78,8 +80,8 @@ export const slashItems: SlashItem[] = [
     id: "toggle", title: "Toggle", hint: "Ein- und ausklappbar", keywords: "toggle aufklappen ausklappen details", icon: ListCollapse, group: "Einfügen",
     run: (e) => e.chain().focus().setDetails().run(),
   },
-  { id: "freehand", title: "Freihand-Fläche", hint: "Mit Stift zeichnen", keywords: "freihand stift zeichnen skizze", icon: PenLine, group: "Bald", feature: "freehandBlock", badge: "V0.8" },
-  { id: "mindmap", title: "Mindmap", hint: "Knoten mit Seiten verlinken", keywords: "mindmap karte knoten", icon: Network, group: "Bald", feature: "mindmapBlock", badge: "V0.9" },
+  { id: "freehand", title: "Freihand-Fläche", hint: "Mit Stift, Finger oder Maus zeichnen", keywords: "freihand stift zeichnen skizze handschrift", icon: PenLine, group: "Einfügen", run: (e) => insertFreehand(e) },
+  { id: "mindmap", title: "Mindmap", hint: "Knoten mit Seiten verlinken", keywords: "mindmap karte knoten ideen", icon: Network, group: "Einfügen", run: (e) => insertMindmap(e) },
   { id: "drawing", title: "Zeichenblatt", hint: "Technische Zeichnung mit Maßstab", keywords: "zeichnung zeichenblatt technisch cad bemaßung", icon: Ruler, group: "Einfügen", run: (e) => insertDrawing(e) },
 ];
 

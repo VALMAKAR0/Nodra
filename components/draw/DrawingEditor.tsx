@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Slice, Spline,
-  Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Lasso, SquareDashed, Combine, Rows3,
+  Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Lasso, SquareDashed, LayoutDashboard, Combine, Rows3,
   PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardList, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
   type LucideIcon,
+  Sparkles,
 } from "lucide-react";
 import { useBack } from "@/lib/back";
 import { Canvas } from "@/components/draw/Canvas";
@@ -21,7 +22,9 @@ import { dimText, dimValue, FRAME, sheetSize, sheetXf, TB } from "@/lib/draw/ren
 import { SNAP_LABEL } from "@/lib/draw/snap";
 import { TaskPanel } from "@/components/draw/TaskPanel";
 import { NormOverview } from "@/components/draw/NormOverview";
-import { coatLabel, EDGES, FAST_DEFAULT, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Mat, type MatKind, type Side } from "@/lib/draw/material";
+import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
+import { arrangeDims, autoPlace, autoPlaceAll, duplicateDims } from "@/lib/draw/place";
+import { coatLabel, DOWEL_KINDS, EDGES, FAST_DEFAULT, isUmriss, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Frame as PFrame, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
   BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
 } from "@/lib/draw/types";
@@ -255,6 +258,7 @@ function SnapMenu() {
               ["heal", "Ecke schließen, wenn eine Rundung oder Fase gelöscht wird"],
               ["join", "Linien in einer Flucht zu einer verbinden"],
               ["split", "Linien an Abzweigen teilen"],
+              ["dimAuto", "Neue Maße (Teil bemaßen, Maßkette) in freie Reihen legen"],
             ] as const
           ).map(([k, l]) => (
             <label key={k} className="flex items-start gap-2.5 rounded-md px-1 py-1.5 hover:bg-surface2">
@@ -731,6 +735,48 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 const PRESETS = ["Vorderansicht", "Draufsicht", "Seitenansicht von links", "Schnitt A–A", "Einzelheit Z", "Alle Maße in mm"];
 const LEADER_PRESETS = ["Kiefer massiv", "Buche massiv", "Spanplatte 19", "MDF 19", "Multiplex 18", "Dübel Ø8×40", "Lamello Nr. 20", "geleimt"];
 
+/** Richtung eines Vektors als Wort (Modell, y nach oben) */
+const dirWord = (w: P) => (Math.abs(w[0]) >= Math.abs(w[1]) ? (w[0] > 0 ? "rechts" : "links") : w[1] > 0 ? "oben" : "unten");
+const sideHas = (s: Side | undefined, k: 1 | 2) => s === 3 || s === k;
+const sideToggle = (s: Side | undefined, k: 1 | 2): Side | null => {
+  const a = sideHas(s, 1) !== (k === 1);
+  const b = sideHas(s, 2) !== (k === 2);
+  return a && b ? 3 : a ? 1 : b ? 2 : null;
+};
+
+/** Teil als kleine Skizze: lange Seiten (Oberfläche) und Enden (Kanten) einzeln antippen */
+function SidePicker({ fr, faces, ends, onFace, onEnd }: { fr: PFrame; faces?: Side; ends?: Side; onFace?: (k: 1 | 2) => void; onEnd?: (k: 1 | 2) => void }) {
+  const horiz = Math.abs(fr.u[0]) >= Math.abs(fr.u[1]);
+  const W = horiz ? 220 : 90;
+  const H = horiz ? 90 : 220;
+  const L = horiz ? 170 : 40;
+  const T = horiz ? 40 : 170;
+  const x0 = (W - L) / 2;
+  const y0 = (H - T) / 2;
+  // Bildschirm: y nach unten. Seite 1 = +v, Ende 1 = +u
+  const vUp = fr.v[1] > Math.abs(fr.v[0]);
+  const uRight = fr.u[0] > Math.abs(fr.u[1]) * 0.5 || (!horiz && fr.u[0] >= 0);
+  const face = (k: 1 | 2): [number, number, number, number] =>
+    horiz ? (k === 1) === vUp ? [x0, y0, x0 + L, y0] : [x0, y0 + T, x0 + L, y0 + T] : (k === 1) === fr.v[0] > 0 ? [x0 + L, y0, x0 + L, y0 + T] : [x0, y0, x0, y0 + T];
+  const end = (k: 1 | 2): [number, number, number, number] =>
+    horiz ? (k === 1) === uRight ? [x0 + L, y0, x0 + L, y0 + T] : [x0, y0, x0, y0 + T] : (k === 1) === fr.u[1] > 0 ? [x0, y0, x0 + L, y0] : [x0, y0 + T, x0 + L, y0 + T];
+  const word = (w: P) => dirWord(w);
+  const seg = (ln: [number, number, number, number], on: boolean, key: string, label: string, click?: () => void) => (
+    <g key={key} onClick={click} style={{ cursor: click ? "pointer" : undefined }} data-side={key} aria-pressed={on}>
+      <line x1={ln[0]} y1={ln[1]} x2={ln[2]} y2={ln[3]} stroke="transparent" strokeWidth={22} />
+      <line x1={ln[0]} y1={ln[1]} x2={ln[2]} y2={ln[3]} stroke={on ? "#f97316" : "var(--color-muted)"} strokeWidth={on ? 5 : 1.5} strokeDasharray={on ? undefined : "4 3"} strokeLinecap="round" />
+      <title>{label}</title>
+    </g>
+  );
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="shrink-0 rounded-lg border border-line bg-surface2/40" role="group" aria-label="Seiten wählen">
+      <rect x={x0} y={y0} width={L} height={T} fill="var(--color-accent-soft)" stroke="var(--color-line)" />
+      {onFace && ([1, 2] as const).map((k) => seg(face(k), sideHas(faces, k), "f" + k, "Oberfläche " + word(k === 1 ? fr.v : [-fr.v[0], -fr.v[1]]), () => onFace(k)))}
+      {onEnd && ([1, 2] as const).map((k) => seg(end(k), sideHas(ends, k), "e" + k, "Kante " + word(k === 1 ? fr.u : [-fr.u[0], -fr.u[1]]), () => onEnd(k)))}
+    </svg>
+  );
+}
+
 const SIDE_LABEL: [Side, string][] = [
   [1, "Oben / rechts"],
   [2, "Unten / links"],
@@ -770,6 +816,30 @@ function Num({ label, value, onSet, unit = "mm" }: { label: string; value: numbe
   );
 }
 
+function NumZero({ label, value, onSet, unit = "mm" }: { label: string; value: number; onSet: (v: number) => void; unit?: string }) {
+  return (
+    <label className="flex items-center gap-1.5 text-xs text-muted">
+      {label}
+      <input
+        key={value}
+        aria-label={label}
+        inputMode="decimal"
+        className={inputCls + " w-16 text-right font-mono"}
+        defaultValue={fmtNum(value, 2)}
+        onBlur={(e) => {
+          const v = parseNum(e.target.value);
+          if (v !== null && v >= 0 && v !== value) onSet(v);
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+      />
+      {unit}
+    </label>
+  );
+}
+
 const sec = "flex flex-col gap-1.5 border-t border-line pt-3";
 const secT = "text-[11px] font-semibold uppercase tracking-wider text-muted";
 
@@ -778,7 +848,7 @@ function MaterialDialog() {
   const doc = useDraw((s) => s.doc);
   const last = useDraw((s) => s.opts.lastMat);
   const editing = draft?.id ? doc.ents.find((e) => e.id === draft.id) : undefined;
-  const fr = draft ? panelFrame(draft.loops) : null;
+  const fr = useMemo(() => (draft ? panelFrame(draft.loops) : null), [draft]);
   const detected = fr ? roundThick(fr.thick) : undefined;
   const [m, setM] = useState<Mat>(() => {
     if (editing?.t === "hatch" && editing.mat) return editing.mat;
@@ -792,7 +862,9 @@ function MaterialDialog() {
     const st = useDraw.getState();
     const scale = st.doc.sheet.scale[0] / st.doc.sheet.scale[1];
     const h = matHatch(m, fr, scale, st.doc.sheet.style.hatchSp);
-    const ent: Ent = { id: editing?.id ?? eid(), t: "hatch", loops: draft.loops, ...h, mat: m, ...(draft.seed ? { seed: draft.seed } : {}) };
+    const ent0: Ent = { id: editing?.id ?? eid(), t: "hatch", loops: draft.loops, ...h, mat: m, ...(draft.seed ? { seed: draft.seed } : {}) };
+    // verschobene Hinweise behalten, sonst frei legen
+    const ent = m.lp && Object.keys(m.lp).length ? ent0 : autoPlace(st.doc, ent0);
     if (editing) st.update([ent]);
     else st.change([ent]);
     st.setOpts({ lastMat: { ...m, extra: undefined, lside: undefined, label: undefined } });
@@ -809,6 +881,8 @@ function MaterialDialog() {
   const setCoat = (p: Partial<Coat> | null) => upd({ coat: p === null ? undefined : ({ side: 1, ...coat, ...p } as Coat) });
   const setEdge = (p: Partial<Edge> | null) => upd({ edge: p === null ? undefined : ({ ends: 3, ...edge, ...p } as Edge) });
   return (
+    <>
+    {fr && <SideHighlight fr={fr} coat={coat} edge={edge} />}
     <Modal title={editing ? "Werkstoff ändern" : "Werkstoff"} onClose={close}>
       <div className="flex flex-col gap-3" data-testid="material-dialog">
         <Chips value={m.kind} items={kindItems} testid="mat-kind" onPick={(k) => upd({ kind: k, code: k === "vollholz" ? "KI" : k === "platte" ? "P2" : "Glas", thick: k === "vollholz" ? undefined : detected, coat: k === "platte" ? m.coat : undefined, edge: k === "platte" ? m.edge : undefined, kern: undefined })} />
@@ -856,7 +930,18 @@ function MaterialDialog() {
                   </select>
                 )}
                 {coat.t !== "mfb" && <Num label="Dicke" value={coat.d} onSet={(v) => setCoat({ d: v })} />}
-                <Chips value={coat.side} items={SIDE_LABEL} onPick={(v) => setCoat({ side: v })} />
+                {fr ? (
+                  <div className="flex w-full flex-wrap items-center gap-3" data-testid="coat-sides">
+                    <SidePicker fr={fr} faces={coat.side} onFace={(k) => { const n = sideToggle(coat.side, k); setCoat(n ? { side: n } : null); }} />
+                    <span className="text-xs text-muted">
+                      Beschichtet: {([1, 2] as const).filter((k) => sideHas(coat.side, k)).map((k) => dirWord(k === 1 ? fr.v : [-fr.v[0], -fr.v[1]])).join(" und ")}. Seite antippen zum An- und Abwählen.
+                    </span>
+                  </div>
+                ) : (
+                  <Chips value={coat.side} items={SIDE_LABEL} onPick={(v) => setCoat({ side: v })} />
+                )}
+                {coat.t !== "mfb" && <Chips value={coat.faser ?? "laengs"} testid="coat-faser" items={[["laengs", "Faser längs (Pfeil)"], ["quer", "Faser quer (Kreuz)"]]} onPick={(v) => setCoat({ faser: v })} />}
+                {coat.t !== "mfb" && <Chips value={coat.note ?? "parallel"} testid="coat-note" items={[["parallel", "Angabe neben der Linie"], ["hinweis", "Mit Hinweislinie"]]} onPick={(v) => setCoat({ note: v })} />}
                 {coat.t === "furnier" && (
                   <button type="button" className={chipCls(!!coat.over)} onClick={() => setCoat({ over: !coat.over })}>
                     Kante überfurniert
@@ -883,8 +968,22 @@ function MaterialDialog() {
                   </select>
                 )}
                 {(edge.t === "anleimer" || edge.t === "abs" || edge.t === "hpl") && <Num label="Dicke" value={edge.d} onSet={(v) => setEdge({ d: v })} />}
-                <Chips value={edge.ends} items={[[1, "Rechts / oben"], [2, "Links / unten"], [3, "Beide"]]} onPick={(v) => setEdge({ ends: v as Side })} />
+                {fr ? (
+                  <div className="flex w-full flex-wrap items-center gap-3" data-testid="edge-sides">
+                    <SidePicker fr={fr} ends={edge.ends} onEnd={(k) => { const n = sideToggle(edge.ends, k); setEdge(n ? { ends: n } : null); }} />
+                    <span className="text-xs text-muted">
+                      Kante: {([1, 2] as const).filter((k) => sideHas(edge.ends, k)).map((k) => dirWord(k === 1 ? fr.u : [-fr.u[0], -fr.u[1]])).join(" und ")}. Ende antippen zum An- und Abwählen.
+                    </span>
+                  </div>
+                ) : (
+                  <Chips value={edge.ends} items={[[1, "Rechts / oben"], [2, "Links / unten"], [3, "Beide"]]} onPick={(v) => setEdge({ ends: v as Side })} />
+                )}
                 <Chips value={edge.draw === false ? "aus" : (edge.pos ?? "innen")} testid="edge-pos" items={[["innen", "Im Umriss"], ["aussen", "Angesetzt"], ["aus", "Nur beschriften"]]} onPick={(v) => setEdge(v === "aus" ? { draw: false } : { draw: undefined, pos: v as "innen" | "aussen" })} />
+                {edge.draw !== false && (
+                  <button type="button" className={chipCls(!!edge.label)} data-testid="edge-label" onClick={() => setEdge({ label: !edge.label })}>
+                    Zusätzlich beschriften
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -908,7 +1007,21 @@ function MaterialDialog() {
         </div>
       </div>
     </Modal>
+    </>
   );
+}
+
+/** Gewählte Seiten auf dem Blatt orange zeigen, solange das Werkstoff-Fenster offen ist */
+function SideHighlight({ fr, coat, edge }: { fr: PFrame; coat?: Coat; edge?: Edge }) {
+  useEffect(() => {
+    const pt = (uu: number, vv: number): P => [fr.u[0] * uu + fr.v[0] * vv, fr.u[1] * uu + fr.v[1] * vv];
+    const segs: [P, P][] = [];
+    if (coat) for (const k of [1, 2] as const) if (sideHas(coat.side, k)) segs.push([pt(fr.u0, k === 1 ? fr.v1 : fr.v0), pt(fr.u1, k === 1 ? fr.v1 : fr.v0)]);
+    if (edge) for (const k of [1, 2] as const) if (sideHas(edge.ends, k)) segs.push([pt(k === 1 ? fr.u1 : fr.u0, fr.v0), pt(k === 1 ? fr.u1 : fr.u0, fr.v1)]);
+    useDraw.getState().set({ hl: segs.length ? { segs } : null });
+    return () => useDraw.getState().set({ hl: null });
+  }, [fr, coat, edge]);
+  return null;
 }
 
 function SizePick({ label, value, list, onSet, unit = "mm" }: { label: string; value: number | undefined; list?: number[]; onSet: (v: number) => void; unit?: string }) {
@@ -928,6 +1041,20 @@ function SizePick({ label, value, list, onSet, unit = "mm" }: { label: string; v
   );
 }
 
+/** Verbinder ändern: Länge wächst von der Mitte (Dübel auf der Fuge) oder vom Anfang aus */
+function resizeFast(e: FastEnt, p: Partial<FastEnt>): FastEnt {
+  const next = { ...e, ...p, L: p.L ?? e.L } as FastEnt;
+  const len = (x: FastEnt) => (x.view === "bohrung" ? (x.sp ?? 32) * Math.max(0, (x.n ?? 1) - 1) : x.L);
+  const d0 = Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]);
+  const u: P = d0 > 1e-9 ? [(e.b[0] - e.a[0]) / d0, (e.b[1] - e.a[1]) / d0] : [1, 0];
+  const l2 = len(next);
+  if (next.view !== "bohrung" && next.place === "mitte" && DOWEL_KINDS.includes(next.kind)) {
+    const c: P = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
+    return { ...next, a: [c[0] - (u[0] * l2) / 2, c[1] - (u[1] * l2) / 2], b: [c[0] + (u[0] * l2) / 2, c[1] + (u[1] * l2) / 2] };
+  }
+  return { ...next, b: [e.a[0] + u[0] * l2, e.a[1] + u[1] * l2] };
+}
+
 function FastDialog() {
   const draft = useDraw((s) => s.fastDraft);
   const doc = useDraw((s) => s.doc);
@@ -941,13 +1068,7 @@ function FastDialog() {
   const ok = () => {
     const st = useDraw.getState();
     if (editing?.t === "fast") {
-      const L = f.L ?? editing.L;
-      const len = (x: FastEnt) => (x.view === "bohrung" ? (x.sp ?? 32) * Math.max(0, (x.n ?? 1) - 1) : x.L);
-      const d0 = Math.hypot(editing.b[0] - editing.a[0], editing.b[1] - editing.a[1]);
-      const u: P = d0 > 1e-9 ? [(editing.b[0] - editing.a[0]) / d0, (editing.b[1] - editing.a[1]) / d0] : [1, 0];
-      const next = { ...editing, ...f, L } as FastEnt;
-      const l2 = len(next);
-      st.update([{ ...next, b: [editing.a[0] + u[0] * l2, editing.a[1] + u[1] * l2] }]);
+      st.update([resizeFast(editing, f)]);
     } else st.setOpts({ lastFast: f, fastMem: { ...mem, [f.kind]: f } });
     close();
   };
@@ -1021,6 +1142,13 @@ function FastDialog() {
         <div className="flex flex-col gap-1.5 border-t border-line pt-3">
           <span className={secT}>Darstellung</span>
           <Chips value={f.view ?? "achse"} testid="fast-view" items={[["achse", "Achse (Schnitt, Seitenansicht)"], ["bohrung", "Bohrbild (Draufsicht)"]]} onPick={(v) => upd({ view: v })} />
+          {DOWEL_KINDS.includes(k) && (f.view ?? "achse") === "achse" && (
+            <div className="flex flex-col gap-2" data-testid="dowel-opts">
+              <Chips value={f.draw ?? "umriss"} testid="fast-draw" items={[["umriss", "Umriss mit Bohrung"], ["linie", "Nur Mittellinie (vereinfacht)"]]} onPick={(v) => upd({ draw: v })} />
+              {(f.draw ?? "umriss") === "umriss" && <SizePick label="Luft je Ende" value={f.luft ?? 1} list={[0, 0.5, 1, 1.5, 2, 3]} onSet={(v) => upd({ luft: v })} />}
+              <Chips value={f.place ?? "mitte"} testid="fast-place" items={[["mitte", "Mitte auf die Fuge setzen"], ["ende", "Am Ende ansetzen"]]} onPick={(v) => upd({ place: v })} />
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <Num label="Anzahl" unit="" value={f.n ?? 1} onSet={(v) => upd({ n: Math.max(1, Math.round(v)) })} />
             {f.view === "bohrung" && (f.n ?? 1) > 1 && <SizePick label="Abstand" value={f.sp ?? 32} list={[16, 25, 32, 64, 96]} onSet={(v) => upd({ sp: v })} />}
@@ -1032,7 +1160,9 @@ function FastDialog() {
         <p className="text-xs text-muted">
           {f.view === "bohrung"
             ? "Bohrbild: Mitte der Bohrung tippen, bei einer Reihe danach die Richtung."
-            : "Achse: Strichpunktlinie, beginnt kurz vor dem Werkstück und ist so lang wie das Teil. Punkt an der Oberfläche tippen, dann die Richtung ins Material."}
+            : DOWEL_KINDS.includes(k) && (f.place ?? "mitte") === "mitte"
+              ? "Dübel: Mitte auf der Fuge tippen, dann die Richtung. Die Bohrung ist je Ende um die Luft tiefer, die Schraffur bleibt dort frei."
+              : "Achse: Strichpunktlinie, beginnt kurz vor dem Werkstück und ist so lang wie das Teil. Punkt an der Oberfläche tippen, dann die Richtung ins Material."}
         </p>
         <div className="flex justify-end gap-2">
           <button type="button" className={ghost + " border border-line px-3"} onClick={close}>
@@ -1430,6 +1560,11 @@ function Props() {
       {(one?.t === "line" || one?.t === "circle" || one?.t === "arc" || one?.t === "poly") && <GeoFields key={one.id} e={one} />}
       {one?.t === "dim" && <DimDrive key={one.id} e={one} />}
       {one?.t === "bom" && <p className="mb-1.5 text-xs text-muted">Inhalt über den Knopf „Stückliste“ in der Werkzeugleiste ändern.</p>}
+      {ents.some((e) => e.t === "dim" && (e.k === "h" || e.k === "v")) && (
+        <button type="button" data-testid="dims-arrange-sel" className={chipCls(false) + " mb-1.5 self-start"} onClick={() => arrangeDimsUi()}>
+          <LayoutDashboard size={13} /> Maße ordnen
+        </button>
+      )}
       {one?.t === "dim" && (
         <label className="mb-1.5 flex flex-col gap-1 text-xs text-muted">
           Maßtext (leer = gemessen: {dimText({ ...one, txt: undefined })}, &lt;&gt; = Messwert)
@@ -1453,10 +1588,18 @@ function Props() {
         </div>
       )}
       {one?.t === "fast" && (
-        <div className="mb-1.5 flex flex-col gap-1.5">
+        <div className="mb-1.5 flex flex-col gap-1.5" data-testid="fast-props">
           <span className="font-mono text-xs text-text">{fastLabel(one)}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {one.kind !== "flach" && <Num label="Ø" value={one.d} onSet={(v) => s.update([resizeFast(one, { d: v })])} />}
+            <Num label={one.view === "bohrung" ? "Tiefe" : "Länge"} value={one.L} onSet={(v) => s.update([resizeFast(one, { L: v })])} />
+            {isUmriss(one) && <NumZero label="Luft" value={one.luft ?? 1} onSet={(v) => s.update([resizeFast(one, { luft: v })])} />}
+          </div>
           <button type="button" className={chipCls(false) + " self-start"} onClick={() => s.set({ fastDraft: one.id })}>
             <Hammer size={13} /> Ändern
+          </button>
+          <button type="button" className={chipCls(false) + " self-start"} onClick={() => s.update([autoPlace(s.doc, { ...one, lp: undefined })])}>
+            Hinweis neu legen
           </button>
         </div>
       )}
@@ -1495,11 +1638,9 @@ function Props() {
             <button type="button" className={chipCls(false)} onClick={() => s.update([{ ...one, mat: { ...one.mat!, lside: one.mat!.lside === 2 ? 1 : 2, lp: undefined } }])}>
               Hinweis andere Seite
             </button>
-            {one.mat.lp && (
-              <button type="button" className={chipCls(false)} onClick={() => s.update([{ ...one, mat: { ...one.mat!, lp: undefined } }])}>
-                Hinweise zurücksetzen
-              </button>
-            )}
+            <button type="button" className={chipCls(false)} data-testid="hatch-autoplace" onClick={() => s.update([autoPlace(s.doc, { ...one, mat: { ...one.mat!, lp: undefined } })])}>
+              Hinweise neu legen
+            </button>
           </div>
         </div>
       )}
@@ -2021,7 +2162,7 @@ function BomDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function HelpDialog({ onClose }: { onClose: () => void }) {
+function HelpDialog({ onClose, onTour }: { onClose: () => void; onTour: () => void }) {
   const row = (k: string, v: string) => (
     <div className="flex gap-3 py-1 text-sm">
       <span className="w-40 shrink-0 font-medium text-text">{k}</span>
@@ -2030,6 +2171,13 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
   );
   return (
     <Modal title="Kurzanleitung Zeichnen" onClose={onClose}>
+      <button type="button" data-testid="tour-start" onClick={onTour} className="mb-3 flex w-full items-center gap-3 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2.5 text-left hover:border-accent">
+        <Sparkles size={18} className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-accent">Einführung starten</span>
+          <span className="block text-xs text-muted">12 kurze Schritte durch Blatt, Fang, Werkstoff, Verbinder und Bemaßen</span>
+        </span>
+      </button>
       <div className="divide-y divide-line">
         <div className="pb-2">
           {row("Werkzeuge", "Oben die Gruppen (Zeichnen, Bemaßen, Ändern …). Antippen zeigt darunter deren Werkzeuge, nochmal antippen blendet die Leiste aus.")}
@@ -2058,7 +2206,8 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
           {row("Schriftfeld", "Direkt ins Feld tippen und schreiben. Maßstab öffnet die Blatt-Einstellungen.")}
           {row("Zahlen ändern", "Beim Tippen in Länge, Breite, Höhe, Maß usw. leuchtet orange auf, was sich ändert. Ein Maß antippen und neuen Wert eingeben verschiebt die Kanten.")}
           {row("Bemaßen", "Zwei Punkte, dann die Lage. Rastet beim eingestellten Abstand ein (Standard 10 mm, dann 8 mm).")}
-          {row("Schneller bemaßen", "„Teil bemaßen“ (Q): in ein Teil tippen, Länge und Breite kommen automatisch. „Maßkette“ (Z): Punkte nacheinander, „Fertig“, dann Lage der Maßlinie, mit Gesamtmaß.")}
+          {row("Schneller bemaßen", "„Teil bemaßen“ (Q): in ein Teil tippen, Länge und Breite kommen automatisch. „Maßkette“ (Z): Punkte nacheinander, „Fertig“, dann Lage der Maßlinie, mit Gesamtmaß. Neue Maße rücken in die nächste freie Reihe.")}
+          {row("Maße ordnen", "Legt Längenmaße nach DIN 406 außen an die Ansicht: erste Maßlinie im Abstand „Erste Maßlinie“, jede weitere „Weitere Maßlinien“ weiter außen, kürzere innen, Ketten in einer Reihe. Mit Auswahl nur deren Seite. Maße in der Ansicht bleiben, wo sie sind.")}
           {row("Einzelheit", "Teil auswählen, kopieren, „Skalieren“ mit Faktor 2 oder 5. Maße zeigen weiter das echte Maß.")}
         </div>
         <div className="py-2">
@@ -2217,6 +2366,29 @@ function LayerStrip() {
 
 const FAST_ICONS = Object.fromEntries(FAST_KINDS.map(([k]) => [k, fastIcon(k)])) as unknown as Record<FastKind, (p: { size?: number }) => ReactNode>;
 
+/** Längenmaße nach DIN 406 in Reihen legen: alle, oder die Gruppen der gewählten Maße */
+function arrangeDimsUi() {
+  const st = useDraw.getState();
+  const sel = new Set(st.sel.filter((id) => st.doc.ents.some((e) => e.id === id && e.t === "dim")));
+  const upd = arrangeDims(st.doc, sel.size ? sel : undefined);
+  const dup = duplicateDims(st.doc).length;
+  const extra = dup ? ` ${dup === 1 ? "Ein Maß steht" : `${dup} Maße stehen`} doppelt, nach DIN jedes Maß nur einmal.` : "";
+  if (upd.length) {
+    st.update(upd);
+    st.flash(`${upd.length} ${upd.length === 1 ? "Maß" : "Maße"} neu gereiht.${extra}`, dup ? 4500 : 2500, true);
+  } else st.flash(`Die Maße stehen schon in Reihe.${extra}`, dup ? 4500 : 2500, true);
+}
+
+/** Alle Werkstoff- und Verbinder-Hinweise frei legen */
+function arrangeLabels() {
+  const st = useDraw.getState();
+  const upd = autoPlaceAll(st.doc);
+  if (upd.length) {
+    st.update(upd);
+    st.flash(`${upd.length} ${upd.length === 1 ? "Hinweis" : "Hinweise"} neu gelegt.`, 2500, true);
+  } else st.flash("Keine Hinweise mit Hinweislinie auf diesem Blatt.", 2500, true);
+}
+
 function FastStrip() {
   const tool = useDraw((s) => s.tool);
   const lf = useDraw((s) => s.opts.lastFast);
@@ -2234,6 +2406,7 @@ function FastStrip() {
       ))}
       <Sep />
       <StripBtn icon={Settings2} label="Maße, Norm" testid="fast-settings" onClick={() => st().set({ fastDraft: true })} />
+      <StripBtn icon={LayoutDashboard} label="Hinweise ordnen" onClick={() => arrangeLabels()} />
       <StripBtn
         icon={lf.view === "bohrung" ? Circle : Minus}
         label={lf.view === "bohrung" ? "Bohrbild" : "Achse"}
@@ -2298,6 +2471,8 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
           <ToolBtn id="dimrow" icon={ArrowLeftRight} label="Maßkette" />
           <Sep />
           <ToolBtn id="measure" icon={Ruler} label="Messen" />
+          <Sep />
+          <StripBtn icon={LayoutDashboard} label="Maße ordnen" testid="dims-arrange" onClick={() => arrangeDimsUi()} />
         </>
       )}
       {cat === "aendern" && (
@@ -2333,6 +2508,8 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
           <Sep />
           <ToolBtn id="pos" icon={Hash} label="Position" />
           <StripBtn icon={TableProperties} label="Stückliste" testid="bom-open" onClick={onBom} />
+          <Sep />
+          <StripBtn icon={LayoutDashboard} label="Hinweise ordnen" testid="labels-arrange" onClick={() => arrangeLabels()} />
         </>
       )}
       {cat === "verbinder" && <FastStrip />}
@@ -2351,6 +2528,24 @@ function sheetChip(sh: Sheet) {
   return `${sh.format} ${sh.orient} · ${sc}`;
 }
 
+function drawTour(open: (c: Cat) => void): TourStep[] {
+  const cat = (c: Cat) => `[data-cat="${c}"]`;
+  return [
+    { title: "Zeichnen in Nodra", text: "Gezeichnet wird immer in echten Millimetern. Der Maßstab entscheidet nur, wie groß es auf dem Blatt erscheint. Diese Einführung zeigt die wichtigsten Regeln, Pfeiltasten oder „Weiter“ blättern." },
+    { sel: '[data-testid="sheet-chip"]', title: "Blatt", text: "Format, Maßstab, Schriftfeld und alle Größen und Abstände (Schrifthöhe, Pfeile, Maßlinienabstände). Jeder Wert lässt sich ändern und auf Norm zurücksetzen." },
+    { sel: cat("zeichnen"), before: () => open("zeichnen"), title: "Werkzeug-Gruppen", text: "Oben die Gruppen, darunter ihre Werkzeuge. Nochmal antippen blendet die Leiste aus. Fast jedes Werkzeug hat eine Taste, zum Beispiel L Linie, R Rechteck, D Maß." },
+    { sel: '[data-testid="context-bar"]', title: "Genaue Maße", text: "Nach dem ersten Punkt hier Länge, Winkel, Breite oder Radius eintippen und Enter. Am Finger zeigt eine Lupe die Stelle, gesetzt wird beim Loslassen." },
+    { sel: '[data-testid="snap-quick"]', title: "Fang und Spurpunkte", text: "Grüne Marken zeigen Endpunkt, Mitte, Schnittpunkt.\nKurz auf einem Punkt verweilen merkt ihn (grünes Kreuz). Dann erscheinen gestrichelte Linien, sobald du auf gleicher Höhe oder in Flucht bist.\nHöchstens 3 Kreuze, das älteste fällt weg. Nochmal verweilen entfernt eins, „Spuren“ oben links antippen alle. Der Magnet (F3) schaltet den Fang aus." },
+    { sel: cat("auswahl"), before: () => open("auswahl"), title: "Auswählen", text: "Antippen oder einen Rahmen ziehen. Standard: berühren reicht. Umschaltbar auf „ganz drin“, „nach Richtung“ oder Lasso zum freien Umkreisen." },
+    { sel: cat("aendern"), before: () => open("aendern"), title: "Linien halten zusammen", text: "Linien in einer Flucht werden eine Linie, an Abzweigen wird geteilt. Löschst du eine Rundung oder Fase, laufen die Kanten wieder zur Ecke. Abschaltbar unter Fang → Verhalten." },
+    { sel: cat("werkstoff"), before: () => open("werkstoff"), title: "Werkstoff", text: "„Werkstoff“ (W) und in eine Schnittfläche tippen: Schraffur nach DIN 919 und Kurzzeichen kommen automatisch, die Dicke wird erkannt. Furnier und Kanten wählst du Seite für Seite in einer Skizze, auf dem Blatt leuchten sie orange." },
+    { sel: cat("verbinder"), before: () => open("verbinder"), title: "Verbinder", text: "Dübel, Schrauben, Flachdübel, Domino und mehr. Punkt an der Fuge, dann Richtung ins Material. Dübel sitzen mittig auf der Fuge, Länge, Ø und Luft sind einstellbar. Hinweise legt Nodra frei, „Hinweise ordnen“ legt alle neu." },
+    { sel: '[data-testid="dims-arrange"]', before: () => open("bemassen"), title: "Bemaßen", text: "Zwei Punkte, dann die Lage. „Teil bemaßen“ (Q) misst ein Teil in einem Tipp, „Maßkette“ (Z) mehrere Punkte. „Maße ordnen“ legt alles nach DIN 406: erste Maßlinie 10 mm von der Ansicht, jede weitere 8 mm, kurze innen." },
+    { sel: '[data-testid="norm-btn"]', title: "DIN-Übersicht", text: "Alle Linien, Maße, Schraffuren, Kanten, Verbinder und Symbole so, wie Nodra sie zeichnet, mit Normbezug. Stimmt etwas nicht mit der Berufsschule überein, änderst du es dort." },
+    { sel: '[aria-label="Kurzanleitung"]', before: () => open("zeichnen"), title: "Hilfe", text: "Hier steht alles noch einmal ausführlich, mit allen Tasten, und hier startest du diese Einführung wieder. Die Zurück-Geste schließt immer zuerst das Oberste: Menü, Werkzeug, Auswahl, dann das Blatt." },
+  ];
+}
+
 export function DrawingEditor({ initial, title, onChange, onClose, embedded }: { initial: Book; title: string; onChange: (b: Book) => void; onClose?: () => void; embedded?: boolean }) {
   const [ready, setReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -2360,6 +2555,8 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   const [pickOpen, setPickOpen] = useState(false);
   const [cat, setCat] = useState<Cat>("zeichnen");
   const [stripOpen, setStripOpen] = useState(true);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourNew] = useState(() => !tourDone("zeichnen"));
   const [full, setFull] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -2589,8 +2786,9 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
             <button type="button" aria-label="DIN-Übersicht" data-testid="norm-btn" title="DIN-Übersicht: alle Linien, Maße, Werkstoffe, Verbinder" className={ghost + " font-mono text-xs font-semibold"} onClick={() => setNormOpen(true)}>
               DIN
             </button>
-            <button type="button" aria-label="Kurzanleitung" className={ghost} onClick={() => setHelpOpen(true)}>
+            <button type="button" aria-label="Kurzanleitung" title={tourNew && !tourDone("zeichnen") ? "Kurzanleitung und Einführung" : "Kurzanleitung"} className={ghost + " relative"} onClick={() => setHelpOpen(true)}>
               <CircleHelp size={18} />
+              {tourNew && !tourDone("zeichnen") && !tourOpen && <span data-testid="tour-dot" className="absolute right-1.5 top-1.5 h-2 w-2 animate-pulse rounded-full bg-accent" />}
             </button>
           </>
         )}
@@ -2619,7 +2817,25 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       {s.matDraft && <MaterialDialog key={s.matDraft.id ?? JSON.stringify(s.matDraft.loops[0]?.[0])} />}
       {s.textDraft && <TextDialog key={s.textDraft.id ?? `${s.textDraft.p[0]},${s.textDraft.p[1]}`} />}
       {sheetOpen && <SheetDialog onClose={() => setSheetOpen(false)} />}
-      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
+      {helpOpen && (
+        <HelpDialog
+          onClose={() => setHelpOpen(false)}
+          onTour={() => {
+            setHelpOpen(false);
+            setTourOpen(true);
+          }}
+        />
+      )}
+      {tourOpen && (
+        <Tour
+          id="zeichnen"
+          steps={drawTour((c) => {
+            setCat(c);
+            setStripOpen(true);
+          })}
+          onClose={() => setTourOpen(false)}
+        />
+      )}
       {normOpen && <NormOverview onClose={() => setNormOpen(false)} />}
       {bomOpen && <BomDialog onClose={() => setBomOpen(false)} />}
       {pickOpen && <FormatPicker onDone={() => setPickOpen(false)} />}

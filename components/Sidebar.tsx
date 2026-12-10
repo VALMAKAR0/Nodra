@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
-import { useAllTags, useFolders, usePages, useWorkspaces } from "@/lib/hooks";
+import { tagStyle, useAllTags, useFolders, usePages, useTagColors, useWorkspaces } from "@/lib/hooks";
+import { colorOf } from "@/lib/tags";
 import { APP_VERSION } from "@/lib/version";
 import { useUi } from "@/store/ui";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
@@ -33,6 +34,7 @@ export function Sidebar() {
   const pages = usePages();
   const folders = useFolders();
   const tags = useAllTags();
+  const tagColors = useTagColors();
 
   const workspaceItems: MenuItem[] = [
     ...(workspaces ?? []).map((w): MenuItem => ({
@@ -156,13 +158,24 @@ export function Sidebar() {
           )}
           {pages?.length === 0 && !folders?.length && <p className="px-2.5 py-1 text-xs text-muted">Noch keine Seiten.</p>}
 
-          <SectionTitle>Tags</SectionTitle>
+          <SectionTitle
+            actions={
+              tags.length ? (
+                <button type="button" aria-label="Tags verwalten" title="Tags verwalten" data-testid="tags-manage" onClick={() => setDialog("tags")} className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}>
+                  <Settings2 size={14} />
+                </button>
+              ) : undefined
+            }
+          >
+            Tags
+          </SectionTitle>
           {tags.length ? (
             <div className="flex flex-wrap gap-1.5 px-2.5">
               {tags.slice(0, 30).map((t) => (
                 <button
                   key={t.tag}
                   type="button"
+                  style={tag === t.tag ? undefined : tagStyle(colorOf(tagColors, t.tag))}
                   aria-pressed={tag === t.tag}
                   onClick={() => setTag(tag === t.tag ? null : t.tag)}
                   className={chip + " !px-2.5 !py-0.5 [@media(pointer:coarse)]:!py-1.5 " + (tag === t.tag ? "!border-accent !bg-accent-soft !text-accent" : "")}
@@ -170,6 +183,11 @@ export function Sidebar() {
                   #{t.tag} <span className="opacity-60">{t.n}</span>
                 </button>
               ))}
+              {tags.length > 30 && (
+                <button type="button" onClick={() => setDialog("tags")} className={chip + " !px-2.5 !py-0.5"}>
+                  +{tags.length - 30} weitere
+                </button>
+              )}
             </div>
           ) : (
             <p className="px-2.5 py-1 text-xs text-muted">Tags vergibst du unter dem Seitentitel oder mit #wort im Text.</p>

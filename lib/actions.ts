@@ -149,9 +149,10 @@ export async function restorePage(id: string) {
 
 export async function emptyTrash(workspaceId: string) {
   const ids = (await db.pages.where("workspace_id").equals(workspaceId).toArray()).filter((p) => p.deleted_at).map((p) => p.id);
-  await db.transaction("rw", db.pages, db.docs, async () => {
+  await db.transaction("rw", db.pages, db.docs, db.versions, async () => {
     await db.pages.bulkDelete(ids);
     await db.docs.bulkDelete(ids);
+    await db.versions.where("page_id").anyOf(ids).delete();
   });
   await gcAttachments();
 }
@@ -186,9 +187,10 @@ export async function deleteWorkspace(id: string) {
   const rest = (await db.workspaces.toArray()).filter((w) => w.id !== id && !w.deleted_at);
   if (!rest.length) return false;
   const pageIds = (await db.pages.where("workspace_id").equals(id).toArray()).map((p) => p.id);
-  await db.transaction("rw", [db.workspaces, db.pages, db.docs, db.folders, db.meta], async () => {
+  await db.transaction("rw", [db.workspaces, db.pages, db.docs, db.folders, db.meta, db.versions], async () => {
     await db.pages.bulkDelete(pageIds);
     await db.docs.bulkDelete(pageIds);
+    await db.versions.where("page_id").anyOf(pageIds).delete();
     await db.folders.where("workspace_id").equals(id).delete();
     await db.workspaces.delete(id);
     const act = await db.meta.get("activeWorkspace");

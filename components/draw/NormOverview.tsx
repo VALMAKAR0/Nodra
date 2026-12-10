@@ -7,7 +7,7 @@ import { useDraw } from "@/components/draw/store";
 import { primPath } from "@/lib/draw/export";
 import { fmtNum, parseNum, polar } from "@/lib/draw/geom";
 import { FAST_DEFAULT, FAST_KINDS, fastLabel, matHatch, panelFrame, type Mat } from "@/lib/draw/material";
-import { entPrims, sheetXf, widths, type Prim } from "@/lib/draw/render";
+import { cutPrims, dowelCuts, entPrims, sheetXf, widths, type Prim } from "@/lib/draw/render";
 import { centerMark } from "@/lib/draw/ops";
 import { eid, GROUPS, LINE_TYPES, styleFor, type Ent, type FastKind, type LineType, type P, type Sheet, type Style } from "@/lib/draw/types";
 
@@ -25,7 +25,8 @@ function matSample(mat: Mat, w = 60, h = 19, sheet: Sheet): Ent[] {
 function Preview({ ents, sheet, h = 64 }: { ents: Ent[]; sheet: Sheet; h?: number }) {
   const prims = useMemo(() => {
     const xf = sheetXf(sheet);
-    return ents.flatMap((e) => entPrims(e, xf, sheet));
+    const cuts = dowelCuts({ v: 1, sheet, ents, layers: undefined as never });
+    return ents.flatMap((e) => (e.t === "hatch" ? cutPrims(entPrims(e, xf, sheet), cuts) : entPrims(e, xf, sheet)));
   }, [ents, sheet]);
   const box = useMemo(() => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -172,8 +173,10 @@ export function NormOverview({ onClose }: { onClose: () => void }) {
   const st = doc.sheet.style;
   const set = (p: Partial<Style>) => commit({ ...doc, sheet: { ...doc.sheet, style: { ...st, ...p } } });
   const norm = styleFor(doc.sheet.norm, doc.sheet.group);
-  const reset = () => set(Object.fromEntries(cur.keys.map(([k]) => [k, norm[k]])) as Partial<Style>);
-  const changed = cur.keys.some(([k]) => st[k] !== norm[k]);
+  const extra: Key[] = cur.id === "masse" ? ["term", "leadEnd", "edgeTerm"] : cur.id === "schrift" ? ["slant"] : [];
+  const allKeys = [...cur.keys.map(([k]) => k), ...extra];
+  const reset = () => set(Object.fromEntries(allKeys.map((k) => [k, norm[k]])) as Partial<Style>);
+  const changed = allKeys.some((k) => st[k] !== norm[k]);
   const Group = (
     <label className="flex items-center justify-between gap-2 text-xs text-muted">
       Liniengruppe
@@ -237,6 +240,24 @@ export function NormOverview({ onClose }: { onClose: () => void }) {
                       <option value="dot">Punkt</option>
                     </select>
                   </label>
+                )}
+                {cur.id === "masse" && (
+                  <>
+                    <label className="flex items-center justify-between gap-2 text-xs text-muted">
+                      Hinweistext
+                      <select aria-label="Hinweistext" data-style="leadEnd" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.leadEnd} onChange={(e) => set({ leadEnd: e.target.value as Style["leadEnd"] })}>
+                        <option value="mitte">mittig am Ende</option>
+                        <option value="linie">auf Bezugslinie</option>
+                      </select>
+                    </label>
+                    <label className="flex items-center justify-between gap-2 text-xs text-muted">
+                      Hinweislinie an Kante
+                      <select aria-label="Hinweislinie an Kante" data-style="edgeTerm" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.edgeTerm} onChange={(e) => set({ edgeTerm: e.target.value as Style["edgeTerm"] })}>
+                        <option value="none">ohne Zeichen</option>
+                        <option value="arrow">mit Pfeil</option>
+                      </select>
+                    </label>
+                  </>
                 )}
                 {cur.id === "schrift" && (
                   <label className="flex items-center justify-between gap-2 text-xs text-muted">

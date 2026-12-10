@@ -20,12 +20,14 @@ import { KindIcon } from "@/components/kindIcon";
 import { thumbKind, usePageMenu } from "@/components/pageMenu";
 import { useFolderMenu } from "@/components/PageTree";
 
-type KindFilter = "all" | "text" | "drawing";
+type KindFilter = "all" | "text" | "drawing" | "freehand" | "mindmap";
 type Sort = "updated" | "created" | "name" | "own";
 const KINDS: [KindFilter, string][] = [
   ["all", "Alle"],
   ["text", "Seiten"],
   ["drawing", "Zeichnungen"],
+  ["freehand", "Freihand"],
+  ["mindmap", "Mindmaps"],
 ];
 const SORTS: [Sort, string][] = [
   ["updated", "Zuletzt geändert"],
@@ -137,7 +139,7 @@ function PageCard({ page }: { page: Page }) {
     <article className="group relative overflow-hidden rounded-xl border border-line bg-surface transition-shadow hover:shadow-[var(--shadow)]">
       <button type="button" onClick={() => open(page.id, page.kind)} className="block w-full text-left">
         <div className="aspect-[5/3] w-full overflow-hidden border-b border-line">
-          <PageThumb kind={thumbKind(page)} src={page.kind === "drawing" ? page.thumb : undefined} />
+          <PageThumb kind={thumbKind(page)} src={page.kind === "drawing" || page.kind === "freehand" ? page.thumb : undefined} />
         </div>
         <div className="space-y-1 p-3">
           <div className="flex items-center gap-2">
@@ -218,8 +220,8 @@ export function Library() {
     { label: "Neue Seite", icon: FileText, onSelect: () => active && void newPageAndOpen(active.id, "text", "Neue Seite", fid) },
     { label: "Zeichnung", icon: Ruler, onSelect: () => active && void newPageAndOpen(active.id, "drawing", "Neue Zeichnung", fid) },
     { label: "Ordner", icon: FolderPlus, onSelect: () => setDialog("folder", "new:" + (fid ?? "root")) },
-    { label: "Freihand-Seite", icon: PenLine, feature: "newFreehand" },
-    { label: "Mindmap", icon: Network, feature: "newMindmap" },
+    { label: "Freihand-Seite", icon: PenLine, onSelect: () => active && void newPageAndOpen(active.id, "freehand", "Neue Freihand-Seite", fid) },
+    { label: "Mindmap", icon: Network, onSelect: () => active && void newPageAndOpen(active.id, "mindmap", "Neue Mindmap", fid) },
     { divider: true },
     { label: "Importieren", icon: FileUp, onSelect: () => setDialog("import") },
   ];

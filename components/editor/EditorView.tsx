@@ -1,12 +1,14 @@
 "use client";
 
+import { OfflineStatus } from "@/components/OfflineStatus";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, FolderOpen, Network, PenLine, Plus, Ruler, WifiOff, X } from "lucide-react";
+import { Check, ChevronRight, FolderOpen, Network, PenLine, Plus, Ruler, X } from "lucide-react";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { addTag, removeTag, renamePage } from "@/lib/actions";
 import type { Folder, Page } from "@/lib/db";
 import { formatWhen } from "@/lib/format";
-import { useAllTags, useBacklinks, useFolders, usePage } from "@/lib/hooks";
+import { tagStyle, useAllTags, useBacklinks, useFolders, usePage, useTagColors } from "@/lib/hooks";
+import { colorOf } from "@/lib/tags";
 import { KindIcon } from "@/components/kindIcon";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
@@ -17,6 +19,10 @@ import { useEditorStore } from "@/store/editor";
 import { insertSlashBelow } from "@/lib/blocks";
 import { insertDrawing } from "@/components/editor/drawingNode";
 import { DrawingPage } from "@/components/draw/DrawingPage";
+import { insertFreehand } from "@/components/editor/freehandNode";
+import { FreehandPage } from "@/components/free/FreehandPage";
+import { insertMindmap } from "@/components/editor/mindmapNode";
+import { MindmapPage } from "@/components/mind/MindmapPage";
 
 function AddBlockRow() {
   const editor = useEditorStore((s) => s.editor);
@@ -30,12 +36,12 @@ function AddBlockRow() {
       <button type="button" data-testid="add-block" className={chip} onMouseDown={(e) => e.preventDefault()} onClick={addBlock}>
         <Plus size={14} /> Block hinzufügen
       </button>
-      <Planned k="freehandBlock" className={chip}>
+      <button type="button" data-testid="add-freehand" className={chip} onMouseDown={(e) => e.preventDefault()} onClick={() => editor && insertFreehand(editor)}>
         <PenLine size={14} /> Freihand
-      </Planned>
-      <Planned k="mindmapBlock" className={chip}>
+      </button>
+      <button type="button" data-testid="add-mindmap" className={chip} onMouseDown={(e) => e.preventDefault()} onClick={() => editor && insertMindmap(editor)}>
         <Network size={14} /> Mindmap
-      </Planned>
+      </button>
       <button type="button" className={chip} onMouseDown={(e) => e.preventDefault()} onClick={() => editor && insertDrawing(editor)}>
         <Ruler size={14} /> Zeichnung
       </button>
@@ -52,14 +58,14 @@ function Soon({ kind }: { kind: string }) {
   );
 }
 
-function StatusBar() {
+function StatusBar({ kind }: { kind: string }) {
   const mode = useUi((s) => s.mode);
   const words = useEditorStore((s) => s.words);
   const saving = useEditorStore((s) => s.saving);
   const notice = useEditorStore((s) => s.notice);
   return (
     <footer className="flex min-h-9 shrink-0 items-center gap-4 border-t border-line bg-surface px-4 pb-[var(--sab)] text-xs text-muted [&>*]:py-2.5">
-      <span>{words === 1 ? "1 Wort" : `${words} Wörter`}</span>
+      {kind === "text" && <span>{words === 1 ? "1 Wort" : `${words} Wörter`}</span>}
       <span className="flex items-center gap-1">
         <Check size={13} /> {saving ? "Speichert …" : "Lokal gespeichert"}
       </span>
@@ -69,9 +75,7 @@ function StatusBar() {
         </span>
       )}
       <div className="flex-1" />
-      <Planned k="offlineMode" className="flex items-center gap-1 hover:text-text">
-        <WifiOff size={13} /> Offline-Modus
-      </Planned>
+      <OfflineStatus />
     </footer>
   );
 }
@@ -170,6 +174,7 @@ function TagsRow({ page }: { page: Page }) {
   const [val, setVal] = useState("");
   const setTag = useUi((s) => s.setTag);
   const all = useAllTags();
+  const colors = useTagColors();
   const own = page.tags ?? [];
   const inline = (page.htags ?? []).filter((t) => !own.some((x) => x.toLowerCase() === t.toLowerCase()));
   const pill = "inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[12px] font-medium text-accent [@media(pointer:coarse)]:py-1.5";
@@ -181,7 +186,7 @@ function TagsRow({ page }: { page: Page }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="tags-row">
       {own.map((t) => (
-        <span key={t} className={pill}>
+        <span key={t} className={pill} style={tagStyle(colorOf(colors, t))}>
           <button type="button" title={`Alle Seiten mit #${t}`} onClick={() => setTag(t)}>#{t}</button>
           <button type="button" aria-label={`Tag ${t} entfernen`} className="-mr-1 rounded-full p-0.5 opacity-70 hover:opacity-100" onClick={() => void removeTag(page.id, t)}>
             <X size={12} />
@@ -189,7 +194,7 @@ function TagsRow({ page }: { page: Page }) {
         </span>
       ))}
       {inline.map((t) => (
-        <button key={t} type="button" title="Aus dem Text" className={pill + " !bg-transparent ring-1 ring-accent-soft"} onClick={() => setTag(t)}>
+        <button key={t} type="button" title="Aus dem Text" className={pill + " !bg-transparent ring-1 ring-accent-soft"} style={colorOf(colors, t) ? { color: colorOf(colors, t) } : undefined} onClick={() => setTag(t)}>
           #{t}
         </button>
       ))}
@@ -260,6 +265,7 @@ export function EditorView() {
   const setView = useUi((s) => s.setView);
   const paper = useUi((s) => s.paper);
   const scroller = useRef<HTMLDivElement>(null);
+  const docRev = useUi((s) => s.docRev);
   const page = usePage(pageId);
 
   if (!page || page.id !== pageId) return <div className="h-full" aria-busy="true" />;
@@ -275,14 +281,14 @@ export function EditorView() {
   if (page.kind === "drawing") {
     return (
       <div className="flex h-full flex-col">
-        <DrawingPage key={page.id} page={page} />
+        <DrawingPage key={page.id + ":" + docRev} page={page} />
       </div>
     );
   }
 
   return (
     <div className="flex h-full flex-col">
-      <ModeBar />
+      {page.kind !== "mindmap" && <ModeBar />}
       <div ref={scroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto" onPointerDown={clearNodeSelection}>
         <article
           data-testid="page-sheet"
@@ -293,13 +299,13 @@ export function EditorView() {
           <TagsRow page={page} />
 
           <div className="mt-6">
-            {page.kind === "text" ? (<><TextEditor key={page.id} page={page} /><AddBlockRow /></>) : <Soon kind={page.kind === "freehand" ? "Die Freihand-Seite" : "Die Mindmap"} />}
+            {page.kind === "text" ? (<><TextEditor key={page.id + ":" + docRev} page={page} /><AddBlockRow /></>) : page.kind === "freehand" ? <FreehandPage key={page.id + ":" + docRev} page={page} /> : <MindmapPage key={page.id + ":" + docRev} page={page} />}
           </div>
 
           <Backlinks id={page.id} />
         </article>
       </div>
-      <StatusBar />
+      <StatusBar kind={page.kind} />
     </div>
   );
 }

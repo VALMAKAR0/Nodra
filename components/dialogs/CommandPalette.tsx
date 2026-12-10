@@ -39,6 +39,7 @@ export function CommandPalette() {
   const all: Command[] = [
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },
+    { label: "Tags verwalten", icon: Hash, run: () => setDialog("tags") },
     { label: "Volltextsuche", icon: Search, run: () => { setDialog(null); setView("search"); } },
     { label: "Claude fragen", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
     { label: "Einstellungen", icon: Settings, run: () => setDialog("settings") },

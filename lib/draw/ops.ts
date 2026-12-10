@@ -1,5 +1,5 @@
 import { add, angN, angOf, cross, curves, dist, dot, inLoops, intersect, lineLine, mul, nearestOnCurve, norm, perp, polar, sub, sweep, TAU, type Curve } from "./geom";
-import { entPrims, sheetXf, type Prim, type Xf } from "./render";
+import { cutPrims, dowelCuts, entPrims, sheetXf, type CutRect, type Prim, type Xf } from "./render";
 import { textStrokes } from "./text";
 import { eid, isGeo, layerOf, type ArcEnt, type DrawingDoc, type Ent, type Geo, type LineEnt, type P } from "./types";
 
@@ -12,12 +12,25 @@ const styleKey = (st: object) => {
   return k;
 };
 
+const cutCache = new WeakMap<Ent[], { sig: string; rects: CutRect[] }>();
+function cutsOf(doc: DrawingDoc) {
+  let c = cutCache.get(doc.ents);
+  if (!c) {
+    const rects = dowelCuts(doc);
+    c = { sig: rects.map((r) => `${r.c[0].toFixed(3)},${r.c[1].toFixed(3)},${r.u[0].toFixed(4)},${r.hl.toFixed(3)},${r.hw.toFixed(3)}`).join(";"), rects };
+    cutCache.set(doc.ents, c);
+  }
+  return c;
+}
+
 export function cachedPrims(e: Ent, xf: Xf, doc: DrawingDoc): Prim[] {
   // Stil gehört in den Schlüssel, sonst bleiben Maße nach „Größen und Abstände“ alt
-  const key = `${xf.s}|${xf.W}|${xf.H}|${xf.ox}|${doc.sheet.group}|${doc.sheet.norm}|${styleKey(doc.sheet.style)}`;
+  const cuts = e.t === "hatch" ? cutsOf(doc) : null;
+  const key = `${xf.s}|${xf.W}|${xf.H}|${xf.ox}|${doc.sheet.group}|${doc.sheet.norm}|${styleKey(doc.sheet.style)}${cuts ? "|" + cuts.sig : ""}`;
   const c = primCache.get(e);
   if (c && c.key === key) return c.prims;
-  const prims = entPrims(e, xf, doc.sheet);
+  let prims = entPrims(e, xf, doc.sheet);
+  if (cuts && cuts.rects.length) prims = cutPrims(prims, cuts.rects);
   primCache.set(e, { key, prims });
   return prims;
 }

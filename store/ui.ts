@@ -5,13 +5,16 @@ import type { PageKind } from "@/lib/db";
 export type View = "library" | "editor" | "search" | "trash" | "archive";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
-export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit" | "update" | "workspace" | "folder";
+export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit" | "update" | "workspace" | "folder" | "tags";
 export type Panel = null | "ai" | "history";
 export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber";
 
 type UiState = {
   view: View;
   pageId: string | null;
+  /** Zähler, damit eine Seite nach dem Wiederherstellen neu geladen wird */
+  docRev: number;
+  bumpDoc: () => void;
   mode: Mode;
   ribbonOpen: boolean;
   layout: "cards" | "list";
@@ -58,6 +61,8 @@ const modeForKind = (kind: PageKind): Mode =>
 export const useUi = create<UiState>((set) => ({
   view: "library",
   pageId: null,
+  docRev: 0,
+  bumpDoc: () => set((s) => ({ docRev: s.docRev + 1 })),
   mode: "schreiben",
   ribbonOpen: true,
   layout: "cards",

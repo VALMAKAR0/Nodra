@@ -90,3 +90,19 @@ export function useAllTags(): { tag: string; n: number }[] {
   }
   return [...m.values()].sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag, "de"));
 }
+
+/** Farben der Tags (Schlüssel wie vergeben, Vergleich ohne Groß/klein) */
+export function useTagColors(): Record<string, string> {
+  return (
+    useLiveQuery(async () => {
+      try {
+        return JSON.parse((await db.meta.get("tagColors"))?.value ?? "{}") as Record<string, string>;
+      } catch {
+        return {};
+      }
+    }, []) ?? {}
+  );
+}
+
+export const tagStyle = (c?: string): React.CSSProperties | undefined =>
+  c ? { color: c, backgroundColor: `color-mix(in srgb, ${c} 15%, transparent)`, borderColor: `color-mix(in srgb, ${c} 45%, transparent)` } : undefined;

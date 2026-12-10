@@ -17,6 +17,9 @@ import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
 import { insertFiles } from "@/lib/insertFiles";
 import { AttachedImage, Callout, FileAttachment, mathExtensions } from "@/components/editor/extensions";
 import { DrawingNode } from "@/components/editor/drawingNode";
+import { FreehandNode } from "@/components/editor/freehandNode";
+import { MindmapNode } from "@/components/editor/mindmapNode";
+import { mindText, parseMind } from "@/lib/mind/types";
 import { Hashtags, PageLink, PageLinkSuggest, hashtagsOf, linksOf } from "@/components/editor/links";
 import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
@@ -63,6 +66,8 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       ...mathExtensions,
       SlashCommand,
       DrawingNode,
+      FreehandNode,
+      MindmapNode,
       PageLink,
       PageLinkSuggest.configure({ pageId: page.id }),
       Hashtags,
@@ -99,7 +104,12 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     if (!dirty.current) return;
     dirty.current = false;
     const ed = editorRef.current;
-    const full = (ed?.getText({ blockSeparator: "\n" }) ?? "").replace(/[ \t]+/g, " ").trim();
+    let full = (ed?.getText({ blockSeparator: "\n" }) ?? "").replace(/[ \t]+/g, " ").trim();
+    // Mindmap-Knoten sind durchsuchbar
+    ed?.state.doc.descendants((n) => {
+      if (n.type.name === "mindmap") full += "\n" + mindText(parseMind(n.attrs.data as string));
+      return true;
+    });
     let text = full.replace(/\s+/g, " ").slice(0, 200);
     if (!text && ed) {
       let found = "";
@@ -108,6 +118,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
         if (n.type.name === "image") found = "Bild";
         else if (n.type.name === "fileAttachment") found = String(n.attrs.name);
         else if (n.type.name === "drawing") found = "Zeichnung";
+        else if (n.type.name === "freehand") found = "Freihand";
         else if (n.type.name === "blockMath" || n.type.name === "inlineMath") found = String(n.attrs.latex);
         return true;
       });

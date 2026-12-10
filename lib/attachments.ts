@@ -113,7 +113,8 @@ function collect(node: Y.XmlFragment | Y.XmlElement, out: Set<string>) {
 
 export async function gcAttachments(): Promise<number> {
   const used = new Set<string>();
-  for (const d of await db.docs.toArray()) {
+  // auch Anhänge alter Stände im Seitenverlauf behalten
+  for (const d of [...(await db.docs.toArray()), ...(await db.versions.toArray())]) {
     const y = new Y.Doc();
     Y.applyUpdate(y, d.update);
     collect(y.getXmlFragment("default"), used);

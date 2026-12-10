@@ -5,7 +5,8 @@ import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
 import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
 import { healCorners, normalizeLines } from "@/lib/draw/topo";
-import { FAST_DEFAULT, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
+import { arrangeDims, autoPlace } from "@/lib/draw/place";
+import { DOWEL_KINDS, FAST_DEFAULT, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
 import { eid, isGeo, newSheet, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
 
 export type ToolId =
@@ -63,9 +64,11 @@ export type Behave = {
   /** Spurpunkte: Anzahl und Verweilzeit (ms) */
   trackMax: number;
   trackMs: number;
+  /** neue Maße (Teil bemaßen, Maßkette) in freie Reihen legen */
+  dimAuto: boolean;
 };
 
-export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450 });
+export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450, dimAuto: true });
 
 const loadJson = <T extends object>(key: string, base: T): T => {
   try {
@@ -169,6 +172,8 @@ type Actions = {
   commit: (doc: DrawingDoc) => void;
   change: (add: Ent[], remove?: string[], select?: string[]) => void;
   update: (ents: Ent[]) => void;
+  /** Maße einfügen und, wenn eingestellt, mit den vorhandenen ordnen */
+  addDims: (ds: Ent[]) => void;
   undo: () => void;
   redo: () => void;
   setTool: (t: ToolId) => void;
@@ -349,6 +354,13 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     get().commit({ ...s.doc, ents });
     if (select) set({ sel: select });
     else if (remove.length) set({ sel: s.sel.filter((id) => !rm.has(id)) });
+  },
+  addDims: (ds) => {
+    const s = get();
+    if (!s.beh.dimAuto) return get().change(ds);
+    const tmp = { ...s.doc, ents: [...s.doc.ents, ...ds] };
+    const m = new Map(arrangeDims(tmp, new Set(ds.map((d) => d.id))).map((e) => [e.id, e]));
+    get().commit({ ...tmp, ents: tmp.ents.map((e) => m.get(e.id) ?? e) });
   },
   update: (upd) => {
     const s = get();
@@ -575,6 +587,11 @@ export function fastFrom(st: ToolState, a: P, toward: P | null): Ent | null {
   const d = sub(toward, a);
   const l = Math.hypot(d[0], d[1]);
   if (l < 1e-9) return null;
+  // Dübel: erster Punkt ist die Mitte (Fuge), sonst das Ende an der Oberfläche
+  if (f.place === "mitte" && DOWEL_KINDS.includes(f.kind)) {
+    const h = mul(d, f.L / 2 / l);
+    return { id: eid(), t: "fast", ...f, a: sub(a, h), b: add(a, h), L: f.L } as Ent;
+  }
   return { id: eid(), t: "fast", ...f, a, b: add(a, mul(d, f.L / l)), L: f.L } as Ent;
 }
 
@@ -797,12 +814,12 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
     case "fast": {
       if (!s.pts.length && fastOneClick(s)) {
         const e1 = fastFrom(s, p, null);
-        if (e1) get().change([e1]);
+        if (e1) get().change([autoPlace(s.doc, e1)]);
         return;
       }
       if (!s.pts.length) return set({ pts: [p] });
       const e = fastFrom(s, s.pts[0]!, p);
-      if (e) get().change([e]);
+      if (e) get().change([autoPlace(s.doc, e)]);
       set({ pts: [] });
       return;
     }
@@ -824,13 +841,13 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       const ex = [...s.doc.ents].reverse().find((x) => x.t === "hatch" && inside(x.loops));
       const loops = ex && ex.t === "hatch" ? ex.loops : findRegion(s.doc, raw, scaleOf(s));
       if (!loops) return get().flash("Hier ist keine geschlossene Fläche.");
-      get().change(partDims(s, loops));
+      get().addDims(partDims(s, loops));
       return;
     }
     case "dimrow":
       if (s.place) {
         const ds = rowDims(s, s.pts, p);
-        if (ds.length) get().change(ds);
+        if (ds.length) get().addDims(ds);
         set({ pts: [], place: false });
         return;
       }
@@ -1222,6 +1239,7 @@ export function prompt(s: ToolState): string {
       return n ? "Stelle für die Nummer tippen" : "In das Teil tippen, auf das die Positionsnummer zeigt";
     case "fast":
       if (s.opts.lastFast.view === "bohrung") return n ? "Richtung der Reihe tippen" : "Mitte der Bohrung tippen";
+      if (s.opts.lastFast.place === "mitte" && DOWEL_KINDS.includes(s.opts.lastFast.kind)) return n ? "Richtung des Dübels tippen" : "Mitte des Dübels tippen (auf der Fuge)";
       return n ? "Richtung tippen (ins Material)" : "Punkt an der Oberfläche tippen";
     case "grain":
       return n ? "Ende des Richtungspfeils tippen" : "Anfang des Richtungspfeils tippen";

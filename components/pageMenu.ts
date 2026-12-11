@@ -22,9 +22,9 @@ export function usePageMenu() {
         onSelect: () => void toggleFavorite(page.id),
       },
       { label: "Verschieben", icon: FolderInput, onSelect: () => setDialog("move", page.id) },
+      { label: "Exportieren", icon: Download, onSelect: () => setDialog("export", page.id) },
       ...(variant === "editor"
         ? ([
-            { label: "Exportieren", icon: Download, onSelect: () => setDialog("export") },
             { label: "Verlauf", icon: History, onSelect: () => setPanel("history") },
             ...(page.kind === "text" ? [{ label: paper ? "Weißes Blatt aus" : "Weißes Blatt an", icon: FileText, onSelect: () => setPaper(!paper) }] : []),
           ] satisfies MenuItem[])

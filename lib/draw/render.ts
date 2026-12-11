@@ -6,7 +6,7 @@ import { textStrokes, textWidth } from "./text";
 import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type FastEnt, type GrainEnt, type HatchEnt, type LeaderEnt, type PosEnt, type SurfEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
 
 /** breaks: Punktindizes, an denen ein neuer Teilzug beginnt (gestrichelte Linien) */
-export type Prim = { pts: number[]; w: number; dash?: number[]; breaks?: number[]; fill?: boolean; closed?: boolean; hl?: boolean };
+export type Prim = { pts: number[]; w: number; dash?: number[]; breaks?: number[]; fill?: boolean; closed?: boolean; hl?: boolean; role?: LayerId };
 
 export type Xf = { s: number; ox: number; oy: number; W: number; H: number };
 
@@ -86,6 +86,8 @@ export function wobble(pts: P[], seed: string, amp = 0.18, step = 1.6): P[] {
 
 class Out {
   prims: Prim[] = [];
+  /** eigene Ebene für Teile eines Objekts (Werkstoff-Hinweis, Furnier, Kante) */
+  role: LayerId | undefined;
   constructor(public H: number, public slant = false) {}
   path(pts: P[], w: number, o?: { dash?: Dash; closed?: boolean; fill?: boolean }) {
     if (pts.length < 2) return;
@@ -98,12 +100,12 @@ class Out {
         if (flat.length) breaks.push(flat.length / 2);
         for (const [x, y] of part) flat.push(x, this.H - y);
       }
-      if (flat.length >= 4) this.prims.push({ pts: flat, w, ...(breaks.length ? { breaks } : {}) });
+      if (flat.length >= 4) this.prims.push({ pts: flat, w, ...(breaks.length ? { breaks } : {}), ...(this.role ? { role: this.role } : {}) });
       return;
     }
     const flat: number[] = [];
     for (const [x, y] of pts) flat.push(x, this.H - y);
-    this.prims.push({ pts: flat, w, ...(o?.closed ? { closed: true } : {}), ...(o?.fill ? { fill: true } : {}) });
+    this.prims.push({ pts: flat, w, ...(o?.closed ? { closed: true } : {}), ...(o?.fill ? { fill: true } : {}), ...(this.role ? { role: this.role } : {}) });
   }
   text(s: string, at: P, h: number, rotDeg: number, al: "l" | "c" | "r" = "l", valign: "base" | "mid" = "base") {
     if (!s) return;
@@ -638,6 +640,7 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
       o.path([add(mid, mul(tu, -w / 2)), add(mid, mul(tu, w / 2))], W.schmal);
     }
   };
+  o.role = "werkstoff";
   if (mn.inside) {
     lines = cutBox(lines, mn.c, trad, w / 2 + 1.2, mn.th / 2 + 0.9);
     o.text(mn.text, mn.c, mn.th, tdeg, "c", "mid");
@@ -647,6 +650,7 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
     mfbLines([mn.dir < 0 ? mn.B[0] - 1 - w / 2 - 1 : mn.B[0] + 1 + w / 2, mn.B[1] + 0.8 + mn.th / 2]);
   }
   // Kanten einzeichnen: innen Trennlinie im Umriss, außen angesetzter Streifen; Anleimer mit Hirnholz-Schraffur
+  o.role = "anleimer";
   for (const g of L.edgeGeo) {
     const uIn = g.aussen ? g.en * hl : g.en * (hl - g.dp);
     const uOut = g.aussen ? g.en * (hl + g.dp) : g.en * hl;
@@ -658,6 +662,7 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
       for (const ln of hatchLines([rect], (angU * 180) / Math.PI + 45, Math.max(0.8, Math.min(sh.style.hatchSp, g.dp / 2)), true, e.id + g.en)) o.path(ln, W.schmal);
     }
   }
+  o.role = "furnier";
   if (L.coat) {
     for (const st of L.coat.strips) lines = cutBox(lines, st.c, angU, st.hw, st.hh);
     for (const ln of L.coat.lines) o.path(ln, W.schmal);
@@ -689,6 +694,7 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
       }
     } else drawLeader(o, sh, L.coat.A, L.coat.B, L.coat.text, "none", L.coat.dir, m.h);
   }
+  o.role = undefined;
   for (const ln of lines) o.path(ln, W.schmal);
   // Mittellage bei Tischler- und Stäbchenplatte: Kreuz (Hirnholz) oder Pfeil (längs)
   if ((m.code === "ST" || m.code === "STAE") && m.kern) {
@@ -706,7 +712,9 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
       o.arrow(a, mul(f.u, -1), Math.min(2, Lk / 3));
     }
   }
+  o.role = "anleimer";
   for (const x of L.edges) drawLeader(o, sh, x.A, x.B, x.text, "arrow", x.dir, m.h);
+  o.role = undefined;
 }
 
 /** Positionsnummer: Hinweislinie mit Punkt im Teil, Nummer im Kreis (DIN ISO 6433) */
@@ -932,7 +940,8 @@ export function cutPrims(prims: Prim[], rects: CutRect[]): Prim[] {
   if (!rects.length) return prims;
   const out: Prim[] = [];
   for (const p of prims) {
-    if (p.fill) {
+    // nur das Schraffurmuster wird ausgespart, Hinweise und Kanten bleiben
+    if (p.fill || p.role) {
       out.push(p);
       continue;
     }
@@ -1159,12 +1168,16 @@ export function docPrims(doc: DrawingDoc, mode: "print" | "screen", sheetLabel =
   const xf = sheetXf(doc.sheet);
   const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [{ layer: "frame", prims: frameLines(doc.sheet, sheetLabel) }];
   const cuts = dowelCuts(doc);
+  const shown = (l: LayerId) => {
+    const st = doc.layers[l];
+    return !!st && st.visible && (mode !== "print" || st.print);
+  };
   for (const e of doc.ents) {
     const ly = layerOf(e);
-    const st = doc.layers[ly];
-    if (!st.visible) continue;
-    if (mode === "print" && !st.print) continue;
-    const pr = entPrims(e, xf, doc.sheet);
+    let pr = entPrims(e, xf, doc.sheet);
+    if (pr.some((q) => q.role)) pr = pr.filter((q) => shown(q.role ?? ly));
+    else if (!shown(ly)) continue;
+    if (!pr.length) continue;
     out.push({ layer: ly, id: e.id, prims: e.t === "hatch" && cuts.length ? cutPrims(pr, cuts) : pr });
   }
   return out;

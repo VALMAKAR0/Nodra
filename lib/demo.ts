@@ -54,7 +54,7 @@ export function startDoc(ids: DemoIds): JSONContent {
       ),
       h(2, "Zeichnen"),
       p(t("Technische Zeichnungen nach DIN 919 entstehen entweder als eigene Seite („Neu“ → „Zeichnung“) oder als Zeichenblatt mitten im Text („/zeichnung“). Mit Maßstab, Fang, Bemaßung, Schnitten, Werkstoffen, Verbindungsmitteln und Stückliste.")),
-      callout("tip", b("Einführung Zeichnen: "), t("Im Zeichner oben das Fragezeichen → „Einführung starten“. In 12 Schritten: Blatt, Fang und Spurpunkte (grüne Kreuze), Auswahl, Werkstoff, Verbinder, Bemaßen und die DIN-Übersicht.")),
+      callout("tip", b("Einführung Zeichnen: "), t("Im Zeichner oben das Fragezeichen → „Einführung starten“. In 13 Schritten: Blatt, Fang und Spurpunkte (grüne Kreuze), Auswahl, Werkstoff, Verbinder, Bemaßen, Layer und die DIN-Übersicht.")),
       h(2, "Freihand und Mindmaps"),
       p(t("Oben auf „Freihand“ umschalten und mit Stift oder Finger direkt auf der Seite zeichnen, oder mit „/freihand“ eine Fläche einfügen. Marker, Radierer, Lasso, Formen und karierter Hintergrund sind dabei. Mindmaps kommen mit „/mindmap“, Knoten lassen sich mit Seiten verlinken.")),
       callout("tip", b("Einführung Freihand: "), t("Im Modus Freihand ganz rechts „Einführung“: Werkzeuge, Formen, Finger und Handballen in 7 Schritten.")),

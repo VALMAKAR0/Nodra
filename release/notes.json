@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.12.0",
+    "date": "2026-12-10",
+    "notes": [
+      "Export: Seite als PDF (mit Inhaltsverzeichnis, Seitenzahlen, Formeln, Bildern, Zeichnungen), Markdown, HTML und Text",
+      "Import: Text, Markdown und HTML werden zu Seiten, mit Aufgabenlisten, Tabellen, Formeln, Callouts, Bildern und Seitenlinks",
+      "KI über die Claude-App (dein Abo), auf dem Gerät oder mit eigenem API-Schlüssel",
+      "KI: Zusammenfassen, Verbessern, Vereinfachen, Erklären, Englisch, Lernkarten, Quiz, Tags und Mindmap, dazu freie Fragen",
+      "Zeichnen: Verbinder „An Fuge“ erkennen die Stoßkante zweier Teile und setzen sich mittig, Länge nach Regel, mit Warnungen",
+      "Zeichnen: 15 Layer in drei Gruppen, Werkstoff-Hinweise, Furnier, Kanten, Verbinder und Positionen getrennt, jeder Layer sperrbar",
+      "Einführung Zeichnen mit Schritt zu den Layern"
+    ]
+  },
+  {
     "version": "0.11.4",
     "date": "2026-12-10",
     "notes": [

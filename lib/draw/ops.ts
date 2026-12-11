@@ -1,7 +1,7 @@
 import { add, angN, angOf, cross, curves, dist, dot, inLoops, intersect, lineLine, mul, nearestOnCurve, norm, perp, polar, sub, sweep, TAU, type Curve } from "./geom";
 import { cutPrims, dowelCuts, entPrims, sheetXf, type CutRect, type Prim, type Xf } from "./render";
 import { textStrokes } from "./text";
-import { eid, isGeo, layerOf, type ArcEnt, type DrawingDoc, type Ent, type Geo, type LineEnt, type P } from "./types";
+import { eid, isGeo, layerOf, layerOpen, type ArcEnt, type DrawingDoc, type Ent, type Geo, type LineEnt, type P } from "./types";
 
 const primCache = new WeakMap<Ent, { key: string; prims: Prim[] }>();
 
@@ -62,7 +62,7 @@ export function hitTest(doc: DrawingDoc, m: P, tolModel: number, filter?: (e: En
   let hatch: Ent | null = null;
   for (let i = doc.ents.length - 1; i >= 0; i--) {
     const e = doc.ents[i]!;
-    if (!doc.layers[layerOf(e)].visible || (filter && !filter(e))) continue;
+    if (!layerOpen(doc, e) || (filter && !filter(e))) continue;
     if (e.t === "hatch") {
       if (!hatch && inLoops(m, e.loops)) hatch = e;
       continue;
@@ -113,7 +113,7 @@ export function boxSelect(doc: DrawingDoc, r: [number, number, number, number], 
   const xf = sheetXf(doc.sheet);
   const ids: string[] = [];
   for (const e of doc.ents) {
-    if (!doc.layers[layerOf(e)].visible) continue;
+    if (!layerOpen(doc, e)) continue;
     const prims = cachedPrims(e, xf, doc);
     let allIn = true;
     let any = false;
@@ -156,7 +156,7 @@ export function lassoSelect(doc: DrawingDoc, poly: number[], touch: boolean): st
   const ids: string[] = [];
   const n = poly.length / 2;
   for (const e of doc.ents) {
-    if (!doc.layers[layerOf(e)].visible) continue;
+    if (!layerOpen(doc, e)) continue;
     const prims = cachedPrims(e, xf, doc);
     let allIn = true;
     let any = false;

@@ -3,24 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
 import { EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
 import Collaboration from "@tiptap/extension-collaboration";
-import Highlight from "@tiptap/extension-highlight";
-import { Color, TextStyle } from "@tiptap/extension-text-style";
-import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
-import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import type { Page } from "@/lib/db";
 import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
 import { insertFiles } from "@/lib/insertFiles";
-import { AttachedImage, Callout, FileAttachment, mathExtensions } from "@/components/editor/extensions";
-import { DrawingNode } from "@/components/editor/drawingNode";
-import { FreehandNode } from "@/components/editor/freehandNode";
-import { MindmapNode } from "@/components/editor/mindmapNode";
 import { mindText, parseMind } from "@/lib/mind/types";
-import { Hashtags, PageLink, PageLinkSuggest, hashtagsOf, linksOf } from "@/components/editor/links";
+import { PageLinkSuggest, hashtagsOf, linksOf } from "@/components/editor/links";
+import { contentExtensions } from "@/components/editor/contentExtensions";
 import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
 import { SlashCommand } from "@/components/editor/slash";
@@ -44,33 +35,9 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({
-        undoRedo: false,
-        link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" } },
-      }),
-      Highlight.configure({ multicolor: true }),
-      TextStyle,
-      Color,
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      Table.configure({ resizable: false }),
-      TableRow,
-      TableHeader,
-      TableCell,
-      AttachedImage,
-      FileAttachment,
-      Callout,
-      Details.configure({ persist: true }),
-      DetailsSummary,
-      DetailsContent,
-      ...mathExtensions,
+      ...contentExtensions(),
       SlashCommand,
-      DrawingNode,
-      FreehandNode,
-      MindmapNode,
-      PageLink,
       PageLinkSuggest.configure({ pageId: page.id }),
-      Hashtags,
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas …"),
       }),

@@ -22,21 +22,7 @@ export const features = {
   // V0.9 Mindmaps
 
 
-  // V0.11 Export / Import
-  exportPdf: f("Export als PDF", "Seite mit Titel, Inhaltsverzeichnis und Bildern als PDF exportieren.", "V0.11"),
-  exportMarkdown: f("Export als Markdown", "Seite als Markdown-Datei exportieren.", "V0.11"),
-  exportText: f("Export als Text oder HTML", "Seite als einfache Textdatei oder als HTML-Datei exportieren.", "V0.11"),
-  importFiles: f("Import", "Text-, Markdown- oder HTML-Dateien als Seiten importieren.", "V0.11"),
 
-  // V0.12 Claude
-  aiAsk: f("Claude fragen", "Text zusammenfassen, umformulieren, erklären oder Fragen dazu stellen.", "V0.12"),
-  aiFlashcards: f("Lernkarten erstellen", "Aus einer Notiz automatisch Lernkarten generieren lassen.", "V0.12"),
-  aiQuiz: f("Quiz erstellen", "Aus einer Notiz automatisch ein Quiz zur Prüfungsvorbereitung erstellen.", "V0.12"),
-  aiTags: f("Tags vorschlagen", "Claude schlägt passende Tags und verwandte Seiten vor.", "V0.12"),
-  aiMindmap: f("Notiz zu Mindmap", "Claude erstellt aus einer Notiz eine Mindmap.", "V0.12"),
-  aiModel: f("Claude-Modell", "Wählen, welches Claude-Modell antwortet.", "V0.12"),
-  aiKey: f("API-Schlüssel", "Deinen eigenen Claude-API-Schlüssel hinterlegen.", "V0.12"),
-  aiScope: f("Was geht an Claude", "Festlegen, was Claude sehen darf: nur markierter Text, die Seite oder der Workspace.", "V0.12"),
 
   // V0.13 Appearance
   accentColor: f("Akzentfarbe", "Eine eigene Akzentfarbe für die ganze Oberfläche festlegen.", "V0.13"),

@@ -11,7 +11,15 @@ const LAYER: Record<LayerId | "rahmen", { name: string; color: number; lt: strin
   mittel: { name: "MITTELLINIEN", color: 1, lt: "CENTER" },
   masse: { name: "BEMASSUNG", color: 3, lt: "CONTINUOUS" },
   schraffur: { name: "SCHRAFFUR", color: 8, lt: "CONTINUOUS" },
+  werkstoff: { name: "WERKSTOFF", color: 6, lt: "CONTINUOUS" },
+  furnier: { name: "FURNIER", color: 6, lt: "CONTINUOUS" },
+  anleimer: { name: "KANTEN-ANLEIMER", color: 7, lt: "CONTINUOUS" },
+  verbinder: { name: "VERBINDER", color: 1, lt: "CENTER" },
+  position: { name: "POSITIONEN", color: 2, lt: "CONTINUOUS" },
+  symbole: { name: "SYMBOLE", color: 2, lt: "CONTINUOUS" },
+  schnitt: { name: "SCHNITTE", color: 2, lt: "CONTINUOUS" },
   text: { name: "TEXT", color: 2, lt: "CONTINUOUS" },
+  stueckliste: { name: "STUECKLISTE", color: 2, lt: "CONTINUOUS" },
   hilfs: { name: "HILFSLINIEN", color: 9, lt: "CONTINUOUS" },
   rahmen: { name: "RAHMEN", color: 7, lt: "CONTINUOUS" },
 };
@@ -169,7 +177,11 @@ export function toDxf(doc: DrawingDoc, label = ""): string {
       case "xline":
         break;
       default:
-        prims(cachedPrims(e, xf, doc), lay(e));
+        // Teile einer Schraffur (Hinweise, Furnier, Kanten) auf ihre eigenen Layer
+        for (const pr of cachedPrims(e, xf, doc)) {
+          const r = pr.role ?? L;
+          if (doc.layers[r]?.visible !== false) prims([pr], LAYER[r].name);
+        }
     }
   }
   prims(frameLines(doc.sheet, label), LAYER.rahmen.name);

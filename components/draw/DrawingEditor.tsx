@@ -9,6 +9,8 @@ import {
   PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardList, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
   type LucideIcon,
   Sparkles,
+  Lock,
+  LockOpen,
 } from "lucide-react";
 import { useBack } from "@/lib/back";
 import { Canvas } from "@/components/draw/Canvas";
@@ -26,7 +28,7 @@ import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
 import { arrangeDims, autoPlace, autoPlaceAll, duplicateDims } from "@/lib/draw/place";
 import { coatLabel, DOWEL_KINDS, EDGES, FAST_DEFAULT, isUmriss, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Frame as PFrame, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
-  BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
+  BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, layerOpen, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
 } from "@/lib/draw/types";
 
 const btnBase =
@@ -272,48 +274,58 @@ function SnapMenu() {
   );
 }
 
+function layerCount(doc: DrawingDoc, id: string) {
+  if (id === "werkstoff") return doc.ents.filter((e) => e.t === "hatch" && !!e.mat).length;
+  if (id === "furnier") return doc.ents.filter((e) => e.t === "hatch" && !!e.mat?.coat).length;
+  if (id === "anleimer") return doc.ents.filter((e) => e.t === "hatch" && !!e.mat?.edge).length;
+  return doc.ents.filter((e) => layerName(e) === id).length;
+}
+
 function LayerMenu() {
   const doc = useDraw((s) => s.doc);
   const commit = useDraw((s) => s.commit);
+  const set = (id: (typeof LAYERS)[number]["id"], patch: Partial<(typeof doc.layers)[typeof id]>) => commit({ ...doc, layers: { ...doc.layers, [id]: { ...doc.layers[id], ...patch } } });
+  const groups = [...new Set(LAYERS.map((l) => l.group))];
+  const anyOff = LAYERS.some((l) => !doc.layers[l.id].visible || doc.layers[l.id].lock);
   return (
-    <Pop label="Layer" testid="layer-menu" width={290} trigger={<><Layers size={17} /><ChevronDown size={13} /></>}>
+    <Pop label="Layer" testid="layer-menu" width={320} trigger={<><Layers size={17} /><ChevronDown size={13} /></>}>
       {() => (
-        <div className="flex flex-col">
-          {LAYERS.map((l) => {
-            const st = doc.layers[l.id];
-            const n = doc.ents.filter((e) => layerName(e) === l.id).length;
-            return (
-              <div key={l.id} className="flex items-center gap-1 rounded-md px-1 py-1 hover:bg-surface2">
-                <span className="min-w-0 flex-1 truncate text-sm text-text">
-                  {l.label} <span className="text-xs text-muted">({n})</span>
-                </span>
-                <button
-                  type="button"
-                  data-layer={l.id}
-                  aria-label={(st.visible ? "Ausblenden: " : "Einblenden: ") + l.label}
-                  className={st.visible ? ghost : on}
-                  onClick={() => commit({ ...doc, layers: { ...doc.layers, [l.id]: { ...st, visible: !st.visible } } })}
-                >
-                  {st.visible ? <Eye size={16} /> : <EyeOff size={16} />}
-                </button>
-                <button
-                  type="button"
-                  aria-label={(st.print ? "Nicht drucken: " : "Drucken: ") + l.label}
-                  className={st.print ? ghost : ghost + " opacity-40"}
-                  onClick={() => commit({ ...doc, layers: { ...doc.layers, [l.id]: { ...st, print: !st.print } } })}
-                >
-                  <Printer size={16} />
-                </button>
-              </div>
-            );
-          })}
-          <p className="px-1 pt-2 text-xs text-muted">Auge: auf dem Bildschirm zeigen. Drucker: im PDF, PNG und SVG ausgeben.</p>
+        <div className="flex max-h-[70vh] flex-col overflow-y-auto">
+          {groups.map((g) => (
+            <div key={g} className="mb-1">
+              <p className="px-1 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{g}</p>
+              {LAYERS.filter((l) => l.group === g).map((l) => {
+                const st = doc.layers[l.id];
+                return (
+                  <div key={l.id} className="flex items-center gap-0.5 rounded-md px-1 py-0.5 hover:bg-surface2" title={l.hint}>
+                    <span className={"min-w-0 flex-1 truncate text-sm " + (st.visible ? "text-text" : "text-muted")}>
+                      {l.label} <span className="text-xs text-muted">({layerCount(doc, l.id)})</span>
+                    </span>
+                    <button type="button" data-layer={l.id} aria-label={(st.visible ? "Ausblenden: " : "Einblenden: ") + l.label} className={st.visible ? ghost : on} onClick={() => set(l.id, { visible: !st.visible })}>
+                      {st.visible ? <Eye size={16} /> : <EyeOff size={16} />}
+                    </button>
+                    <button type="button" data-layer-print={l.id} aria-label={(st.print ? "Nicht drucken: " : "Drucken: ") + l.label} className={st.print ? ghost : ghost + " opacity-40"} onClick={() => set(l.id, { print: !st.print })}>
+                      <Printer size={16} />
+                    </button>
+                    <button type="button" data-layer-lock={l.id} aria-label={(st.lock ? "Entsperren: " : "Sperren: ") + l.label} className={st.lock ? on : ghost + " opacity-40"} onClick={() => set(l.id, { lock: !st.lock })}>
+                      {st.lock ? <Lock size={15} /> : <LockOpen size={15} />}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          {anyOff && (
+            <button type="button" className="mx-1 mt-1 rounded-md px-2 py-1.5 text-left text-sm text-accent hover:bg-accent-soft" onClick={() => commit({ ...doc, layers: Object.fromEntries(LAYERS.map((l) => [l.id, { ...doc.layers[l.id], visible: true, lock: false }])) as typeof doc.layers })}>
+              Alle einblenden und entsperren
+            </button>
+          )}
+          <p className="px-1 pt-2 text-xs text-muted">Auge: auf dem Bildschirm zeigen. Drucker: im PDF, PNG, SVG und DXF ausgeben. Schloss: sichtbar, aber nicht wählbar oder änderbar.</p>
         </div>
       )}
     </Pop>
   );
 }
-
 
 function ExportMenu({ title }: { title: string }) {
   const flash = useDraw((s) => s.flash);
@@ -1080,6 +1092,7 @@ function FastDialog() {
     <Modal title={editing ? "Verbindungsmittel ändern" : "Verbindungsmittel"} onClose={close}>
       <div className="flex flex-col gap-3" data-testid="fast-dialog">
         <Chips value={k} items={FAST_KINDS} testid="fast-kind" onPick={(v) => setF({ kind: v, ...FAST_DEFAULT[v], ...(mem[v] ?? {}) })} />
+        <p className="rounded-md bg-surface2 px-2.5 py-1.5 text-xs text-muted" data-testid="fast-rule">{FAST_RULE[k]}</p>
         {k === "schraube" && (
           <div className="flex flex-col gap-1.5">
             <select
@@ -2175,7 +2188,7 @@ function HelpDialog({ onClose, onTour }: { onClose: () => void; onTour: () => vo
         <Sparkles size={18} className="shrink-0 text-accent" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-accent">Einführung starten</span>
-          <span className="block text-xs text-muted">12 kurze Schritte durch Blatt, Fang, Werkstoff, Verbinder und Bemaßen</span>
+          <span className="block text-xs text-muted">13 kurze Schritte durch Blatt, Fang, Werkstoff, Verbinder, Bemaßen und Layer</span>
         </span>
       </button>
       <div className="divide-y divide-line">
@@ -2389,9 +2402,25 @@ function arrangeLabels() {
   } else st.flash("Keine Hinweise mit Hinweislinie auf diesem Blatt.", 2500, true);
 }
 
+const FAST_RULE: Record<FastKind, string> = {
+  duebel: "Verdeckt: quer durch die Fuge in beide Teile. „An Fuge“ setzt ihn mittig, ins dünne Teil höchstens 2/3 der Dicke, Länge passend aus 25 bis 80.",
+  domino: "Verdeckt wie der Runddübel, quer durch die Fuge in beide Teile.",
+  flach: "Verdeckt: mittig in der Fuge, halb in jedem Teil, nur sichtbar im Schnitt.",
+  schraube: "Von außen durch das dünnere Teil ins andere, nie ganz durch. Etwa 2,5-mal so lang wie das Teil dick ist. Nicht ins Hirnholz von Vollholz.",
+  nagel: "Von außen durch das dünnere Teil ins andere, etwa 3-mal so lang wie das Teil dick ist, nicht durch.",
+  konfirmat: "Durch die Fläche des einen Teils in die Kante des anderen, nicht durch.",
+  topf: "Bohrbild in der Tür (Draufsicht), Abstand zur Kante nach Hersteller.",
+  exzenter: "Bohrbild in der Fläche, dazu Bolzen in der Kante des anderen Teils.",
+  muffe: "In die Kante oder Fläche eingedreht, Achse wie gezeichnet.",
+  boden: "Bohrbild als Reihe, üblich im 32er-Raster.",
+};
+
 function FastStrip() {
   const tool = useDraw((s) => s.tool);
   const lf = useDraw((s) => s.opts.lastFast);
+  const auto = useDraw((s) => s.opts.fastAuto);
+  const at = useDraw((s) => s.opts.fastAt);
+  const flip = useDraw((s) => s.opts.fastFlip);
   const mem = useDraw((s) => s.opts.fastMem);
   const st = useDraw.getState;
   const pick = (k: FastKind) => {
@@ -2407,6 +2436,20 @@ function FastStrip() {
       <Sep />
       <StripBtn icon={Settings2} label="Maße, Norm" testid="fast-settings" onClick={() => st().set({ fastDraft: true })} />
       <StripBtn icon={LayoutDashboard} label="Hinweise ordnen" onClick={() => arrangeLabels()} />
+      <Sep />
+      <StripBtn icon={Crosshair} label="An Fuge" testid="fast-auto" active={auto} onClick={() => st().setOpts({ fastAuto: !auto })} />
+      {auto && (
+        <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
+          <select aria-label="Lage an der Fuge" data-testid="fast-at" className="h-7 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-8" value={at} onChange={(e) => st().setOpts({ fastAt: e.target.value as "mitte" | "tipp" })}>
+            <option value="mitte">mittig</option>
+            <option value="tipp">Tippstelle</option>
+          </select>
+          <span className="text-[10px] leading-none text-muted">Lage</span>
+        </div>
+      )}
+      {auto && (lf.kind === "schraube" || lf.kind === "nagel" || lf.kind === "konfirmat") && (
+        <StripBtn icon={ArrowLeftRight} label={flip ? "Vom dicken Teil" : "Vom dünnen Teil"} testid="fast-flip" active={flip} onClick={() => st().setOpts({ fastFlip: !flip })} />
+      )}
       <StripBtn
         icon={lf.view === "bohrung" ? Circle : Minus}
         label={lf.view === "bohrung" ? "Bohrbild" : "Achse"}
@@ -2438,7 +2481,7 @@ function ToolStrip({ cat, onBom }: { cat: Cat; onBom: () => void }) {
             <span className="text-[10px] leading-none text-muted">wählt</span>
           </div>
           <Sep />
-          <StripBtn icon={BoxSelect} label="Alles" onClick={() => st().set({ tool: "select", sel: st().doc.ents.filter((e) => st().doc.layers[layerName(e)].visible).map((e) => e.id) })} />
+          <StripBtn icon={BoxSelect} label="Alles" onClick={() => st().set({ tool: "select", sel: st().doc.ents.filter((e) => layerOpen(st().doc, e)).map((e) => e.id) })} />
           <StripBtn icon={ClipboardCopy} label="Kopieren" testid="clip-copy" onClick={() => (hasSel ? st().copySel() : st().flash("Erst etwas auswählen."))} />
           <StripBtn icon={ScissorsLineDashed} label="Ausschneiden" testid="clip-cut" onClick={() => (hasSel ? st().copySel(true) : st().flash("Erst etwas auswählen."))} />
           <StripBtn icon={ClipboardPaste} label="Einfügen" testid="clip-paste" onClick={() => st().paste()} />
@@ -2539,8 +2582,9 @@ function drawTour(open: (c: Cat) => void): TourStep[] {
     { sel: cat("auswahl"), before: () => open("auswahl"), title: "Auswählen", text: "Antippen oder einen Rahmen ziehen. Standard: berühren reicht. Umschaltbar auf „ganz drin“, „nach Richtung“ oder Lasso zum freien Umkreisen." },
     { sel: cat("aendern"), before: () => open("aendern"), title: "Linien halten zusammen", text: "Linien in einer Flucht werden eine Linie, an Abzweigen wird geteilt. Löschst du eine Rundung oder Fase, laufen die Kanten wieder zur Ecke. Abschaltbar unter Fang → Verhalten." },
     { sel: cat("werkstoff"), before: () => open("werkstoff"), title: "Werkstoff", text: "„Werkstoff“ (W) und in eine Schnittfläche tippen: Schraffur nach DIN 919 und Kurzzeichen kommen automatisch, die Dicke wird erkannt. Furnier und Kanten wählst du Seite für Seite in einer Skizze, auf dem Blatt leuchten sie orange." },
-    { sel: cat("verbinder"), before: () => open("verbinder"), title: "Verbinder", text: "Dübel, Schrauben, Flachdübel, Domino und mehr. Punkt an der Fuge, dann Richtung ins Material. Dübel sitzen mittig auf der Fuge, Länge, Ø und Luft sind einstellbar. Hinweise legt Nodra frei, „Hinweise ordnen“ legt alle neu." },
+    { sel: cat("verbinder"), before: () => open("verbinder"), title: "Verbinder", text: "Dübel, Schrauben, Flachdübel, Domino und mehr. Mit „An Fuge“ reicht ein Tipp auf die Fuge zwischen zwei Teilen: Nodra setzt den Verbinder mittig, wählt die Länge nach Regel und warnt, wenn etwas nicht passt (zu dünn, Hirnholz). Ohne „An Fuge“: Punkt, dann Richtung. Länge, Ø und Luft sind einstellbar." },
     { sel: '[data-testid="dims-arrange"]', before: () => open("bemassen"), title: "Bemaßen", text: "Zwei Punkte, dann die Lage. „Teil bemaßen“ (Q) misst ein Teil in einem Tipp, „Maßkette“ (Z) mehrere Punkte. „Maße ordnen“ legt alles nach DIN 406: erste Maßlinie 10 mm von der Ansicht, jede weitere 8 mm, kurze innen." },
+    { sel: '[data-cat="layer"]', before: () => open("layer"), title: "Layer", text: "15 Ebenen in drei Gruppen: Linien, Werkstoff (Schraffur, Hinweise, Furnier, Kanten, Verbinder) und Beschriftung. Jede einzeln zeigen, drucken oder sperren. Gesperrtes bleibt sichtbar, lässt sich aber nicht wählen." },
     { sel: '[data-testid="norm-btn"]', title: "DIN-Übersicht", text: "Alle Linien, Maße, Schraffuren, Kanten, Verbinder und Symbole so, wie Nodra sie zeichnet, mit Normbezug. Stimmt etwas nicht mit der Berufsschule überein, änderst du es dort." },
     { sel: '[aria-label="Kurzanleitung"]', before: () => open("zeichnen"), title: "Hilfe", text: "Hier steht alles noch einmal ausführlich, mit allen Tasten, und hier startest du diese Einführung wieder. Die Zurück-Geste schließt immer zuerst das Oberste: Menü, Werkzeug, Auswahl, dann das Blatt." },
   ];
@@ -2676,7 +2720,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       }
       if (mod && k === "a") {
         e.preventDefault();
-        st.set({ tool: "select", sel: st.doc.ents.filter((x) => st.doc.layers[layerName(x)].visible).map((x) => x.id) });
+        st.set({ tool: "select", sel: st.doc.ents.filter((x) => layerOpen(st.doc, x)).map((x) => x.id) });
         return;
       }
       if (e.key === "Escape") {

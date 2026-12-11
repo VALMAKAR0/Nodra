@@ -1,6 +1,6 @@
 {
   "name": "nodra",
-  "version": "0.11.4",
+  "version": "0.12.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -19,6 +19,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource-variable/inter": "^5.3.1",
+    "@mlc-ai/web-llm": "0.2.89",
     "@tiptap/extension-character-count": "^3.35.2",
     "@tiptap/extension-collaboration": "^3.35.2",
     "@tiptap/extension-details": "^3.35.2",
@@ -38,7 +39,9 @@
     "dexie-react-hooks": "^4.4.0",
     "katex": "^0.18.10",
     "lucide-react": "^1.89.0",
+    "marked": "18.4.1",
     "next": "^16.5.1",
+    "pdfmake": "0.3.16",
     "perfect-freehand": "1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -50,6 +53,7 @@
     "@capacitor/cli": "^8.6.3",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
+    "@types/pdfmake": "0.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.34",

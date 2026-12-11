@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, FilePlus2, FolderPlus, Hash, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, Download, FilePlus2, FileUp, FolderPlus, Hash, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
 import { searchPages } from "@/components/views/SearchView";
@@ -40,8 +40,10 @@ export function CommandPalette() {
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },
     { label: "Tags verwalten", icon: Hash, run: () => setDialog("tags") },
+    { label: "Importieren (Text, Markdown, HTML)", icon: FileUp, run: () => setDialog("import") },
+    ...(useUi.getState().view === "editor" && useUi.getState().pageId ? [{ label: "Seite exportieren", icon: Download, run: () => setDialog("export", useUi.getState().pageId) }] : []),
     { label: "Volltextsuche", icon: Search, run: () => { setDialog(null); setView("search"); } },
-    { label: "Claude fragen", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
+    { label: "KI fragen (Zusammenfassen, Lernkarten, Quiz …)", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
     { label: "Einstellungen", icon: Settings, run: () => setDialog("settings") },
     { label: "Papierkorb", icon: Trash2, run: () => { setDialog(null); setView("trash"); } },
     { label: "Archiv", icon: Archive, run: () => { setDialog(null); setView("archive"); } },

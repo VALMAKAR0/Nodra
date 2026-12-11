@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.11.4 (V0.2 bis V0.10 gebaut, offen sind Export/Import, KI und Anpassung). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.12.0 (V0.2 bis V0.12 gebaut, offen ist die Anpassung V0.13). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 10.12.2026 (0.11.4). V0.1 bis V0.10 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9) und vorgezogen das technische Zeichnen (V0.10). Zustand siehe „Status“ unter jeder Version. Offen sind Export/Import (V0.11), Claude (V0.12) und Anpassung (V0.13). Der erste Prototyp wurde verworfen.
+**Stand:** 11.12.2026 (0.12.0). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Zustand siehe „Status“ unter jeder Version. Offen ist die Anpassung (V0.13). Vor weiteren Funktionen kommt die Liste der Verbesserungen aus den Tests mit Testern. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -591,6 +591,13 @@ Bewusst so gelöst: Die Darstellung der Dübel (Umriss, Bohrung mit Luft, keine 
 
 Bewusst so gelöst: Die Ansicht für „Maße ordnen“ ist dieselbe wie beim Benennen (zusammenhängende Kanten). Schräge, Durchmesser-, Radius- und Winkelmaße bleiben, wie sie sind. Der Seitenverlauf ist nicht in der Sicherung (die Datei bliebe sonst sehr groß).
 
+**Seit 0.12.0 (Zeichnen):**
+- *Verbinder an der Fuge:* Schalter „An Fuge“ im Reiter Verbinder (Standard an). Ein Tipp auf die Kante, an der zwei Teile aneinanderstoßen, genügt. Nodra sucht die beiden Teile (Werkstoff-Schraffuren, sonst geschlossene Flächen), den gemeinsamen Abschnitt der Fuge und wie tief jedes Teil in Achsrichtung ist. Lage: mittig auf der Fuge oder an der Tippstelle.
+- *Regeln je Art:* Runddübel, Domino, Flachdübel sitzen verdeckt quer in der Fuge, in beiden Teilen; ins dünne Teil höchstens 2/3 der Dicke, Länge passend aus den Normgrößen (meist 40). Schrauben, Nägel, Konfirmat gehen von außen durch das dünnere Teil ins andere, nie durch; Schraube etwa 2,5-mal, Nagel 3-mal so lang wie das Teil dick ist. Umschalter „Vom dicken Teil“. Warnungen: Fuge zu schmal, Verbinder zu lang oder zu kurz, zweites Teil zu dünn, Schraube ins Hirnholz von Vollholz. Im Verbinder-Fenster steht die Regel zur gewählten Art.
+- *Layer:* 15 statt 7, in drei Gruppen. Linien: Kanten, verdeckte Kanten, Mittellinien, Hilfslinien. Werkstoff: Schraffur (nur das Muster), Werkstoff-Hinweise, Furnier und Beschichtung, Kanten und Anleimer, Verbinder. Beschriftung: Bemaßung, Positionsnummern, Symbole, Schnitte, Text, Stückliste. Jeder Layer sichtbar, druckbar und sperrbar (gesperrt: sichtbar, aber nicht wählbar oder änderbar). Die Teile einer Werkstoff-Schraffur liegen auf eigenen Layern. „Alle einblenden und entsperren“. Im DXF eigene Layer.
+
+Bewusst so gelöst: Ohne Werkstoff-Schraffur erkennt „An Fuge“ auch geschlossene Flächen, dann kann aber auch ein Hohlraum als Teil gelten. Gibt es in der Zeichnung Werkstoffe, braucht die Fuge auf beiden Seiten einen. Ausgesparte Schraffur unter einem ausgeblendeten Hinweis bleibt ausgespart. Ältere Zeichnungen übernehmen die neuen Layer eingeblendet. Verleimen fehlt noch, die Darstellung der Leimfuge wird erst belegt.
+
 **Ansichten benennen (Werkzeug „Benennen“, Taste B):** in eine Ansicht tippen, Bezeichnung wählen. Vorschläge: alle Schnitte der Zeichnung („Schnitt A–A“, noch nicht benutzte zuerst), Vorderansicht, Draufsicht, Seitenansichten, Rückansicht, Untersicht, Einzelheit. Die Ansicht wird aus zusammenhängenden Kanten erkannt, die Bezeichnung steht mittig darunter (5 mm hoch), unter den Maßen.
 
 **Stückliste:** Knopf in der Werkzeugleiste. Tabelle mit Pos., Menge, Benennung, Werkstoff, Maße L × B × D, Kopfzeile unten, sitzt bündig über dem Schriftfeld (180 mm breit) und lässt sich verschieben. Zu lange Einträge werden kleiner geschrieben und notfalls gekürzt.
@@ -622,6 +629,21 @@ Noch nicht geprüft: echtes Tablet mit Finger und Stift (Lupe, Griffe, Pinch, Ve
 
 Export: TXT, Markdown, HTML, PDF (Titel, Seitenzahlen, Inhaltsverzeichnis, Bilder, Tabellen, Freihand-Flächen und Zeichnungen als Bild, Hintergrund, eigenes Layout). Import: TXT, Markdown, HTML, später ggf. PDF und Bilder.
 
+#### Status V0.11
+
+Gebaut am 10.12.2026 (in 0.12.0).
+- **Export:** Seitenmenü (⋯) → „Exportieren“, auch für Seiten in der Bibliothek, oder Strg+K → „Seite exportieren“. Vier Formate, die Wahl wird gemerkt. Gespeichert wird wie bei Zeichnungen (Browser: Download, APK: Dokumente/Nodra).
+  - *PDF:* mit pdfmake (MIT), A4, Text bleibt markierbar. Wahlweise Titel mit Tags, Seitenzahlen, Inhaltsverzeichnis aus den Überschriften. Listen, Aufgabenlisten mit Kästchen, Tabellen, Zitate, Callouts in ihrer Farbe, Toggles aufgeklappt, Bilder, Zeichnungen als Vektor, Freihand und Mindmaps als Bild, Formeln in eigener Zeile als Bild (MathML gezeichnet). Formeln im Fließtext als lesbare Schreibweise (a² + b², √, α, ≤), weil pdfmake keine Bilder im Text kann. Pfeile und Emoji fehlen in der PDF-Schrift und werden ersetzt (→ wird ->).
+  - *Zeichnungsseite als PDF:* standardmäßig maßstabsgetreu wie im Zeichner (jedes Blatt in echter Größe), abschaltbar.
+  - *Markdown:* GitHub-Stil, Seitentitel als `#`, Überschriften eine Stufe tiefer, Aufgabenlisten `- [x]`, Tabellen, Callouts als `> [!TIP]`, Toggles als `<details>`, Formeln `$…$` und `$$…$$`, Seitenlinks `[[Titel]]`, Tags unter dem Titel. Bilder, Zeichnungen, Freihand und Mindmaps als eingebettete Bilder (data-URL), so bleibt es eine Datei.
+  - *HTML:* eigenständige Seite mit eingebauter Gestaltung, Bilder eingebettet, Zeichnungen, Freihand und Mindmaps als SVG, Formeln als MathML (ohne Schriftdateien).
+  - *Text:* reiner Text, Listen mit Strich, Tabellen mit Tabulator, Platzhalter wie „[Zeichnung]“.
+- **Import:** Bibliothek → „Neu“ → „Importieren“ oder Strg+K. Mehrere Dateien auf einmal, per Auswahl oder Ziehen, jede wird eine Seite (im offenen Ordner). Erkannt werden Überschriften, Fett, Kursiv, Markierung (`==…==`), Code, Listen, Aufgabenlisten, Tabellen, Zitate, Callouts (GitHub/Obsidian `> [!NOTE]`), Toggles, Formeln, Bilder als data-URL oder Internet-Link (werden Anhänge), Seitenlinks `[[Titel]]` auf vorhandene Seiten. Eine einzelne erste Überschrift wird zum Seitentitel, eine Zeile nur mit `#tags` darunter zu Tags. Was Nodra selbst exportiert, kommt beim Import fast gleich zurück. Höchstens 20 MB je Datei, Skripte und eingebettete Fremdinhalte werden verworfen.
+- Neue Pakete: `pdfmake` und `marked` (beide MIT, kostenlos). In der APK sind sie dabei. Als Web-App lädt Nodra sie kurz nach dem Start im Hintergrund vor (wenn online), damit PDF und Import später auch offline gehen.
+- 4 Registry-Einträge sind ersetzt.
+
+Bewusst so gelöst: Ein Bild aus dem Internet, das sich nicht laden lässt, wird beim Import zum Link. Freihand, Mindmaps und Zeichnungen kommen beim Import von Markdown oder HTML als Bild zurück, nicht als bearbeitbares Objekt. Die PDF-Schrift (Roboto) braucht etwa 1 MB. War die Web-App noch nie online, sagt der PDF-Export das, statt einfach zu scheitern.
+
 ### V0.12 — Claude
 
 Erst jetzt KI-Integration, ausschließlich Claude, kein Provider-Abstraktionslayer auf Vorrat.
@@ -633,6 +655,24 @@ Erst jetzt KI-Integration, ausschließlich Claude, kein Provider-Abstraktionslay
 - Zeichnen: Hilfe zur Aufgabe (Aufgabe erklären, Zeichnung prüfen: fehlende Maße, Linienarten, Werkstoffangaben) und Entwurf zeichnen lassen (Claude schreibt Linien, Maße und Schraffuren als Daten, Nodra zeichnet sie normgerecht). Einfache Teile klappen gut, mehrere exakt zusammenpassende Ansichten muss man nachprüfen. Kostet wie alle Claude-Funktionen ein paar Cent pro Anfrage.
 
 Standardmäßig geht nur der markierte Text an die KI. Ganze Seite oder ganzer Workspace nur auf ausdrückliche Einstellung.
+
+#### Status V0.12
+
+Gebaut am 10.12.2026 (in 0.12.0). Die KI hat drei Wege (entschieden am 10.12.2026), weil das Pro-Abo nicht für die API gilt:
+- **Claude-App (Standard, über dein Abo):** Nodra schreibt die Anfrage fertig, samt Format für Lernkarten, Quiz, Tags und Mindmap. In der APK öffnet „An die Claude-App schicken“ das Teilen-Menü, im Browser wird die Anfrage kopiert und claude.ai geöffnet. Die Antwort kommt per Einfügen zurück, Nodra liest sie aus. Kostet nichts extra.
+- **Auf dem Gerät:** offenes Modell (Qwen 3.5, klein 0,8 B, mittel 2 B, groß 4 B) über WebLLM (Apache 2.0) und WebGPU. Einmal herunterladen (0,5 bis 2,5 GB von Hugging Face), danach offline und kostenlos. Ohne f16 auf der Grafikeinheit nimmt Nodra die f32-Fassung. Laden und Löschen unter Einstellungen → KI.
+- **Claude API:** eigener Schlüssel, nur auf dem Gerät gespeichert (localStorage, nicht in Sicherungen). Modelle Haiku 5.5 (Standard, 0,10 $ / 0,50 $ je 1 Mio. Tokens), Sonnet 5.5 (2 $ / 10 $), Opus 5.5 (4 $ / 20 $). Vor jeder Anfrage die geschätzten Kosten mit Bestätigung (abschaltbar), danach die echten Tokens und Kosten. Knopf „Testen“.
+
+**Aufgaben** im KI-Panel (Knopf „KI“ oben oder unten in der Seitenleiste): Zusammenfassen, Verbessern, Einfacher, Erklären, Englisch, Lernkarten, Quiz, Tags, Mindmap, dazu freie Fragen unten im Panel. Es geht die Markierung an die KI, ohne Markierung die ganze Seite (umschaltbar). Ergebnisse:
+- Text: Vorschau, dann „Ersetzen“ (bei Verbessern, Einfacher, Englisch), „Darunter einfügen“ oder „Kopieren“. Markdown in der Antwort wird zu echten Listen und Überschriften.
+- Lernkarten: Überschrift „Lernkarten“, jede Karte ein Toggle (Frage, aufklappen zeigt Antwort).
+- Quiz: nummerierte Fragen mit Antworten A bis D als Kästchen, darunter ein Toggle „Lösung“ mit Begründung.
+- Tags: Vorschläge zum An- und Abwählen, dann zur Seite hinzufügen.
+- Mindmap: als Mindmap-Block hinter der Markierung.
+
+Bewusst so gelöst: Eine Anmeldung mit dem Pro-Abo in Nodra gibt es nicht, Anthropic erlaubt das nur in den eigenen Apps. Die Brücke braucht dafür zwei Mal Antippen mehr. Antworten ohne das verlangte Format (etwa Text statt JSON beim Quiz) ergeben eine klare Meldung. Hilfe beim Zeichnen (Zeichnung prüfen, Entwurf zeichnen lassen) ist noch nicht gebaut. 8 Registry-Einträge sind ersetzt, übrig sind 7.
+
+Noch nicht geprüft: die KI auf dem Gerät mit echtem Modell (die Testumgebung hat weder WebGPU noch Zugang zu Hugging Face, geprüft ist der Ablauf mit einem Testmodell), das Teilen an die Claude-App in der APK, die echte Claude API (geprüft mit nachgebildeten Antworten).
 
 ### V0.13 — Appearance / Customization
 
@@ -656,12 +696,12 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 
 ### Offene Beobachtungen (09.12.2026)
 
-Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellbar sein, und wo möglich passt Nodra sie automatisch an. Automatik ist Standard, jeder Wert lässt sich überschreiben und zurücksetzen. Erledigt in 0.11.2: Ecke schließen, Linien verbinden und teilen, Furnierlinie ab Kante, Kanten einzeichnen, Auswahl bei Berührung, Lasso, Spurpunkte, Zurück-Geste, Aufgaben-Bilder bearbeiten, DIN-Übersicht. Erledigt in 0.11.3: Beschriftung nach Norm, Seiten einzeln mit Markierung, Hinweise frei legen, Dübel als Umriss mit Länge und Luft. Erledigt in 0.11.4: Tags verwalten, Maße ordnen, Einführung für Zeichnen und Freihand.
+Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellbar sein, und wo möglich passt Nodra sie automatisch an. Automatik ist Standard, jeder Wert lässt sich überschreiben und zurücksetzen. Erledigt in 0.11.2: Ecke schließen, Linien verbinden und teilen, Furnierlinie ab Kante, Kanten einzeichnen, Auswahl bei Berührung, Lasso, Spurpunkte, Zurück-Geste, Aufgaben-Bilder bearbeiten, DIN-Übersicht. Erledigt in 0.11.3: Beschriftung nach Norm, Seiten einzeln mit Markierung, Hinweise frei legen, Dübel als Umriss mit Länge und Luft. Erledigt in 0.11.4: Tags verwalten, Maße ordnen, Einführung für Zeichnen und Freihand. Erledigt in 0.12.0: Verbinder an der Fuge mit Regeln je Art, feinere Layer.
 
-**Als Nächstes (0.12): Verbinder, Verleimen, Layer** (die KI-Funktionen aus V0.12 folgen danach)
-- Verbinder: Stoßkanten zwischen zwei Teilen automatisch erkennen und mittig setzen. Die Art bestimmt, wo ein Verbinder hin darf (verdeckter Flachdübel, Schraube nur von einer Seite, nicht mitten ins Vollholz). Länge, Ø und Luft sind seit 0.11.3 einstellbar.
-- Verleimen: Striche an der Leimkante nach Norm. Die genaue Darstellung muss noch belegt werden.
-- Layer deutlich feiner: Beschriftung, Werkstoff-Hinweise, Furnier, Anleimer, Verbinder, Positionsnummern, Maße getrennt, je sichtbar, druckbar, sperrbar.
+**Offen:**
+- Verleimen: Striche an der Leimkante nach Norm. Wartet auf ein Foto aus der Berufsschule.
+
+**Als Nächstes:** die dokumentierte Liste mit Verbesserungen aus den Tests mit Testern (11.12.2026), vor allen neuen Funktionen.
 
 ### Entscheidungen bisher
 
@@ -695,6 +735,10 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 - Mindmap-Knoten verweisen auf Seiten-IDs und zählen als Verlinkung (10.12.2026).
 - Hinweise im Zeichnen: Text mittig am Ende der Hinweislinie, an Kanten ohne Pfeil, automatische Lage; Dübel als Umriss mit Bohrung und Luft (10.12.2026, nach Rückmeldung zur Berufsschul-Darstellung).
 
+- Export als PDF mit pdfmake (Text markierbar), Import über marked, beides erst bei Bedarf geladen (10.12.2026).
+- KI über drei Wege: Claude-App mit Abo (Standard), Modell auf dem Gerät (WebLLM), eigener API-Schlüssel. Das Pro-Abo gilt nicht für die API (10.12.2026).
+- Layer feiner: 15 Layer, Teile einer Schraffur auf eigenen Layern, sperrbar (10.12.2026).
+
 ### Offene Entscheidungen
 
 1. **Design-Abnahme:** Entwurf 2 steht in der Shell. Palette, Schrift und Rundungen sind erst festgelegt, wenn du ihn abnimmst.
@@ -703,24 +747,12 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 
 ---
 
-### Anhang A — Feature-Registry (Stand 0.11.4)
+### Anhang A — Feature-Registry (Stand 0.12.0)
 
 Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Export als PDF | Seite mit Titel, Inhaltsverzeichnis und Bildern als PDF exportieren. | V0.11 |
-| Export als Markdown | Seite als Markdown-Datei exportieren. | V0.11 |
-| Export als Text oder HTML | Seite als einfache Textdatei oder als HTML-Datei exportieren. | V0.11 |
-| Import | Text-, Markdown- oder HTML-Dateien als Seiten importieren. | V0.11 |
-| Claude fragen | Text zusammenfassen, umformulieren, erklären oder Fragen dazu stellen. | V0.12 |
-| Lernkarten erstellen | Aus einer Notiz automatisch Lernkarten generieren lassen. | V0.12 |
-| Quiz erstellen | Aus einer Notiz automatisch ein Quiz zur Prüfungsvorbereitung erstellen. | V0.12 |
-| Tags vorschlagen | Claude schlägt passende Tags und verwandte Seiten vor. | V0.12 |
-| Notiz zu Mindmap | Claude erstellt aus einer Notiz eine Mindmap. | V0.12 |
-| Claude-Modell | Wählen, welches Claude-Modell antwortet. | V0.12 |
-| API-Schlüssel | Deinen eigenen Claude-API-Schlüssel hinterlegen. | V0.12 |
-| Was geht an Claude | Festlegen, was Claude sehen darf: nur markierter Text, die Seite oder der Workspace. | V0.12 |
 | Akzentfarbe | Eine eigene Akzentfarbe für die ganze Oberfläche festlegen. | V0.13 |
 | UI-Feinheiten | Rundungen, Schatten, Blur, Transparenz und Dichte der Oberfläche anpassen. | V0.13 |
 | Animationen | Die Animationsstufe von aus bis dynamisch einstellen. | V0.13 |

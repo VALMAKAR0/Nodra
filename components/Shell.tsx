@@ -2,6 +2,8 @@
 
 import { TagsDialog } from "@/components/dialogs/TagsDialog";
 import { useEffect } from "react";
+import { prefetchExport } from "@/lib/export";
+import { Capacitor } from "@capacitor/core";
 import { useUi } from "@/store/ui";
 import { Sidebar } from "@/components/Sidebar";
 import { Topbar } from "@/components/Topbar";
@@ -40,6 +42,11 @@ export function Shell() {
   const sidebarOpen = useUi((s) => s.sidebarOpen);
 
   // Zurück-Geste: offene Ebenen schließen, zuletzt vorherige Ansicht
+  useEffect(() => {
+    // Web-App: Export-Bausteine vorab holen (die APK hat alles dabei)
+    if (navigator.onLine && !Capacitor.isNativePlatform()) prefetchExport();
+  }, []);
+
   useEffect(() => {
     installBack();
     (window as unknown as { __nodraBack?: () => boolean }).__nodraBack = runBack;

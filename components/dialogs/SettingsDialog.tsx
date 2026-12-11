@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Download, Eye, EyeOff, Loader2 } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { db } from "@/lib/db";
 import { gcAttachments } from "@/lib/attachments";
 import { requestPersistentStorage, seedDemo } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
-import { ghostBtn } from "@/components/ui/styles";
+import { ghostBtn, primaryBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
 import { Logo } from "@/components/ui/Logo";
@@ -18,6 +18,8 @@ import { readTopExtra, setTopExtra, TOP_EXTRA } from "@/lib/insets";
 import { useUpdate } from "@/lib/update";
 import { makeBackup, readBackup, restoreBackup, summary, type BackupFile } from "@/lib/backup";
 import { canShare, saveFile, shareFile } from "@/lib/saveFile";
+import { API_MODELS, apiKey, LOCAL_MODELS, loadAi, PROVIDERS, saveAi, setApiKey, type AiSettings, type ApiModel, type LocalSize } from "@/lib/ai/settings";
+import { gpuInfo, localCached, localDelete, localEngine, runApi, type GpuInfo } from "@/lib/ai/run";
 
 const tabs: { id: SettingsTab; label: string }[] = [
   { id: "erscheinung", label: "Erscheinung" },
@@ -172,11 +174,148 @@ function EditorTab() {
 }
 
 function KiTab() {
+  const [cfg, setCfg] = useState<AiSettings>(() => loadAi());
+  const [key, setKey] = useState(() => apiKey());
+  const [show, setShow] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [gpu, setGpu] = useState<GpuInfo | null>(null);
+  const [cached, setCached] = useState<boolean | null>(null);
+  const [dl, setDl] = useState<string | null>(null);
+  const up = (p: Partial<AiSettings>) => {
+    const n = { ...cfg, ...p };
+    setCfg(n);
+    saveAi(n);
+  };
+  useEffect(() => {
+    if (cfg.provider !== "lokal") return;
+    void gpuInfo().then(setGpu);
+    void localCached(cfg.local).then(setCached);
+  }, [cfg.provider, cfg.local]);
+
+  const test = async () => {
+    setMsg(null);
+    setApiKey(key);
+    try {
+      const r = await runApi({ system: "Antworte nur mit OK.", user: "Test", maxTokens: 5 }, cfg.model);
+      setMsg({ ok: true, t: `Schlüssel funktioniert (Antwort: ${r.text.trim().slice(0, 20) || "leer"}).` });
+    } catch (e) {
+      setMsg({ ok: false, t: e instanceof Error ? e.message : "Test fehlgeschlagen." });
+    }
+  };
+  const download = async () => {
+    setDl("Startet …");
+    try {
+      await localEngine(cfg.local, (_p, t) => setDl(t));
+      setDl(null);
+      setCached(true);
+      setMsg({ ok: true, t: "Modell ist bereit und läuft offline." });
+    } catch (e) {
+      setDl(null);
+      setMsg({ ok: false, t: e instanceof Error ? e.message : "Download fehlgeschlagen." });
+    }
+  };
+
   return (
     <>
-      <Row title="Modell"><Select k="aiModel" value="Claude" /></Row>
-      <Row title="API-Schlüssel"><Select k="aiKey" value="Nicht gesetzt" /></Row>
-      <Row title="Was geht an Claude" desc="Standard: nur markierter Text."><Select k="aiScope" value="Markierung" /></Row>
+      <div className="space-y-2 border-b border-line pb-4" role="radiogroup" aria-label="Weg der KI">
+        <p className="text-sm font-medium">Welche KI</p>
+        {PROVIDERS.map((p) => (
+          <button key={p.id} type="button" role="radio" aria-checked={cfg.provider === p.id} data-provider={p.id} onClick={() => (up({ provider: p.id }), setMsg(null))} className={"block w-full rounded-lg border px-3 py-2.5 text-left " + (cfg.provider === p.id ? "border-accent bg-accent-soft" : "border-line hover:bg-surface2")}>
+            <span className="block text-sm font-medium">{p.label}</span>
+            <span className="text-xs text-muted">{p.hint}</span>
+          </button>
+        ))}
+      </div>
+      {cfg.provider === "bruecke" && (
+        <p className="border-b border-line py-3.5 text-xs leading-relaxed text-muted">
+          Nodra schreibt die Anfrage fertig (mit Format für Lernkarten, Quiz usw.). Am Tablet öffnet „An die Claude-App schicken“ das Teilen-Menü, am PC wird sie kopiert und claude.ai geöffnet. Die Antwort kopierst du zurück, Nodra macht daraus Text, Lernkarten, Quiz, Tags oder eine Mindmap. Läuft über dein Abo, nichts wird extra berechnet.
+        </p>
+      )}
+      {cfg.provider === "lokal" && (
+        <>
+          <div className="space-y-1.5 border-b border-line py-3.5" role="radiogroup" aria-label="Modellgröße">
+            <p className="text-sm font-medium">Modell</p>
+            {(Object.keys(LOCAL_MODELS) as LocalSize[]).map((k) => (
+              <label key={k} className="flex items-start gap-2.5 py-1 text-sm">
+                <input type="radio" name="local" checked={cfg.local === k} onChange={() => up({ local: k })} className="mt-1 accent-[var(--accent)]" />
+                <span>
+                  {LOCAL_MODELS[k].label}, {LOCAL_MODELS[k].dl}
+                  <span className="block text-xs text-muted">{LOCAL_MODELS[k].hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <Row title="Status" desc={gpu && !gpu.ok ? gpu.why : gpu ? `WebGPU vorhanden${gpu.f16 ? "" : " (ohne f16, etwas mehr Speicher)"}. ${cached ? "Modell ist auf dem Gerät." : "Modell noch nicht geladen."}` : "Prüft …"}>
+            {cached ? (
+              <button type="button" className={ghostBtn} onClick={() => void localDelete(cfg.local).then(() => (setCached(false), setMsg({ ok: true, t: "Modell vom Gerät gelöscht." })))}>
+                Löschen
+              </button>
+            ) : (
+              <button type="button" className={primaryBtn} disabled={!gpu?.ok || !!dl} onClick={() => void download()}>
+                {dl ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Laden
+              </button>
+            )}
+          </Row>
+          {dl && <p className="pb-2 text-xs text-muted" role="status">{dl}</p>}
+          <p className="py-2 text-xs text-muted">Der Download kommt einmalig von Hugging Face, danach läuft alles ohne Internet. Ehrlich: deutlich schwächer als Claude.</p>
+        </>
+      )}
+      {cfg.provider === "api" && (
+        <>
+          <div className="space-y-2 border-b border-line py-3.5">
+            <p className="text-sm font-medium">API-Schlüssel</p>
+            <div className="flex gap-2">
+              <input
+                type={show ? "text" : "password"}
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                onBlur={() => setApiKey(key)}
+                placeholder="sk-ant-…"
+                aria-label="API-Schlüssel"
+                data-testid="ai-key"
+                autoComplete="off"
+                spellCheck={false}
+                className="h-9 min-w-0 flex-1 rounded-md border border-line bg-bg px-3 font-mono text-sm outline-none focus:border-accent"
+              />
+              <button type="button" className={ghostBtn + " !px-2.5"} aria-label={show ? "Verbergen" : "Zeigen"} onClick={() => setShow(!show)}>
+                {show ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+            <p className="text-xs text-muted">Bleibt nur auf diesem Gerät, nicht in Sicherungen. Schlüssel und Guthaben gibt es auf console.anthropic.com (das Pro-Abo zählt dafür nicht).</p>
+            <div className="flex gap-2">
+              <button type="button" className={ghostBtn} disabled={!key.trim()} onClick={() => void test()}>Testen</button>
+              {key && (
+                <button type="button" className={ghostBtn} onClick={() => (setKey(""), setApiKey(""), setMsg({ ok: true, t: "Schlüssel entfernt." }))}>
+                  Entfernen
+                </button>
+              )}
+            </div>
+          </div>
+          <Row title="Modell">
+            <select aria-label="Claude-Modell" value={cfg.model} onChange={(e) => up({ model: e.target.value as ApiModel })} className="h-9 rounded-md border border-line bg-bg px-2 text-sm">
+              {API_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row title="Kosten vorher zeigen" desc="Vor jeder Anfrage die ungefähren Kosten anzeigen und bestätigen.">
+            <input type="checkbox" checked={cfg.askCost} onChange={(e) => up({ askCost: e.target.checked })} className="h-5 w-5 accent-[var(--accent)]" aria-label="Kosten vorher zeigen" />
+          </Row>
+        </>
+      )}
+      <Row title="Was geht an die KI" desc="Standard: nur der markierte Text. Ohne Markierung die ganze Seite.">
+        <select aria-label="Was geht an die KI" value={cfg.scope} onChange={(e) => up({ scope: e.target.value as AiSettings["scope"] })} className="h-9 rounded-md border border-line bg-bg px-2 text-sm">
+          <option value="auswahl">Markierung</option>
+          <option value="seite">Ganze Seite</option>
+        </select>
+      </Row>
+      {msg && (
+        <p role="status" data-testid="ai-settings-msg" className={"mt-2 rounded-md px-3 py-2 text-sm " + (msg.ok ? "bg-accent-soft" : "bg-danger/10 text-danger")}>
+          {msg.t}
+        </p>
+      )}
     </>
   );
 }

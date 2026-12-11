@@ -7,7 +7,7 @@ import { cachedPrims, boxSelect, hitTest, lassoSelect } from "@/lib/draw/ops";
 import { primPath } from "@/lib/draw/export";
 import { fastLabelPoint, fromPaper, frameLines, hatchLabelGrips, titleFields, type TitleField, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
 import { SNAP_LABEL, snap, type SnapResult } from "@/lib/draw/snap";
-import { isGeo, layerOf, type DrawingDoc, type Ent, type P } from "@/lib/draw/types";
+import { isGeo, layerOf, layerShown, type DrawingDoc, type Ent, type P } from "@/lib/draw/types";
 import { fastFrom, fastOneClick, makeDim, surfFrom, NEEDS_SEL, nextPos, rowDims, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
 
 const ACC = "var(--color-accent)";
@@ -27,7 +27,10 @@ const PrimPaths = memo(function PrimPaths({ prims, color, minW }: { prims: Prim[
 });
 
 const EntView = memo(function EntView({ e, xf, doc, color, minW }: { e: Ent; xf: Xf; doc: DrawingDoc; color: string; minW: number }) {
-  const prims = cachedPrims(e, xf, doc);
+  const all = cachedPrims(e, xf, doc);
+  // Teile auf ausgeblendeten Ebenen weglassen (Hinweise, Furnier, Kanten einer Schraffur)
+  const main = doc.layers[layerOf(e)]?.visible !== false;
+  const prims = all.some((q) => q.role) || !main ? all.filter((q) => (q.role ? doc.layers[q.role]?.visible !== false : main)) : all;
   return (
     <g data-ent={e.id}>
       <PrimPaths prims={prims} color={e.t === "xline" || (isGeo(e) && e.lt === "hilfs") ? (color === "#111" ? "#3b82f6" : color) : color} minW={minW} />
@@ -43,7 +46,7 @@ const Scene = memo(function Scene({ doc, sel, hover, minW, hidden }: { doc: Draw
     <>
       <PrimPaths prims={frame} color="#111" minW={minW} />
       {doc.ents.map((e) => {
-        if (!doc.layers[layerOfSafe(e)]?.visible || hidden.has(e.id)) return null;
+        if (!layerShown(doc, e) || hidden.has(e.id)) return null;
         const c = selSet.has(e.id) ? ACC : hover === e.id ? "#7c3aed99" : "#111";
         return <EntView key={e.id} e={e} xf={xf} doc={doc} color={c} minW={selSet.has(e.id) ? minW * 1.6 : minW} />;
       })}

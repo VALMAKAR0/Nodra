@@ -6,7 +6,8 @@ import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, 
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
 import { healCorners, normalizeLines } from "@/lib/draw/topo";
 import { arrangeDims, autoPlace } from "@/lib/draw/place";
-import { DOWEL_KINDS, FAST_DEFAULT, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
+import { DOWEL_KINDS, FAST_DEFAULT, fastLabel, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
+import { findJoint, JOINT_KINDS, planJoint } from "@/lib/draw/joint";
 import { eid, isGeo, newSheet, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
 
 export type ToolId =
@@ -45,6 +46,12 @@ export type Opts = {
   surfKind: "grund" | "abtrag" | "auftrag";
   surfText: string;
   rowTotal: boolean;
+  /** Verbinder: Fuge erkennen und passend setzen */
+  fastAuto: boolean;
+  /** an der Fuge mittig oder an der Tippstelle */
+  fastAt: "mitte" | "tipp";
+  /** Schraube von der anderen Seite */
+  fastFlip: boolean;
 };
 
 export type View = { z: number; x: number; y: number };
@@ -148,6 +155,9 @@ const initialOpts = (): Opts => ({
   surfKind: "abtrag",
   surfText: "geschliffen",
   rowTotal: true,
+  fastAuto: true,
+  fastAt: "mitte",
+  fastFlip: false,
 });
 
 export type Highlight = { segs: [P, P][]; pts?: P[]; circles?: { c: P; r: number }[] };
@@ -812,6 +822,19 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       return;
     }
     case "fast": {
+      if (!s.pts.length && o.fastAuto && JOINT_KINDS.includes(o.lastFast.kind) && o.lastFast.view !== "bohrung") {
+        const k = scaleOf(s);
+        const j = findJoint(s.doc, p, k, 3 / k);
+        const f = { ...FAST_DEFAULT[o.lastFast.kind], ...o.lastFast };
+        const plan = j && planJoint(j, f.kind, { L: f.L, d: f.d, flip: o.fastFlip }, o.fastAt === "tipp" ? p : undefined);
+        if (plan) {
+          const e = { id: eid(), t: "fast", ...f, a: plan.a, b: plan.b, L: plan.L, place: plan.place } as Ent;
+          get().change([autoPlace(s.doc, e)]);
+          get().flash([`${fastLabel(e as FastEnt)}, ${plan.note}.`, ...plan.warn].join(" "), plan.warn.length ? 6000 : 3000, !plan.warn.length);
+          return;
+        }
+        get().flash("Keine Fuge zwischen zwei Teilen gefunden. Punkt und Richtung tippen.", 3500, true);
+      }
       if (!s.pts.length && fastOneClick(s)) {
         const e1 = fastFrom(s, p, null);
         if (e1) get().change([autoPlace(s.doc, e1)]);
@@ -1239,6 +1262,7 @@ export function prompt(s: ToolState): string {
       return n ? "Stelle für die Nummer tippen" : "In das Teil tippen, auf das die Positionsnummer zeigt";
     case "fast":
       if (s.opts.lastFast.view === "bohrung") return n ? "Richtung der Reihe tippen" : "Mitte der Bohrung tippen";
+      if (!n && s.opts.fastAuto && JOINT_KINDS.includes(s.opts.lastFast.kind)) return "Auf die Fuge zwischen zwei Teilen tippen, Nodra setzt den Verbinder passend";
       if (s.opts.lastFast.place === "mitte" && DOWEL_KINDS.includes(s.opts.lastFast.kind)) return n ? "Richtung des Dübels tippen" : "Mitte des Dübels tippen (auf der Fuge)";
       return n ? "Richtung tippen (ins Material)" : "Punkt an der Oberfläche tippen";
     case "grain":

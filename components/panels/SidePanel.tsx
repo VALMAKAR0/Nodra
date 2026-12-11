@@ -1,25 +1,13 @@
 "use client";
 
-import { History, Layers, ListChecks, Network, Send, Sparkles, Tags, X, BookOpenCheck, Wand2 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import type { FeatureKey } from "@/lib/plannedFeatures";
+import { History, Sparkles, X } from "lucide-react";
+import { AiPanel } from "@/components/panels/AiPanel";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Version } from "@/lib/db";
 import { restoreVersion, saveVersionNow } from "@/lib/docStore";
 import { useUi } from "@/store/ui";
-import { Planned } from "@/components/ui/Planned";
 import { ghostBtn, iconBtn, primaryBtn } from "@/components/ui/styles";
-
-const actions: { k: FeatureKey; icon: LucideIcon; label: string }[] = [
-  { k: "aiAsk", icon: ListChecks, label: "Zusammenfassen" },
-  { k: "aiAsk", icon: Wand2, label: "Umformulieren" },
-  { k: "aiAsk", icon: Sparkles, label: "Erklären" },
-  { k: "aiFlashcards", icon: Layers, label: "Lernkarten" },
-  { k: "aiQuiz", icon: BookOpenCheck, label: "Quiz" },
-  { k: "aiTags", icon: Tags, label: "Tags vorschlagen" },
-  { k: "aiMindmap", icon: Network, label: "Zu Mindmap" },
-];
 
 function Shell({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   const setPanel = useUi((s) => s.setPanel);
@@ -44,30 +32,8 @@ export function SidePanel() {
   const panel = useUi((s) => s.panel);
   if (panel === "ai") {
     return (
-      <Shell title="Claude" icon={<Sparkles size={18} className="text-accent" />}>
-        <div className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          <p className="text-sm leading-relaxed text-muted">
-            Claude hilft dir beim Schreiben, Lernen und Ordnen. Standardmäßig geht nur der markierte Text an Claude.
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {actions.map(({ k, icon: Icon, label }) => (
-              <Planned key={label} k={k} className={ghostBtn + " !justify-start"}>
-                <Icon size={15} className="text-accent" /> {label}
-              </Planned>
-            ))}
-          </div>
-        </div>
-        <div className="flex gap-2 border-t border-line p-3 pb-[max(0.75rem,var(--sab))]">
-          <textarea
-            rows={2}
-            placeholder="Frag Claude etwas zu dieser Seite"
-            aria-label="Nachricht an Claude"
-            className="min-w-0 flex-1 resize-none rounded-md border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-accent"
-          />
-          <Planned k="aiAsk" label="Senden" className={primaryBtn + " self-end !px-3"}>
-            <Send size={16} />
-          </Planned>
-        </div>
+      <Shell title="KI" icon={<Sparkles size={18} className="text-accent" />}>
+        <AiPanel />
       </Shell>
     );
   }

@@ -2,7 +2,7 @@ export type P = [number, number];
 
 export type LineType = "breit" | "sehrbreit" | "schmal" | "verdeckt" | "mittel" | "zweipunkt" | "freihand" | "hilfs";
 
-export type LayerId = "kanten" | "verdeckt" | "mittel" | "masse" | "schraffur" | "text" | "hilfs";
+export type LayerId = "kanten" | "verdeckt" | "mittel" | "masse" | "schraffur" | "werkstoff" | "furnier" | "anleimer" | "verbinder" | "position" | "symbole" | "schnitt" | "text" | "stueckliste" | "hilfs";
 
 export type HatchPattern = "holz-laengs" | "holz-quer" | "werkstoff" | "metall" | "glas" | "daemm";
 import type { Mat } from "./material";
@@ -190,7 +190,7 @@ function migrateStyle(st: Partial<Style>, group: number): Partial<Style> {
   return out;
 }
 
-export type LayerState = { visible: boolean; print: boolean };
+export type LayerState = { visible: boolean; print: boolean; lock?: boolean };
 
 export type DrawingDoc = {
   v: 1;
@@ -228,14 +228,22 @@ export const SCALES: [number, number][] = [
   [10, 1], [5, 1], [2, 1], [1, 1], [1, 2], [1, 5], [1, 10], [1, 20], [1, 50], [1, 100],
 ];
 
-export const LAYERS: { id: LayerId; label: string }[] = [
-  { id: "kanten", label: "Kanten" },
-  { id: "verdeckt", label: "Verdeckte Kanten" },
-  { id: "mittel", label: "Mittellinien" },
-  { id: "masse", label: "Bemaßung" },
-  { id: "schraffur", label: "Schraffur" },
-  { id: "text", label: "Text und Schnitte" },
-  { id: "hilfs", label: "Hilfslinien" },
+export const LAYERS: { id: LayerId; label: string; hint: string; group: "Linien" | "Werkstoff" | "Beschriftung" }[] = [
+  { id: "kanten", label: "Kanten", hint: "Sichtkanten, breite und schmale Volllinien", group: "Linien" },
+  { id: "verdeckt", label: "Verdeckte Kanten", hint: "Strichlinien", group: "Linien" },
+  { id: "mittel", label: "Mittellinien", hint: "Strichpunkt- und Strich-Zweipunktlinien", group: "Linien" },
+  { id: "hilfs", label: "Hilfslinien", hint: "Konstruktion, Projektionslinien", group: "Linien" },
+  { id: "schraffur", label: "Schraffur", hint: "Nur das Muster in der Schnittfläche", group: "Werkstoff" },
+  { id: "werkstoff", label: "Werkstoff-Hinweise", hint: "Kurzzeichen und Hinweislinien der Werkstoffe", group: "Werkstoff" },
+  { id: "furnier", label: "Furnier und Beschichtung", hint: "Beschichtungslinien und ihre Angaben", group: "Werkstoff" },
+  { id: "anleimer", label: "Kanten und Anleimer", hint: "Eingezeichnete Kanten und ihre Hinweise", group: "Werkstoff" },
+  { id: "verbinder", label: "Verbinder", hint: "Dübel, Schrauben, Bohrbilder mit Angabe", group: "Werkstoff" },
+  { id: "masse", label: "Bemaßung", hint: "Alle Maße", group: "Beschriftung" },
+  { id: "position", label: "Positionsnummern", hint: "Nummern im Kreis", group: "Beschriftung" },
+  { id: "symbole", label: "Symbole", hint: "Oberflächenzeichen, Faserrichtung", group: "Beschriftung" },
+  { id: "schnitt", label: "Schnitte", hint: "Schnittverläufe mit Buchstaben", group: "Beschriftung" },
+  { id: "text", label: "Text", hint: "Texte, Ansichtsnamen, Hinweislinien", group: "Beschriftung" },
+  { id: "stueckliste", label: "Stückliste", hint: "Tabelle über dem Schriftfeld", group: "Beschriftung" },
 ];
 
 export const LINE_TYPES: { id: LineType; label: string; hint: string }[] = [
@@ -260,15 +268,8 @@ export const PATTERNS: { id: HatchPattern; label: string; hint: string }[] = [
 
 export const emptyFields = (): Fields => ({ title: "", number: "", name: "", org: "", date: "", material: "", sheet: "" });
 
-export const defaultLayers = (): Record<LayerId, LayerState> => ({
-  kanten: { visible: true, print: true },
-  verdeckt: { visible: true, print: true },
-  mittel: { visible: true, print: true },
-  masse: { visible: true, print: true },
-  schraffur: { visible: true, print: true },
-  text: { visible: true, print: true },
-  hilfs: { visible: true, print: false },
-});
+export const defaultLayers = (): Record<LayerId, LayerState> =>
+  Object.fromEntries(LAYERS.map((l) => [l.id, { visible: true, print: l.id !== "hilfs" }])) as Record<LayerId, LayerState>;
 
 export function newDrawing(opts?: Partial<Sheet>): DrawingDoc {
   return {
@@ -336,21 +337,38 @@ export function layerOf(e: Ent): LayerId {
     case "hatch":
       return "schraffur";
     case "text":
-    case "sect":
     case "leader":
+      return "text";
+    case "sect":
+      return "schnitt";
     case "bom":
+      return "stueckliste";
     case "pos":
+      return "position";
     case "grain":
     case "surf":
-      return "text";
+      return "symbole";
     case "fast":
-      return "mittel";
+      return "verbinder";
     case "xline":
       return "hilfs";
     default:
       return e.lt === "verdeckt" ? "verdeckt" : e.lt === "mittel" || e.lt === "zweipunkt" ? "mittel" : e.lt === "hilfs" ? "hilfs" : "kanten";
   }
 }
+
+/** Ebene sichtbar und nicht gesperrt: darf gewählt und geändert werden */
+export const layerOpen = (doc: DrawingDoc, e: Ent) => {
+  const ok = (id: LayerId) => {
+    const l = doc.layers[id];
+    return !!l && l.visible && !l.lock;
+  };
+  return ok(layerOf(e)) || (e.t === "hatch" && !!e.mat && ok("werkstoff"));
+};
+
+/** Ist irgendein Teil des Objekts sichtbar (Schraffur mit eigenen Ebenen für Hinweise) */
+export const layerShown = (doc: DrawingDoc, e: Ent) =>
+  doc.layers[layerOf(e)]?.visible !== false || (e.t === "hatch" && !!e.mat && (["werkstoff", "furnier", "anleimer"] as LayerId[]).some((l) => doc.layers[l]?.visible !== false));
 
 export const isGeo = (e: Ent): e is Geo => e.t === "line" || e.t === "poly" || e.t === "circle" || e.t === "arc";
 

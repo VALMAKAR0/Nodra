@@ -1,9 +1,88 @@
 {
-  "version": "0.12.0",
-  "build": 19,
-  "date": "2026-12-10",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.12.0/nodra-0.12.0.apk",
+  "version": "0.13.0",
+  "build": 20,
+  "date": "2026-12-12",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.0/nodra-0.13.0.apk",
   "history": [
+    {
+      "version": "0.13.0",
+      "date": "2026-12-12",
+      "notes": [
+        "Seitenleiste: eigene Reihenfolge oder sortiert nach Name, Änderung, Datum oder Art",
+        "Ordner ziehen: in andere Ordner (Unterordner) oder davor einsortieren, in Seitenleiste und Bibliothek",
+        "Bibliothek: eigene Reihenfolge per Ziehen, Mehrfachauswahl zum gesammelten Verschieben oder Löschen",
+        "Ordner löschen zeigt vorher, was mitgeht; Seiten behalten im Papierkorb ihren Ordner, Wiederherstellen holt ihn zurück",
+        "Papierkorb leert sich nach 30 Tagen (7, 14, 90 oder nie einstellbar)",
+        "Anhänge aufräumen mit Vorschau und Herkunft, je Eintrag wischen: links löschen, rechts behalten",
+        "Tags verwalten neu gestaltet, Tags lassen sich dort direkt anlegen",
+        "Aussehen: sieben Akzentfarben, Oberfläche (Standard, warm, kühl, hoher Kontrast), Rundungen, Gruppennamen der Leiste abschaltbar",
+        "Hell/Dunkel wechselt mit einer Kreisblende"
+      ]
+    },
+    {
+      "version": "0.12.5",
+      "date": "2026-12-12",
+      "notes": [
+        "Überschrift gilt nur für die Zeile mit dem Cursor; Tab rückt ein, Umschalt+Tab zurück",
+        "Tastenkürzel selbst belegen (Einstellungen, Tasten) mit Konfliktanzeige; F6 bis F8 Überschriften, F2 markieren, F9 Aufzählung",
+        "Kürzel im Text: /b Text /b fett, /i kursiv, /u unterstrichen, /s durchgestrichen, /m markiert, /c Code",
+        "Nummerierung 1, a, A, i, I; Inhaltsverzeichnis als Block, Gliederung an der Seite, Suchen in der Seite (Strg+F)",
+        "Trennlinie anklickbar mit Stärke und Breite; Blattvorlagen leer, liniert, kariert, gepunktet, auch in A4-Seiten",
+        "Senkrechtes Menü für markierten Text (Rechtsklick oder nach dem Markieren am Tablet)",
+        "Bilder: Größe frei ziehen mit Einrasten bei 25 bis 100 %, links, mittig, rechts, Textumfluss, Doppeltippen öffnet Vollbild",
+        "Bilder ausfüllen: Stift und Textfelder auf eigener Ebene, das Bild bleibt unverändert, Export zeigt beides",
+        "Blatt automatisch erkennen und entzerren, ohne Download, von Hand nachziehbar"
+      ]
+    },
+    {
+      "version": "0.12.4",
+      "date": "2026-12-12",
+      "notes": [
+        "Verleimung nach DIN 919: vollfugig vier kurze Striche, teilfugig dichte Striche über die Strecke, mit Klebstoff am Hinweis",
+        "Schnittverlauf: Pfeile auf den breiten Enden in Blickrichtung, Buchstaben aufrecht",
+        "Faserzeichen: drei Striche mit längerem mittlerem, dazu Kreuz und Pfeil; Stab- und Stäbchensperrholz mit einfachem Pfeil",
+        "Beschläge vereinfacht: Topfscharnier aufliegend und eingeschlagen, Knopf, Bügelgriff, Griffleiste, Schloss",
+        "Detail-Kennzeichnung: Kreis mit Buchstabe, vergrößerte Kopie daneben als „Einzelheit Z“"
+      ]
+    },
+    {
+      "version": "0.12.3",
+      "date": "2026-12-12",
+      "notes": [
+        "Werkzeugleisten links oder rechts andocken, mehr Höhe für das Blatt",
+        "Kategorie wechseln wählt ihr erstes Werkzeug",
+        "Schriftfeld wie in der Berufsschule mit zwei Zeilen, oder nach ISO 7200",
+        "Neues Blatt fragt Format, Maßstab, Norm, Liniengruppe und Schriftfeld, „Als Standard merken“",
+        "Aufgabe neben der Zeichnung, Bild zoom- und verschiebbar, Breite ziehbar",
+        "Strg+C/X/V in der Mindmap"
+      ]
+    },
+    {
+      "version": "0.12.2",
+      "date": "2026-12-12",
+      "notes": [
+        "Ganzes Teil verschieben: Maße, Verbinder, Schraffur und Zeichen am Teil wandern mit",
+        "Lage per Koordinaten mit wählbarem Bezugspunkt, Punkte auf dem Blatt benannt (A, B …), Winkel 0° waagrecht, 90° oben",
+        "Kreuzungen werden geteilt (außer Maß- und Mittellinien), abschaltbar; Stück zwischen Kreuzungen löschen und stutzen",
+        "Linienart nachträglich ändern; Teile zusammenfügen und trennen",
+        "Vereinigen, Ausschneiden, Schnittmenge; Nut einfräsen",
+        "Bruchdarstellung: Lücke kürzt lange Teile, das Maß zeigt die echte Länge",
+        "Maßstab umrechnen mit Vorschau",
+        "Bearbeitungsfenster verschiebbar, Lupe einstellbar (Lage, Abstand, Stärke)"
+      ]
+    },
+    {
+      "version": "0.12.1",
+      "date": "2026-12-12",
+      "notes": [
+        "Auswahlfelder neu: antippen öffnet, nochmal antippen schließt",
+        "Bild abwählen wählt kein anderes Bild mehr, kein Sprung ans Seitenende",
+        "Freihand sperrt das Schreiben, damit das Tablet malt",
+        "Maß-Fenster: „Oben/Rechts wandert“ passt zur Bewegung",
+        "Lupe zeigt auch beim Verschieben etwas, nur ein Zeiger bei Maus am Tablet",
+        "Strg+Z/Y im Text auch ohne Fokus, Strg+C/V/X und Entf in Freihand"
+      ]
+    },
     {
       "version": "0.12.0",
       "date": "2026-12-10",

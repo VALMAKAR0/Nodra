@@ -12,7 +12,7 @@ type Base = {
 
 export type Workspace = Base & { name: string; order: number };
 
-export type Folder = Base & { workspace_id: string; parent_id: string | null; name: string };
+export type Folder = Base & { workspace_id: string; parent_id: string | null; name: string; order?: number };
 
 export type Page = Base & {
   workspace_id: string;
@@ -30,11 +30,13 @@ export type Page = Base & {
   links?: string[];
   text?: string;
   archived_at?: number | null;
+  /** Blattvorlage der Textseite */
+  sheet?: { bg?: "blank" | "lines" | "grid" | "dots"; paged?: boolean };
 };
 
 export type Doc = { page_id: string; update: Uint8Array; updated_at: number };
 
-export type Attachment = Base & { name: string; mime: string; size: number; blob: Blob; original?: Blob; edit?: ImageEdit };
+export type Attachment = Base & { name: string; mime: string; size: number; blob: Blob; original?: Blob; edit?: ImageEdit; /** Seite, in der er eingefügt wurde */ page?: string };
 
 export type Meta = { key: string; value: string };
 

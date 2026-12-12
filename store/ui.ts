@@ -6,8 +6,8 @@ export type View = "library" | "editor" | "search" | "trash" | "archive";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
 export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit" | "update" | "workspace" | "folder" | "tags";
-export type Panel = null | "ai" | "history";
-export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber";
+export type Panel = null | "ai" | "history" | "outline";
+export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber" | "tasten";
 
 type UiState = {
   view: View;
@@ -25,6 +25,10 @@ type UiState = {
   paper: boolean;
   folderId: string | null;
   tag: string | null;
+  /** Mehrfachauswahl in der Bibliothek */
+  picking: boolean;
+  pickPages: string[];
+  pickFolders: string[];
   dialog: Dialog;
   dialogTarget: string | null;
   focusTitle: boolean;
@@ -45,6 +49,9 @@ type UiState = {
   setPaper: (on: boolean) => void;
   openFolder: (id: string | null) => void;
   setTag: (t: string | null) => void;
+  setPicking: (on: boolean) => void;
+  togglePick: (kind: "page" | "folder", id: string) => void;
+  clearPick: () => void;
   setDialog: (d: Dialog, target?: string | null) => void;
   setPanel: (p: Panel) => void;
   setQuery: (q: string) => void;
@@ -124,6 +131,17 @@ export const useUi = create<UiState>((set) => ({
   },
   openFolder: (folderId) => set({ folderId, view: "library", tag: null, sidebarOpen: false, panel: null }),
   setTag: (tag) => set({ tag, view: "library", sidebarOpen: false, panel: null }),
+  picking: false,
+  pickPages: [],
+  pickFolders: [],
+  setPicking: (on) => set(on ? { picking: true } : { picking: false, pickPages: [], pickFolders: [] }),
+  togglePick: (kind, id) =>
+    set((s) => {
+      const k = kind === "page" ? "pickPages" : "pickFolders";
+      const l = s[k];
+      return { picking: true, [k]: l.includes(id) ? l.filter((x) => x !== id) : [...l, id] } as Partial<UiState>;
+    }),
+  clearPick: () => set({ picking: false, pickPages: [], pickFolders: [] }),
   setDialog: (dialog, target = null) => set({ dialog, dialogTarget: target, feature: null }),
   setPanel: (panel) => set({ panel, sidebarOpen: false }),
   setQuery: (query) => set({ query }),

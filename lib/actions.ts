@@ -1,3 +1,4 @@
+import { folderCmp } from "@/lib/order";
 import { gcAttachments } from "@/lib/attachments";
 import { db, type Folder, type Page, type PageKind, type Workspace } from "@/lib/db";
 
@@ -143,8 +144,53 @@ export async function trashPage(id: string) {
 
 export async function restorePage(id: string) {
   const p = await db.pages.get(id);
-  const folderOk = p?.folder_id ? !!(await db.folders.get(p.folder_id)) : true;
+  // gelöschte Ordner auf dem Weg dorthin kommen mit zurück
+  let folderOk = true;
+  if (p?.folder_id) {
+    const t = now();
+    let f: Folder | undefined = await db.folders.get(p.folder_id);
+    folderOk = !!f;
+    for (let i = 0; f && i < 30; i++) {
+      if (f.deleted_at) await db.folders.update(f.id, { deleted_at: null, updated_at: t });
+      f = f.parent_id ? await db.folders.get(f.parent_id) : undefined;
+    }
+  }
   await db.pages.update(id, { deleted_at: null, updated_at: now(), ...(folderOk ? {} : { folder_id: null }) });
+}
+
+/** Papierkorb: Seiten, die länger als `days` Tage darin liegen, endgültig löschen (0 = nie) */
+export async function purgeTrash(days: number) {
+  if (!days || days <= 0) return 0;
+  const limit = now() - days * 86400000;
+  const old = (await db.pages.toArray()).filter((p) => p.deleted_at && p.deleted_at < limit).map((p) => p.id);
+  if (old.length)
+    await db.transaction("rw", db.pages, db.docs, db.versions, async () => {
+      await db.pages.bulkDelete(old);
+      await db.docs.bulkDelete(old);
+      await db.versions.where("page_id").anyOf(old).delete();
+    });
+  // gelöschte Ordner ohne Seiten im Papierkorb verschwinden
+  const pages = await db.pages.toArray();
+  const used = new Set(pages.map((p) => p.folder_id).filter(Boolean) as string[]);
+  const folders = await db.folders.toArray();
+  const keep = new Set<string>();
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  for (const id of used) for (let f = byId.get(id); f && !keep.has(f.id); f = f.parent_id ? byId.get(f.parent_id) : undefined) keep.add(f.id);
+  // gelöschte Ordner, an denen keine Seite im Papierkorb mehr hängt, braucht niemand mehr
+  const dead = folders.filter((f) => f.deleted_at && !keep.has(f.id)).map((f) => f.id);
+  if (dead.length) await db.folders.bulkDelete(dead);
+  if (old.length) await gcAttachments();
+  return old.length;
+}
+
+export const TRASH_KEY = "nodra-trash-days";
+export function trashDays(): number {
+  try {
+    const v = localStorage.getItem(TRASH_KEY);
+    return v === null ? 30 : Number(v) || 0;
+  } catch {
+    return 30;
+  }
 }
 
 export async function emptyTrash(workspaceId: string) {
@@ -247,16 +293,58 @@ export async function moveFolder(id: string, parentId: string | null, workspaceI
   await db.folders.update(id, { parent_id: parentId, updated_at: t });
 }
 
-// Ordner samt Inhalt: Seiten wandern in den Papierkorb, Ordner verschwinden
+// Ordner samt Inhalt: Seiten wandern in den Papierkorb und behalten ihren Ordner, Ordner werden als gelöscht markiert
 export async function deleteFolder(id: string) {
   const f = await db.folders.get(id);
   if (!f) return;
   const ids = [id, ...descendants(await folderTree(f.workspace_id), id)];
   const t = now();
   await db.transaction("rw", db.folders, db.pages, async () => {
-    await db.pages.where("workspace_id").equals(f.workspace_id).filter((p) => !!p.folder_id && ids.includes(p.folder_id) && !p.deleted_at).modify({ deleted_at: t, updated_at: t, folder_id: null });
-    await db.folders.bulkDelete(ids);
+    await db.pages.where("workspace_id").equals(f.workspace_id).filter((p) => !!p.folder_id && ids.includes(p.folder_id) && !p.deleted_at).modify({ deleted_at: t, updated_at: t });
+    for (const fid of ids) await db.folders.update(fid, { deleted_at: t, updated_at: t });
   });
+}
+
+/** Was beim Löschen eines Ordners mitgeht: Unterordner und Seiten (für die Warnung) */
+export async function folderContents(id: string) {
+  const f = await db.folders.get(id);
+  if (!f) return { folders: [] as Folder[], pages: [] as Page[] };
+  const all = await folderTree(f.workspace_id);
+  const ids = descendants(all, id);
+  const set = new Set([id, ...ids]);
+  const pages = (await db.pages.where("workspace_id").equals(f.workspace_id).toArray()).filter((p) => !p.deleted_at && p.folder_id && set.has(p.folder_id));
+  return { folders: all.filter((x) => ids.includes(x.id)), pages };
+}
+
+/** Ordner an neue Stelle: in einen Ordner (ans Ende) oder vor einen anderen Ordner */
+export async function placeFolder(id: string, parentId: string | null, beforeId?: string) {
+  const f = await db.folders.get(id);
+  if (!f) return;
+  const all = await folderTree(f.workspace_id);
+  if (parentId === id || (parentId && descendants(all, id).includes(parentId))) return;
+  const sibs = all.filter((x) => x.id !== id && (x.parent_id ?? null) === parentId).sort(folderCmp);
+  // Reihenfolge der Geschwister fest vergeben, damit „davor“ eindeutig ist
+  const list = sibs.map((x) => x.id);
+  const i = beforeId ? list.indexOf(beforeId) : -1;
+  if (i < 0) list.push(id);
+  else list.splice(i, 0, id);
+  const t = now();
+  await db.transaction("rw", db.folders, async () => {
+    for (let k = 0; k < list.length; k++) await db.folders.update(list[k]!, { order: k + 1, ...(list[k] === id ? { parent_id: parentId, updated_at: t } : {}) });
+  });
+}
+
+/** Mehrere Seiten und Ordner auf einmal verschieben */
+export async function moveMany(pageIds: string[], folderIds: string[], target: string | null) {
+  for (const id of folderIds) await placeFolder(id, target);
+  for (const id of pageIds) await movePageToFolder(id, target);
+}
+
+/** Mehrere Seiten und Ordner in den Papierkorb */
+export async function trashMany(pageIds: string[], folderIds: string[]) {
+  for (const id of folderIds) await deleteFolder(id);
+  const t = now();
+  await db.pages.where("id").anyOf(pageIds).modify({ deleted_at: t, updated_at: t });
 }
 
 export async function movePageToFolder(id: string, folderId: string | null, beforeId?: string) {

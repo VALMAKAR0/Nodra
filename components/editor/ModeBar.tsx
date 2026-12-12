@@ -9,7 +9,7 @@ import {
   Underline, Undo2, PanelsTopLeft, Waypoints, Hand,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, PencilRuler, Rows3, Trash2 } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, Maximize2, PencilRuler, Rows3, Trash2, WandSparkles, WrapText } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
@@ -27,12 +27,17 @@ import { FREE_COLORS, FREE_SIZES, type FreeBg, type FreeTool } from "@/lib/free/
 import { newPageAndOpen } from "@/lib/uiActions";
 import { useWorkspaces } from "@/lib/hooks";
 import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
+import { indentSel, setHeadingLine } from "@/components/editor/textExtras";
+import { IndentDecrease, IndentIncrease, ListTree, TableOfContents, TextSearch } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "@/lib/db";
+import { SHEET_BGS, setPageSheet, sheetOf } from "@/lib/sheetStyle";
 
 function Group({ label, children, anchor }: { label: string; children: ReactNode; anchor?: string }) {
   return (
     <div data-anchor={anchor} data-group={label} className="flex shrink-0 flex-col items-center justify-between gap-1 border-r border-line pr-3 last:border-0">
       <div className="flex items-center gap-0.5">{children}</div>
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted">{label}</span>
+      <span className="nodra-group-label text-[10px] font-medium uppercase tracking-wide text-muted">{label}</span>
     </div>
   );
 }
@@ -130,10 +135,17 @@ function Schreiben() {
             image: e.isActive("image"),
             drawing: e.isActive("drawing"),
             imgW: Number(e.getAttributes("image").width ?? 100),
+            imgAlign: String(e.getAttributes("image").align ?? "center"),
+            imgWrap: !!e.getAttributes("image").wrap,
+            imgAnn: !!e.getAttributes("image").ann,
             file: e.isActive("fileAttachment"),
             callout: e.isActive("callout"),
             calloutType: (e.getAttributes("callout").type as string | undefined) ?? "",
             details: e.isActive("details"),
+            hr: e.isActive("horizontalRule"),
+            hrThick: Number(e.getAttributes("horizontalRule").thick ?? 2),
+            hrWidth: Number(e.getAttributes("horizontalRule").width ?? 100),
+            olKind: String(e.getAttributes("orderedList").kind ?? "1"),
             canUndo: e.can().undo(),
             canRedo: e.can().redo(),
           }
@@ -157,15 +169,33 @@ function Schreiben() {
     setFormula({ pos: null, latex: "", block: false });
     setDialog("formula");
   };
-  const run = () => editor?.chain().focus();
+  const run = () => editor?.chain().focus(null, { scrollIntoView: false });
   const styleLabel = st?.h1 ? "Überschrift 1" : st?.h2 ? "Überschrift 2" : st?.h3 ? "Überschrift 3" : "Absatz";
 
+  // Überschrift gilt nur für die Zeile mit dem Cursor (Zeilen mit Umschalt+Enter werden dort getrennt)
   const styleItems: MenuItem[] = [
-    { label: "Absatz", icon: Pilcrow, checked: styleLabel === "Absatz", onSelect: () => run()?.setParagraph().run() },
-    { label: "Überschrift 1", icon: Heading1, checked: !!st?.h1, onSelect: () => run()?.setHeading({ level: 1 }).run() },
-    { label: "Überschrift 2", icon: Heading2, checked: !!st?.h2, onSelect: () => run()?.setHeading({ level: 2 }).run() },
-    { label: "Überschrift 3", icon: Heading3, checked: !!st?.h3, onSelect: () => run()?.setHeading({ level: 3 }).run() },
+    { label: "Absatz", icon: Pilcrow, checked: styleLabel === "Absatz", onSelect: () => editor && setHeadingLine(editor, 0) },
+    { label: "Überschrift 1", icon: Heading1, checked: !!st?.h1, onSelect: () => editor && setHeadingLine(editor, 1) },
+    { label: "Überschrift 2", icon: Heading2, checked: !!st?.h2, onSelect: () => editor && setHeadingLine(editor, 2) },
+    { label: "Überschrift 3", icon: Heading3, checked: !!st?.h3, onSelect: () => editor && setHeadingLine(editor, 3) },
   ];
+  const olItems: MenuItem[] = (
+    [
+      ["1", "1, 2, 3"],
+      ["a", "a, b, c"],
+      ["A", "A, B, C"],
+      ["i", "i, ii, iii"],
+      ["I", "I, II, III"],
+    ] as const
+  ).map(([k, l]) => ({
+    label: l,
+    checked: !!st?.ordered && st.olKind === k,
+    onSelect: () => {
+      if (!editor) return;
+      if (!editor.isActive("orderedList")) editor.chain().focus(null, { scrollIntoView: false }).toggleOrderedList().run();
+      editor.chain().focus(null, { scrollIntoView: false }).updateAttributes("orderedList", { kind: k }).run();
+    },
+  }));
   const colorItems: MenuItem[] = textColors.map((c) => ({
     label: c.label,
     swatch: c.value || "var(--text)",
@@ -226,6 +256,9 @@ function Schreiben() {
       <Group label="Listen">
         <Btn icon={List} label="Aufzählung" disabled={off} active={st?.bullet} onClick={() => run()?.toggleBulletList().run()} />
         <Btn icon={ListOrdered} label="Nummerierte Liste" disabled={off} active={st?.ordered} onClick={() => run()?.toggleOrderedList().run()} />
+        <Menu label="Art der Nummerierung" keepFocus width={170} items={olItems} className={menuCls(st?.ordered && st.olKind !== "1")} trigger={<ChevronDown size={14} />} />
+        <Btn icon={IndentIncrease} label="Einrücken (Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? run()?.sinkListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run() : indentSel(editor, 1))} />
+        <Btn icon={IndentDecrease} label="Ausrücken (Umschalt+Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? run()?.liftListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run() : indentSel(editor, -1))} />
         <Btn icon={ListChecks} label="Checkliste" disabled={off} active={st?.task} onClick={() => run()?.toggleTaskList().run()} />
       </Group>
       <Group label="Einfügen">
@@ -249,6 +282,7 @@ function Schreiben() {
           onClick={() => (st?.details ? run()?.unsetDetails().run() : run()?.setDetails().run())}
         />
         <Btn icon={Minus} label="Trennlinie" disabled={off} onClick={() => run()?.setHorizontalRule().run()} />
+        <Btn icon={TableOfContents} label="Inhaltsverzeichnis" disabled={off} onClick={() => run()?.insertContent({ type: "toc" }).run()} />
         <Btn icon={SquareCode} label="Codeblock" disabled={off} active={st?.codeBlock} onClick={() => run()?.toggleCodeBlock().run()} />
       </Group>
       {st?.table && (
@@ -292,10 +326,72 @@ function Schreiben() {
               setDialog("imageEdit");
             }}
           />
-          {[25, 50, 75, 100].map((w) => (
+          <Btn
+            icon={WandSparkles}
+            text="Blatt erkennen"
+            label="Blatt automatisch erkennen und entzerren"
+            onClick={() => {
+              const sel = editor?.state.selection;
+              if (!editor || !sel || sel.empty) return;
+              const att = editor.getAttributes("image").att as string | undefined;
+              if (!att) return;
+              setImageEdit({ pos: sel.from, att, auto: true });
+              setDialog("imageEdit");
+            }}
+          />
+          <Btn
+            icon={PenLine}
+            text="Ausfüllen"
+            label="Auf dem Bild schreiben und malen"
+            active={st.imgAnn}
+            onClick={() => {
+              const sel = editor?.state.selection;
+              if (!editor || !sel || sel.empty) return;
+              const a = editor.getAttributes("image");
+              if (!a.att) return;
+              window.dispatchEvent(new CustomEvent("nodra-image-annotate", { detail: { pos: sel.from, att: a.att, ann: a.ann ?? null } }));
+            }}
+          />
+          <Btn
+            icon={Maximize2}
+            text="Vollbild"
+            label="Bild im Vollbild ansehen"
+            onClick={() => {
+              const a = editor?.getAttributes("image");
+              if (a?.att) window.dispatchEvent(new CustomEvent("nodra-image-view", { detail: { att: a.att, ann: a.ann ?? null } }));
+            }}
+          />
+          {[25, 33, 50, 66, 75, 100].map((w) => (
             <Btn key={w} icon={ImageIcon} text={`${w} %`} label={`Bildbreite ${w} Prozent`} active={st.imgW === w} onClick={() => run()?.updateAttributes("image", { width: w }).run()} />
           ))}
+          {(
+            [
+              ["left", AlignLeft, "Links"],
+              ["center", AlignCenter, "Mitte"],
+              ["right", AlignRight, "Rechts"],
+            ] as const
+          ).map(([a, I, t]) => (
+            <Btn key={a} icon={I} text={t} label={`Bild ${t.toLowerCase()} ausrichten`} active={st.imgAlign === a} onClick={() => run()?.updateAttributes("image", { align: a, wrap: a === "center" ? false : st.imgWrap }).run()} />
+          ))}
+          <Btn
+            icon={WrapText}
+            text="Textumfluss"
+            label="Text fließt neben dem Bild"
+            active={st.imgWrap}
+            onClick={() => run()?.updateAttributes("image", { wrap: !st.imgWrap, align: st.imgAlign === "center" ? "left" : st.imgAlign, width: !st.imgWrap && st.imgW > 66 ? 50 : st.imgW }).run()}
+          />
           <Btn icon={Trash2} text="Entfernen" label="Bild entfernen" onClick={() => run()?.deleteSelection().run()} />
+        </Group>
+      )}
+      {st?.hr && (
+        <Group label="Trennlinie" anchor="hr">
+          {[1, 2, 3, 5].map((t) => (
+            <Btn key={t} icon={Minus} text={`${t} px`} label={`Stärke ${t} Pixel`} active={st.hrThick === t} onClick={() => run()?.updateAttributes("horizontalRule", { thick: t }).run()} />
+          ))}
+          {[25, 50, 75, 100].map((w) => (
+            <Btn key={w} icon={Minus} text={`${w} %`} label={`Trennlinie ${w} Prozent breit`} active={st.hrWidth === w} onClick={() => run()?.updateAttributes("horizontalRule", { width: w }).run()} />
+          ))}
+          <Btn icon={Trash2} text="Entfernen" label="Trennlinie entfernen" onClick={() => run()?.deleteSelection().run()} />
         </Group>
       )}
       {st?.file && (
@@ -309,7 +405,40 @@ function Schreiben() {
         <Btn icon={Network} label="Mindmap einfügen" disabled={off} onClick={() => editor && insertMindmap(editor)} />
         <Btn icon={Ruler} label="Zeichenblatt einfügen" disabled={off} onClick={() => editor && insertDrawing(editor)} />
       </Group>
+      <PageGroup />
     </>
+  );
+}
+
+/** Suchen, Gliederung und Blattvorlage der Seite */
+function PageGroup() {
+  const pageId = useUi((s) => s.pageId);
+  const panel = useUi((s) => s.panel);
+  const setPanel = useUi((s) => s.setPanel);
+  const page = useLiveQuery(() => (pageId ? db.pages.get(pageId) : undefined), [pageId]);
+  const sh = sheetOf(page);
+  const items: MenuItem[] = [
+    ...SHEET_BGS.map(([k, l]) => ({ label: l, checked: sh.bg === k, onSelect: () => pageId && void setPageSheet(pageId, { bg: k }) })),
+    { divider: true },
+    { label: "In Seiten (DIN A4)", checked: sh.paged, onSelect: () => pageId && void setPageSheet(pageId, { paged: !sh.paged }) },
+  ];
+  return (
+    <Group label="Seite">
+      <Btn icon={TextSearch} label="In der Seite suchen (Strg+F)" onClick={() => window.dispatchEvent(new Event("nodra-find"))} />
+      <Btn icon={ListTree} label="Gliederung" active={panel === "outline"} onClick={() => setPanel(panel === "outline" ? null : "outline")} />
+      <Menu
+        label="Blattvorlage"
+        width={210}
+        items={items}
+        className={"flex h-9 items-center gap-1 rounded-md px-1.5 text-muted transition-colors hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-11"}
+        trigger={
+          <>
+            <Grid3x3 size={17} />
+            <ChevronDown size={13} />
+          </>
+        }
+      />
+    </Group>
   );
 }
 

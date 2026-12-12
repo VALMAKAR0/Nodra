@@ -1,5 +1,6 @@
 "use client";
 
+import { detectQuad } from "@/lib/docDetect";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Crop, FlipHorizontal2, FlipVertical2, LoaderCircle, RotateCcw, RotateCw, Scan, SlidersHorizontal, WandSparkles, X } from "lucide-react";
 import { db, type Attachment } from "@/lib/db";
@@ -113,6 +114,15 @@ export function ImageEditor() {
       setSrc(c);
       setEdit(e);
       setQuad(e.persp ?? defaultQuad());
+      // direkt mit automatischer Blatterkennung öffnen
+      if (useEditorStore.getState().imageEdit?.auto) {
+        setTab("persp");
+        const q = detectQuad(c);
+        if (q) {
+          setQuad(q);
+          setPerspDirty(true);
+        } else setError("Kein Blatt erkannt. Bitte die Ecken von Hand ziehen.");
+      }
     })();
     return () => {
       alive = false;
@@ -520,8 +530,26 @@ export function ImageEditor() {
           )}
           {tab === "persp" && (
             <div className="space-y-2">
-              <p className="text-sm text-muted">Ziehe die vier Punkte auf die Ecken des Blatts oder der Zeichnung und tippe auf Entzerren.</p>
+              <p className="text-sm text-muted">„Automatisch“ sucht das Blatt im Foto. Sonst die vier Punkte auf die Ecken ziehen und auf Entzerren tippen.</p>
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="persp-auto"
+                  className={ghostBtn + " [@media(pointer:coarse)]:h-11"}
+                  onClick={() => {
+                    if (!src) return;
+                    const q = detectQuad(src);
+                    if (!q) {
+                      setError("Kein Blatt erkannt. Bitte die Ecken von Hand ziehen.");
+                      return;
+                    }
+                    setError("");
+                    setQuad(q);
+                    setPerspDirty(true);
+                  }}
+                >
+                  Automatisch
+                </button>
                 <button
                   type="button"
                   className={primaryBtn + " [@media(pointer:coarse)]:h-11"}

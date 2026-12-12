@@ -59,9 +59,18 @@ export function Menu({ trigger, items, label, className, align = "left", width =
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (list.current?.contains(t) || btn.current?.contains(t)) return;
+      if ((t as HTMLElement).closest?.('[role="listbox"]')) return;
       setOpen(false);
     };
-    const onMove = () => setOpen(false);
+    const opened = Date.now();
+    // nur schließen, wenn sich der Auslöser wirklich verschoben hat (nicht bei jedem Scroll irgendwo)
+    const onMove = (e: Event) => {
+      if (Date.now() - opened < 250) return;
+      const t = e.target;
+      if (t instanceof Node && list.current?.contains(t)) return;
+      if (e.type === "scroll" && t instanceof Node && t !== document && !t.contains(btn.current)) return;
+      setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("resize", onMove);

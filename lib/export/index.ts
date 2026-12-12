@@ -1,7 +1,7 @@
 import { db, type Page } from "@/lib/db";
 import { toPdf as drawingPdf } from "@/lib/draw/export";
 import { parseBook } from "@/lib/draw/types";
-import { toHtml, type Ctx } from "./html";
+import { collectHeads, toHtml, type Ctx } from "./html";
 import { toMarkdown, toText } from "./md";
 import type { PdfOpts } from "./pdf";
 import { pageTree } from "./tree";
@@ -9,7 +9,7 @@ import { pageTree } from "./tree";
 export async function exportPage(page: Page, format: "pdf" | "md" | "txt" | "html", opts: PdfOpts & { scale?: boolean }): Promise<{ blob: Blob; ext: string }> {
   const tree = await pageTree(page);
   const titles = new Map((await db.pages.toArray()).map((p) => [p.id, p.title]));
-  const c: Ctx = { titleOf: (id?: string) => (id ? (titles.get(id) ?? "") : ""), title: page.title || "Ohne Titel" };
+  const c: Ctx = { titleOf: (id?: string) => (id ? (titles.get(id) ?? "") : ""), title: page.title || "Ohne Titel", heads: collectHeads(tree) };
   const tags = page.tags ?? [];
   if (format === "html") return { blob: new Blob([await toHtml(tree, c, tags)], { type: "text/html;charset=utf-8" }), ext: "html" };
   if (format === "md") return { blob: new Blob([await toMarkdown(tree, c, tags)], { type: "text/markdown;charset=utf-8" }), ext: "md" };

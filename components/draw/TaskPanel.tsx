@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, ImagePlus, SlidersHorizontal, Trash2, X, ZoomIn } from "lucide-react";
+import { ClipboardList, Expand, ImagePlus, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ZoomImage } from "@/components/ui/ZoomImage";
 import { addAttachment, watchAttachmentUrl } from "@/lib/attachments";
 import { useDraw } from "@/components/draw/store";
 import { useEditorStore } from "@/store/editor";
@@ -13,10 +14,16 @@ function Thumb({ id, onOpen, onRemove, onEdit }: { id: string; onOpen: () => voi
   useEffect(() => watchAttachmentUrl(id, setUrl), [id]);
   return (
     <div className="group relative overflow-hidden rounded-lg border border-line bg-surface2">
-      <button type="button" aria-label="Bild groß ansehen" onClick={onOpen} className="block w-full">
-        {url ? <img src={url} alt="" className="block max-h-64 w-full object-contain" draggable={false} /> : <div className="h-24" />}
-      </button>
+      {url ? <ZoomImage src={url} className="h-72 w-full" testid="task-zoom" /> : <div className="h-24" />}
       <div className="absolute right-1.5 top-1.5 flex gap-1">
+        <button
+          type="button"
+          aria-label="Bild groß ansehen"
+          onClick={onOpen}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-surface/90 text-muted shadow hover:text-accent [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+        >
+          <Expand size={15} />
+        </button>
         <button
           type="button"
           aria-label="Bild bearbeiten"
@@ -41,7 +48,6 @@ function Thumb({ id, onOpen, onRemove, onEdit }: { id: string; onOpen: () => voi
 
 function Viewer({ id, onClose }: { id: string; onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
-  const [full, setFull] = useState(false);
   useEffect(() => watchAttachmentUrl(id, setUrl), [id]);
   useBack(true, () => {
     onClose();
@@ -55,16 +61,11 @@ function Viewer({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div role="dialog" aria-modal="true" aria-label="Aufgabenbild" className="fixed inset-0 z-[96] flex flex-col bg-black/90 pt-[var(--top-gap)]">
       <div className="flex justify-end gap-1 p-2">
-        <button type="button" aria-label={full ? "Einpassen" : "Originalgröße"} onClick={() => setFull(!full)} className="inline-flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10">
-          <ZoomIn size={20} />
-        </button>
         <button type="button" aria-label="Schließen" onClick={onClose} className="inline-flex h-11 w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10">
           <X size={22} />
         </button>
       </div>
-      <div className={"min-h-0 flex-1 " + (full ? "overflow-auto" : "flex items-center justify-center p-3")} onClick={(e) => e.target === e.currentTarget && onClose()}>
-        {url && <img src={url} alt="" className={full ? "max-w-none" : "max-h-full max-w-full object-contain"} onClick={() => setFull(!full)} />}
-      </div>
+      {url && <ZoomImage src={url} dark className="min-h-0 flex-1" testid="task-viewer-zoom" />}
     </div>
   );
 }
@@ -105,13 +106,46 @@ export function TaskPanel({ onClose }: { onClose: () => void }) {
     if (ids.length) setTask({ text: cur?.text ?? text, images: [...(cur?.images ?? []), ...ids] });
   };
 
+  // Breite der Spalte: ziehen am linken Rand, bleibt gespeichert
+  const [w, setW] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem("nodra-task-w")) || 380;
+    } catch {
+      return 380;
+    }
+  });
+  const rs = useRef<{ id: number; sx: number; w0: number } | null>(null);
   return (
     <aside
       data-testid="task-panel"
       aria-label="Aufgabenstellung"
-      className="absolute inset-y-0 right-0 z-20 flex w-[min(400px,92%)] flex-col border-l border-line bg-surface shadow-[var(--shadow)]"
+      style={{ width: `min(${w}px, 70%)` }}
+      className="relative z-20 flex shrink-0 flex-col border-l border-line bg-surface max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:!w-[92%] max-sm:shadow-[var(--shadow)]"
       onKeyDown={(e) => e.stopPropagation()}
     >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Breite der Aufgabe ändern"
+        data-testid="task-resize"
+        className="absolute inset-y-0 -left-1.5 z-10 w-3 cursor-col-resize touch-none [@media(pointer:coarse)]:-left-2.5 [@media(pointer:coarse)]:w-5"
+        onPointerDown={(e) => {
+          (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+          rs.current = { id: e.pointerId, sx: e.clientX, w0: w };
+        }}
+        onPointerMove={(e) => {
+          const r = rs.current;
+          if (!r || r.id !== e.pointerId) return;
+          setW(Math.max(240, Math.min(900, r.w0 - (e.clientX - r.sx))));
+        }}
+        onPointerUp={() => {
+          rs.current = null;
+          try {
+            localStorage.setItem("nodra-task-w", String(w));
+          } catch {}
+          window.dispatchEvent(new Event("resize"));
+        }}
+      />
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3">
         <ClipboardList size={17} className="text-accent" />
         <h2 className="flex-1 text-sm font-semibold">Aufgabe</h2>

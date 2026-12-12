@@ -9,11 +9,14 @@ import { DrawingNode } from "@/components/editor/drawingNode";
 import { FreehandNode } from "@/components/editor/freehandNode";
 import { MindmapNode } from "@/components/editor/mindmapNode";
 import { Hashtags, PageLink } from "@/components/editor/links";
+import { Indent, SizedRule, StyledOrderedList, TocNode } from "@/components/editor/textExtras";
 
 /** Alle Knoten und Formate des Seiteninhalts. Gleiches Schema für Editor und Import. */
 export const contentExtensions = () => [
   StarterKit.configure({
     undoRedo: false,
+    orderedList: false,
+    horizontalRule: false,
     link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" } },
   }),
   Highlight.configure({ multicolor: true }),
@@ -37,4 +40,8 @@ export const contentExtensions = () => [
   MindmapNode,
   PageLink,
   Hashtags,
+  StyledOrderedList,
+  SizedRule,
+  TocNode,
+  Indent,
 ];

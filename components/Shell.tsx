@@ -1,7 +1,7 @@
 "use client";
 
 import { TagsDialog } from "@/components/dialogs/TagsDialog";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { prefetchExport } from "@/lib/export";
 import { Capacitor } from "@capacitor/core";
 import { useUi } from "@/store/ui";
@@ -21,7 +21,9 @@ import { FormulaDialog } from "@/components/dialogs/FormulaDialog";
 import { ImageEditor } from "@/components/dialogs/ImageEditor";
 import { DrawingOverlay } from "@/components/draw/DrawingOverlay";
 import { EmptyTrashDialog, FolderDialog, MoveDialog, NewWorkspaceDialog, RenameDialog, WorkspaceDialog } from "@/components/dialogs/PageDialogs";
-import { ensureSeed, requestPersistentStorage } from "@/lib/actions";
+import { setOriginPage } from "@/lib/attachments";
+import { animateTheme, applyLook, loadLook } from "@/lib/appearance";
+import { ensureSeed, purgeTrash, trashDays, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { usePwaSetup } from "@/lib/pwa";
 import { setupInsets } from "@/lib/insets";
@@ -101,6 +103,8 @@ export function Shell() {
       const wait = Math.max(0, 1350 - performance.now());
       setTimeout(() => el.classList.add("is-done"), wait);
     };
+    setOriginPage(useUi.getState().pageId);
+    const unsub = useUi.subscribe((st) => setOriginPage(st.pageId));
     void ensureSeed()
       .then((seeded) => {
         if (seeded) useUi.getState().openPage(seeded.start, "text");
@@ -108,13 +112,18 @@ export function Shell() {
       .catch(() => {})
       .then(done)
       .then(requestPersistentStorage)
+      .then(() => purgeTrash(trashDays()))
       .then(() => backfillIndex())
       .catch(() => {});
     const safety = setTimeout(done, 4000);
-    return () => clearTimeout(safety);
+    return () => {
+      clearTimeout(safety);
+      unsub();
+    };
   }, []);
 
   useEffect(() => setupInsets(), []);
+  useEffect(() => applyLook(loadLook()), []);
 
   useEffect(() => {
     const t = setTimeout(() => void useUpdate.getState().check(), 1500);
@@ -132,11 +141,15 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const themeFirst = useRef(true);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const apply = () =>
       document.documentElement.classList.toggle("dark", theme === "dark" || (theme === "system" && mq.matches));
-    apply();
+    const want = theme === "dark" || (theme === "system" && mq.matches);
+    if (themeFirst.current || document.documentElement.classList.contains("dark") === want) apply();
+    else animateTheme(apply);
+    themeFirst.current = false;
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [theme]);

@@ -15,6 +15,9 @@ import { contentExtensions } from "@/components/editor/contentExtensions";
 import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
 import { SlashCommand } from "@/components/editor/slash";
+import { BesideClick } from "@/components/editor/beside";
+import { CustomKeys, FindInPage, MarkerShortcuts } from "@/components/editor/textExtras";
+import { useFree, useFreeKeys } from "@/components/free/store";
 import { welcomeDoc } from "@/lib/welcome";
 import type { JSONContent } from "@tiptap/react";
 import { useEditorStore } from "@/store/editor";
@@ -37,6 +40,10 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     extensions: [
       ...contentExtensions(),
       SlashCommand,
+      BesideClick,
+      FindInPage,
+      MarkerShortcuts,
+      CustomKeys,
       PageLinkSuggest.configure({ pageId: page.id }),
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas …"),
@@ -138,6 +145,49 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
   useEffect(() => {
     editor?.view.dom.setAttribute("spellcheck", String(spellcheck));
   }, [editor, spellcheck]);
+
+  // Freihand: Text ist gesperrt, damit Stift und Finger malen statt schreiben
+  const mode = useUi((s) => s.mode);
+  useFreeKeys(mode === "freihand");
+  // Esc beendet Freihand und geht zurück zum Schreiben
+  useEffect(() => {
+    if (mode !== "freihand") return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      const api = useFree.getState().api;
+      if (api?.hasSel) return api.clearSel();
+      useUi.setState({ mode: "schreiben" });
+      setTimeout(() => editor && !editor.isDestroyed && editor.commands.focus(undefined, { scrollIntoView: false }), 0);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [mode, editor]);
+  // Strg+Z / Strg+Y auch, wenn der Text gerade keinen Fokus hat
+  useEffect(() => {
+    if (!editor || mode === "freihand") return;
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.defaultPrevented) return;
+      const t = e.target as HTMLElement;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable) return;
+      if (document.querySelector('[role="dialog"]') || editor.isDestroyed) return;
+      if (t.closest?.("[data-mind-root], .nodra-free")) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" || k === "y") {
+        e.preventDefault();
+        if (k === "y" || e.shiftKey) editor.commands.redo();
+        else editor.commands.undo();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [editor, mode]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const free = mode === "freihand";
+    if (editor.isEditable === !free) return;
+    if (free) (editor.view.dom as HTMLElement).blur();
+    editor.setEditable(!free, false);
+  }, [editor, mode]);
 
   return (
     <div ref={wrap} className="relative pl-9 sm:pl-0">

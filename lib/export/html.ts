@@ -1,7 +1,17 @@
+import { composite, parseAnn } from "@/lib/annot";
 import { attachmentImage, drawingSvgs, escHtml as e, freehandSvg, mathMl, mindmapSvg } from "./assets";
 import type { TNode } from "./tree";
 
-export type Ctx = { titleOf: (id?: string) => string; title: string };
+export type Ctx = { titleOf: (id?: string) => string; title: string; heads?: { level: number; text: string }[] };
+
+const plain = (n: TNode): string => (n.text ?? "") + n.content.map(plain).join("");
+/** alle Überschriften für das Inhaltsverzeichnis */
+export const collectHeads = (tree: TNode[]): { level: number; text: string }[] => {
+  const out: { level: number; text: string }[] = [];
+  const walk = (ns: TNode[]) => ns.forEach((n) => (n.type === "heading" ? out.push({ level: Number(n.attrs.level) || 1, text: plain(n).trim() }) : walk(n.content)));
+  walk(tree);
+  return out.filter((h) => h.text);
+};
 
 const CALLOUT: Record<string, [string, string]> = { info: ["#eff6ff", "#2563eb"], tip: ["#f0fdf4", "#16a34a"], warn: ["#fffbeb", "#d97706"], danger: ["#fef2f2", "#dc2626"] };
 
@@ -34,7 +44,7 @@ async function node(n: TNode, c: Ctx): Promise<string> {
     case "text":
       return marks(n);
     case "paragraph":
-      return `<p>${await k()}</p>\n`;
+      return `<p${Number(n.attrs.indent) ? ` style="margin-left:${Number(n.attrs.indent) * 2}em"` : ""}>${await k()}</p>\n`;
     case "heading": {
       const l = Math.min(6, Math.max(1, Number(n.attrs.level) || 1)) + 1;
       return `<h${l}>${await k()}</h${l}>\n`;
@@ -42,7 +52,7 @@ async function node(n: TNode, c: Ctx): Promise<string> {
     case "bulletList":
       return `<ul>\n${await k()}</ul>\n`;
     case "orderedList":
-      return `<ol${Number(n.attrs.start) > 1 ? ` start="${Number(n.attrs.start)}"` : ""}>\n${await k()}</ol>\n`;
+      return `<ol${Number(n.attrs.start) > 1 ? ` start="${Number(n.attrs.start)}"` : ""}${n.attrs.kind && n.attrs.kind !== "1" ? ` type="${e(String(n.attrs.kind))}"` : ""}>\n${await k()}</ol>\n`;
     case "listItem":
       return `<li>${await k()}</li>\n`;
     case "taskList":
@@ -54,7 +64,13 @@ async function node(n: TNode, c: Ctx): Promise<string> {
     case "codeBlock":
       return `<pre><code>${e(n.content.map((t) => t.text ?? "").join(""))}</code></pre>\n`;
     case "horizontalRule":
-      return "<hr>\n";
+      return `<hr style="border:0;border-top:${Number(n.attrs.thick) || 1}px solid #ccc;width:${Number(n.attrs.width) || 100}%">\n`;
+    case "toc": {
+      const hs = c.heads ?? [];
+      if (!hs.length) return "";
+      const min = Math.min(...hs.map((h) => h.level));
+      return `<nav class="toc"><strong>Inhalt</strong>\n${hs.map((h) => `<div style="padding-left:${(h.level - min) * 1.2}em">${e(h.text)}</div>`).join("\n")}</nav>\n`;
+    }
     case "hardBreak":
       return "<br>";
     case "table":
@@ -72,7 +88,10 @@ async function node(n: TNode, c: Ctx): Promise<string> {
       const img = n.attrs.att ? await attachmentImage(String(n.attrs.att)) : null;
       if (!img) return "";
       const w = Number(n.attrs.width) || 100;
-      return `<figure><img src="${img.url}" alt="${e(String(n.attrs.alt ?? ""))}" style="width:${w}%"></figure>\n`;
+      const src = await composite(img.url, parseAnn(n.attrs.ann)).catch(() => img.url);
+      const al = String(n.attrs.align ?? "center");
+      const pos = n.attrs.wrap && al !== "center" ? `float:${al};width:${w}%;margin:${al === "left" ? "4px 16px 8px 0" : "4px 0 8px 16px"}` : `width:${w}%;margin:8px ${al === "left" ? "auto 8px 0" : al === "right" ? "0 8px auto" : "auto"}`;
+      return `<figure style="${pos}"><img src="${src}" alt="${e(String(n.attrs.alt ?? ""))}" style="width:100%"></figure>\n`;
     }
     case "fileAttachment":
       return `<p class="file">📎 ${e(String(n.attrs.name ?? "Datei"))}</p>\n`;

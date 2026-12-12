@@ -14,7 +14,7 @@ import { useUi } from "@/store/ui";
 
 function FreeBlockView({ node, editor, getPos }: NodeViewProps) {
   const mode = useUi((s) => s.mode);
-  const editable = mode === "freihand" && editor.isEditable;
+  const editable = mode === "freihand";
   const data = node.attrs.data as string;
   const doc = useMemo(() => parseFree(data), [data]);
   const id = (node.attrs.id as string) || "free";

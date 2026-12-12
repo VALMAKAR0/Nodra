@@ -3,7 +3,12 @@
 import { OfflineStatus } from "@/components/OfflineStatus";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, FolderOpen, Network, PenLine, Plus, Ruler, X } from "lucide-react";
-import { NodeSelection, Selection } from "@tiptap/pm/state";
+import { NodeSelection } from "@tiptap/pm/state";
+import { quietSelection } from "@/components/editor/beside";
+import { FindBar } from "@/components/editor/FindBar";
+import { SelectionMenu } from "@/components/editor/SelectionMenu";
+import { ImageHost } from "@/components/editor/ImageHost";
+import { sheetCss, sheetDefault, sheetOf } from "@/lib/sheetStyle";
 import { addTag, removeTag, renamePage } from "@/lib/actions";
 import type { Folder, Page } from "@/lib/db";
 import { formatWhen } from "@/lib/format";
@@ -138,7 +143,7 @@ function clearNodeSelection(e: React.PointerEvent) {
   if (ed.view.dom.contains(t) || t.closest("button, a, [role=menu], [data-testid=block-handle]")) return;
   const sel = ed.state.selection;
   if (!(sel instanceof NodeSelection)) return;
-  const tr = ed.state.tr.setSelection(Selection.near(ed.state.doc.resolve(sel.to), 1));
+  const tr = ed.state.tr.setSelection(quietSelection(ed.state, sel.to, 1));
   ed.view.dispatch(tr);
   (document.activeElement as HTMLElement | null)?.blur?.();
 }
@@ -264,6 +269,21 @@ export function EditorView() {
   const pageId = useUi((s) => s.pageId);
   const setView = useUi((s) => s.setView);
   const paper = useUi((s) => s.paper);
+  const [sheetDef, setSheetDef] = useState(() => sheetDefault());
+  useEffect(() => {
+    const f = () => setSheetDef(sheetDefault());
+    window.addEventListener("nodra-sheet-default", f);
+    return () => window.removeEventListener("nodra-sheet-default", f);
+  }, []);
+  // Seitenhöhe für die Darstellung in Seiten: Breite × 297/210
+  const sheetRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => el.style.setProperty("--page-h", `${Math.round((el.clientWidth * 297) / 210)}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const scroller = useRef<HTMLDivElement>(null);
   const docRev = useUi((s) => s.docRev);
   const page = usePage(pageId);
@@ -286,13 +306,21 @@ export function EditorView() {
     );
   }
 
+  const sheet = page.kind === "text" ? sheetOf(page, sheetDef) : { bg: "blank" as const, paged: false };
   return (
     <div className="flex h-full flex-col">
       {page.kind !== "mindmap" && <ModeBar />}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      {page.kind === "text" && <FindBar />}
+      {page.kind === "text" && <SelectionMenu />}
+      {page.kind === "text" && <ImageHost />}
       <div ref={scroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto" onPointerDown={clearNodeSelection}>
         <article
+          ref={sheetRef}
           data-testid="page-sheet"
-          className={"mx-auto max-w-3xl " + (paper ? "nodra-paper my-3 px-5 py-8 sm:my-8 sm:px-14 sm:py-12" : "px-4 py-8 sm:px-12")}
+          data-sheet={sheet.bg}
+          data-paged={sheet.paged || undefined}
+          className={"mx-auto max-w-3xl " + (paper || sheet.paged ? "nodra-paper my-3 px-5 py-8 sm:my-8 sm:px-14 sm:py-12 " : "px-4 py-8 sm:px-12 ") + sheetCss(sheet).cls}
         >
           <FolderPath folderId={page.folder_id ?? null} />
           <TitleInput key={page.id} id={page.id} title={page.title} />
@@ -304,6 +332,7 @@ export function EditorView() {
 
           <Backlinks id={page.id} />
         </article>
+      </div>
       </div>
       <StatusBar kind={page.kind} />
     </div>

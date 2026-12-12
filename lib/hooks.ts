@@ -1,5 +1,6 @@
 "use client";
 
+import { folderCmp } from "@/lib/order";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Folder, type Page, type Workspace } from "@/lib/db";
 
@@ -44,7 +45,7 @@ export function useFolders(): Folder[] | undefined {
     async () => {
       if (!active) return [];
       const list = await db.folders.where("workspace_id").equals(active.id).toArray();
-      return list.filter((f) => !f.deleted_at).sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }));
+      return list.filter((f) => !f.deleted_at).sort(folderCmp);
     },
     [active?.id],
   );
@@ -81,11 +82,23 @@ export const pageTags = (p: Page) => {
 
 export function useAllTags(): { tag: string; n: number }[] {
   const pages = usePages();
+  const extra =
+    useLiveQuery(async () => {
+      try {
+        return JSON.parse((await db.meta.get("tagList"))?.value ?? "[]") as string[];
+      } catch {
+        return [];
+      }
+    }, []) ?? [];
   const m = new Map<string, { tag: string; n: number }>();
+  for (const t of extra) m.set(t.toLowerCase(), { tag: t, n: 0 });
   for (const p of pages ?? []) for (const t of pageTags(p)) {
     const k = t.toLowerCase();
     const e = m.get(k);
-    if (e) e.n++;
+    if (e) {
+      if (!e.n) e.tag = t;
+      e.n++;
+    }
     else m.set(k, { tag: t, n: 1 });
   }
   return [...m.values()].sort((a, b) => b.n - a.n || a.tag.localeCompare(b.tag, "de"));

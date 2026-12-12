@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Check, Folder as FolderIcon, FolderInput, Home, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, FileText, Folder as FolderIcon, FolderInput, Home, Plus, Trash2 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Dialog } from "@/components/ui/Dialog";
 import { ghostBtn, iconBtn, primaryBtn } from "@/components/ui/styles";
 import {
-  createFolder, createWorkspace, deleteFolder, deleteWorkspace, descendants, emptyTrash, folderTree, moveFolder, renameFolder, renamePage,
+  createFolder, createWorkspace, deleteFolder, folderContents, moveMany, trashMany, deleteWorkspace, descendants, emptyTrash, folderTree, moveFolder, renameFolder, renamePage,
   renameWorkspace, reorderWorkspaces,
 } from "@/lib/actions";
 import { db, type Folder } from "@/lib/db";
@@ -94,8 +94,10 @@ function FolderPicker({ folders, value, onChange, exclude }: { folders: Folder[]
 export function MoveDialog() {
   const target = useUi((s) => s.dialogTarget) ?? "";
   const setDialog = useUi((s) => s.setDialog);
+  const isMany = target.startsWith("many:");
+  const [manyP, manyF] = isMany ? target.slice(5).split("|").map((x) => x.split(",").filter(Boolean)) : [[], []];
   const isFolder = target.startsWith("folder:");
-  const id = isFolder ? target.slice(7) : target;
+  const id = isFolder ? target.slice(7) : isMany ? "" : target;
   const page = usePage(isFolder ? null : id);
   const folder = useLiveQuery(async () => (isFolder ? db.folders.get(id) : undefined), [id, isFolder]);
   const { workspaces, active } = useWorkspaces();
@@ -106,11 +108,19 @@ export function MoveDialog() {
   const [dest, setDest] = useState<string | null | undefined>(undefined);
   const current = isFolder ? (folder?.parent_id ?? null) : (page?.folder_id ?? null);
   const chosen = dest === undefined ? (wsId === srcWs ? current : null) : dest;
-  const exclude = isFolder ? new Set([id, ...descendants(folders, id)]) : undefined;
-  const name = isFolder ? folder?.name : page?.title;
+  const exclude = isFolder ? new Set([id, ...descendants(folders, id)]) : isMany ? new Set((manyF ?? []).flatMap((x) => [x, ...descendants(folders, x)])) : undefined;
+  const nP = manyP?.length ?? 0;
+  const nF = manyF?.length ?? 0;
+  const name = isFolder ? folder?.name : isMany ? [nP ? `${nP} ${nP === 1 ? "Seite" : "Seiten"}` : "", nF ? `${nF} ${nF === 1 ? "Ordner" : "Ordner"}` : ""].filter(Boolean).join(" und ") : page?.title;
 
   const go = async () => {
     if (!wsId) return;
+    if (isMany) {
+      await moveMany(manyP ?? [], manyF ?? [], chosen ?? null);
+      useUi.getState().clearPick();
+      setDialog(null);
+      return;
+    }
     if (isFolder) await moveFolder(id, chosen, wsId);
     else if (page) await moveAndLeave(page.id, wsId, chosen);
     setDialog(null);
@@ -118,7 +128,7 @@ export function MoveDialog() {
 
   return (
     <Dialog
-      title={isFolder ? "Ordner verschieben" : "Seite verschieben"}
+      title={isMany ? "Auswahl verschieben" : isFolder ? "Ordner verschieben" : "Seite verschieben"}
       size="sm"
       onClose={() => setDialog(null)}
       footer={
@@ -130,8 +140,8 @@ export function MoveDialog() {
         </>
       }
     >
-      <p className="mb-3 text-sm text-muted">„{name}“ verschieben nach:</p>
-      {(workspaces?.length ?? 0) > 1 && (
+      <p className="mb-3 text-sm text-muted">{isMany ? name : `„${name}“`} verschieben nach:</p>
+      {(workspaces?.length ?? 0) > 1 && !isMany && (
         <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Workspace">
           {workspaces!.map((w) => (
             <button
@@ -162,12 +172,32 @@ export function FolderDialog() {
   const [mode, arg] = [target.slice(0, target.indexOf(":")), target.slice(target.indexOf(":") + 1)];
   const folder = useLiveQuery(async () => (mode !== "new" ? db.folders.get(arg) : undefined), [mode, arg]);
   const { active } = useWorkspaces();
-  const count = useLiveQuery(async () => {
-    if (mode !== "delete" || !folder) return null;
-    const ids = new Set([folder.id, ...descendants(await folderTree(folder.workspace_id), folder.id)]);
-    const ps = (await db.pages.where("workspace_id").equals(folder.workspace_id).toArray()).filter((p) => !p.deleted_at && p.folder_id && ids.has(p.folder_id));
-    return { pages: ps.length, folders: ids.size - 1 };
-  }, [mode, folder?.id]);
+  const [manyP, manyF] = mode === "many" ? arg.split("|").map((x) => x.split(",").filter(Boolean)) : [[], []];
+  const content = useLiveQuery(async () => {
+    if (mode === "delete" && folder) {
+      const c = await folderContents(folder.id);
+      return { folders: c.folders.map((f) => f.name), pages: c.pages.map((p) => p.title), top: [folder.name] };
+    }
+    if (mode === "many") {
+      const fs: string[] = [];
+      const ps: string[] = [];
+      const top: string[] = [];
+      for (const id of manyF ?? []) {
+        const f = await db.folders.get(id);
+        if (!f) continue;
+        top.push(f.name);
+        const c = await folderContents(id);
+        fs.push(...c.folders.map((x) => x.name));
+        ps.push(...c.pages.map((x) => x.title));
+      }
+      for (const id of manyP ?? []) {
+        const p = await db.pages.get(id);
+        if (p && !ps.includes(p.title)) ps.push(p.title);
+      }
+      return { folders: fs, pages: ps, top };
+    }
+    return null;
+  }, [mode, folder?.id, arg]);
   const [name, setName] = useState<string | null>(null);
   const value = name ?? (mode === "rename" ? (folder?.name ?? "") : "");
 
@@ -184,13 +214,17 @@ export function FolderDialog() {
       await deleteFolder(folder.id);
       if (useUi.getState().folderId === folder.id) openFolder(folder.parent_id);
     }
+    if (mode === "many") {
+      await trashMany(manyP ?? [], manyF ?? []);
+      useUi.getState().clearPick();
+    }
     setDialog(null);
   };
 
-  if (mode === "delete")
+  if (mode === "delete" || mode === "many")
     return (
       <Dialog
-        title="Ordner löschen?"
+        title={mode === "many" ? "Auswahl löschen?" : "Ordner löschen?"}
         size="sm"
         onClose={() => setDialog(null)}
         footer={
@@ -203,10 +237,27 @@ export function FolderDialog() {
         }
       >
         <p className="text-sm">
-          {folder ? `„${folder.name}“ wird gelöscht.` : "Der Ordner wird gelöscht."}
-          {count && count.pages > 0 && ` ${count.pages === 1 ? "Die Seite darin kommt" : `Die ${count.pages} Seiten darin kommen`} in den Papierkorb.`}
-          {count && count.folders > 0 && ` ${count.folders === 1 ? "Ein Unterordner wird" : `${count.folders} Unterordner werden`} mitgelöscht.`}
+          {mode === "many" ? "Die Auswahl kommt in den Papierkorb." : folder ? `„${folder.name}“ kommt in den Papierkorb.` : "Der Ordner kommt in den Papierkorb."}{" "}
+          Seiten lassen sich von dort wiederherstellen, ihr Ordner kommt dann mit.
         </p>
+        {content && (content.pages.length > 0 || content.folders.length > 0 || (mode === "many" && content.top.length > 0)) && (
+          <div className="mt-3 rounded-lg border border-line" data-testid="delete-list">
+            <p className="border-b border-line px-3 py-1.5 text-xs font-medium text-muted">
+              Geht mit: {[mode === "many" && content.top.length ? `${content.top.length} Ordner` : "", content.folders.length ? `${content.folders.length} Unterordner` : "", content.pages.length ? `${content.pages.length} ${content.pages.length === 1 ? "Seite" : "Seiten"}` : ""].filter(Boolean).join(", ")}
+            </p>
+            <ul className="max-h-48 overflow-y-auto px-3 py-1.5 text-sm">
+              {(mode === "many" ? content.top : []).map((n, i) => (
+                <li key={"t" + i} className="flex items-center gap-2 py-0.5"><FolderIcon size={14} className="shrink-0 text-accent" /> <span className="truncate">{n}</span></li>
+              ))}
+              {content.folders.map((n, i) => (
+                <li key={"f" + i} className="flex items-center gap-2 py-0.5 pl-3"><FolderIcon size={14} className="shrink-0 text-muted" /> <span className="truncate">{n}</span></li>
+              ))}
+              {content.pages.map((n, i) => (
+                <li key={"p" + i} className="flex items-center gap-2 py-0.5 pl-3 text-muted"><FileText size={14} className="shrink-0" /> <span className="truncate">{n}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Dialog>
     );
 

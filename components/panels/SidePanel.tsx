@@ -1,6 +1,9 @@
 "use client";
 
-import { History, Sparkles, X } from "lucide-react";
+import { History, ListTree, Sparkles, X } from "lucide-react";
+import { useEffect } from "react";
+import { useEditorStore } from "@/store/editor";
+import { headings, jumpTo } from "@/components/editor/textExtras";
 import { AiPanel } from "@/components/panels/AiPanel";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -34,6 +37,13 @@ export function SidePanel() {
     return (
       <Shell title="KI" icon={<Sparkles size={18} className="text-accent" />}>
         <AiPanel />
+      </Shell>
+    );
+  }
+  if (panel === "outline") {
+    return (
+      <Shell title="Gliederung" icon={<ListTree size={18} className="text-accent" />}>
+        <Outline />
       </Shell>
     );
   }
@@ -140,5 +150,39 @@ function HistoryList() {
         })}
       </ul>
     </div>
+  );
+}
+
+
+/** Überschriften der offenen Seite, antippen springt hin */
+function Outline() {
+  const editor = useEditorStore((s) => s.editor);
+  const [, force] = useState(0);
+  useEffect(() => {
+    if (!editor) return;
+    const u = () => force((x) => x + 1);
+    editor.on("update", u);
+    return () => {
+      editor.off("update", u);
+    };
+  }, [editor]);
+  if (!editor || editor.isDestroyed) return <p className="p-4 text-sm text-muted">Keine Textseite offen.</p>;
+  const hs = headings(editor.state);
+  if (!hs.length) return <p className="p-4 text-sm text-muted">Noch keine Überschriften auf dieser Seite.</p>;
+  const min = Math.min(...hs.map((h) => h.level));
+  return (
+    <nav className="scroll-thin flex-1 overflow-y-auto p-2" data-testid="outline">
+      {hs.map((h, i) => (
+        <button
+          key={i}
+          type="button"
+          onClick={() => jumpTo(editor, h.pos)}
+          style={{ paddingLeft: `${0.6 + (h.level - min) * 1.1}rem` }}
+          className={"block w-full truncate rounded-md py-1.5 pr-2 text-left text-sm hover:bg-surface2 [@media(pointer:coarse)]:py-2.5 " + (h.level === min ? "font-medium text-text" : "text-muted")}
+        >
+          {h.text}
+        </button>
+      ))}
+    </nav>
   );
 }

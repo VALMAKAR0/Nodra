@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.12.0 (V0.2 bis V0.12 gebaut, offen ist die Anpassung V0.13). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.13.0 (V0.2 bis V0.12 gebaut, dazu die Verbesserungen aus den Tests und der größte Teil der Anpassung V0.13). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 11.12.2026 (0.12.0). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Zustand siehe „Status“ unter jeder Version. Offen ist die Anpassung (V0.13). Vor weiteren Funktionen kommt die Liste der Verbesserungen aus den Tests mit Testern. Der erste Prototyp wurde verworfen.
+**Stand:** 12.12.2026 (0.13.0). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Mit 0.12.1 bis 0.13.0 kamen die Verbesserungen aus den Tests mit Testern (sechs Pakete, siehe „Verbesserungen aus den Tests“) und von V0.13 Akzentfarbe, Oberfläche und Rundungen. Offen in V0.13: Animationsstufen und Editor-Typografie. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -678,6 +678,8 @@ Noch nicht geprüft: die KI auf dem Gerät mit echtem Modell (die Testumgebung h
 
 Theme (Hell, Dunkel, System, Custom), frei wählbare Akzentfarbe mit Intensität und Sättigung, UI-Feinheiten (Rundungen, Schatten, Blur, Transparenz, Rahmen, Sidebar- und Editor-Breite, Dichte), Animationsstufen (aus, reduziert, normal, dynamisch), Editor-Typografie (Schriftart, -größe, Zeilenhöhe, maximale Breite, Absatzabstand, Code-Theme).
 
+**Status (0.13.0, 12.12.2026):** Unter Einstellungen → Erscheinung gibt es sieben Akzentfarben (Violett, Blau, Petrol, Grün, Bernstein, Rot, Graphit, jeweils mit passender Dunkel-Fassung), die Oberfläche (Standard, warm, kühl, hoher Kontrast), Rundungen (Standard, eckig, rund) und den Schalter für die Gruppennamen der Schreibleiste (Standard aus, spart Höhe). Hell/Dunkel wechselt mit einer Kreisblende vom angetippten Knopf aus (View Transitions, sonst weiches Überblenden, bei „weniger Bewegung“ im System sofort). Alles liegt im Gerät (localStorage `nodra-look`). Das weiße Blatt nimmt die gewählte Akzentfarbe mit. Offen: freie Akzentfarbe mit Regler, Schatten, Blur, Dichte, Animationsstufen und Editor-Typografie (zwei Registry-Einträge sind ersetzt, übrig sind 5).
+
 ### V1.0 — Web/PWA Release
 
 Notes, Rich Editor, Blocks, Links, Backlinks, Tags, Suche, Offline, Yjs-Grundlage, Freihand, Mindmaps, Technisches Zeichnen, Import/Export, Claude, PWA, Customization. Eine vollwertige Web-App, bevor Mobile überhaupt angefasst wird.
@@ -698,10 +700,27 @@ Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture
 
 Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellbar sein, und wo möglich passt Nodra sie automatisch an. Automatik ist Standard, jeder Wert lässt sich überschreiben und zurücksetzen. Erledigt in 0.11.2: Ecke schließen, Linien verbinden und teilen, Furnierlinie ab Kante, Kanten einzeichnen, Auswahl bei Berührung, Lasso, Spurpunkte, Zurück-Geste, Aufgaben-Bilder bearbeiten, DIN-Übersicht. Erledigt in 0.11.3: Beschriftung nach Norm, Seiten einzeln mit Markierung, Hinweise frei legen, Dübel als Umriss mit Länge und Luft. Erledigt in 0.11.4: Tags verwalten, Maße ordnen, Einführung für Zeichnen und Freihand. Erledigt in 0.12.0: Verbinder an der Fuge mit Regeln je Art, feinere Layer.
 
-**Offen:**
-- Verleimen: Striche an der Leimkante nach Norm. Wartet auf ein Foto aus der Berufsschule.
+**Offen:** nichts. Das Verleimen nach Norm ist in 0.12.4 gebaut (nach Markus' Bild und dem DIN-919-Plakat).
 
-**Als Nächstes:** die dokumentierte Liste mit Verbesserungen aus den Tests mit Testern (11.12.2026), vor allen neuen Funktionen.
+**Als Nächstes:** offen sind Animationsstufen und Editor-Typografie (V0.13), danach V1.0. Die Liste aus den Tests ist abgearbeitet (siehe unten).
+
+### Verbesserungen aus den Tests (12.12.2026, 0.12.1 bis 0.13.0)
+
+Quelle: Markus' drei Testberichte vom 11.12.2026 und das Plakat „Technisches Zeichnen fast nach DIN 919“ (Ralf Streicher). Der Plan mit allen Festlegungen liegt im Projekt als `nodra-verbesserungen-plan.md`. Gebaut in sechs Paketen, je Paket ein Eintrag in den Release-Notizen.
+
+**Paket 1, Fehler (0.12.1):** eigenes Auswahlfeld statt der Systemliste (öffnet und schließt per Tippen, Tippen daneben, Esc, Zurück-Geste); Bild abwählen wählt kein Nachbarbild mehr und springt nicht ans Ende; Freihand sperrt den Text; „Oben/Rechts wandert“ im Maß-Fenster bezieht sich auf den Punkt, der auf dem Blatt oben oder rechts liegt; Lupe zeichnet die Szene direkt (zeigt auch beim Verschieben etwas); bei Maus oder Touchpad am Tablet nur ein dünnes Fadenkreuz; größerer Block-Griff am Tablet; Strg+Z/Y im Text auch ohne Fokus, Strg+C/X/V und Entf in Freihand. „Winkel 276“ war kein Rechenfehler (es stand 270 da), die Winkelangabe folgt jetzt dem Blatt.
+
+**Paket 2, Zeichnen bearbeiten (0.12.2):** Ein Teil ist eine zusammenhängende Kontur (ohne Hilfs-, Mittel- und Zweipunktlinien) oder eine selbst zusammengefügte Gruppe. Ziehen an einem ausgewählten Element verschiebt das ganze Teil samt Maßen (beide Enden am Teil; ein Ende am Teil zieht das Maß mit), Schraffur, Verbindern, Positionen, Faser, Hinweisen, Oberflächen- und Leimzeichen; Doppeltippen wählt das Teil. Lage per Koordinaten (X/Y ab Rahmen links unten) mit Bezugspunkt aus neun Rasterpunkten oder benannten Punkten (A, B …, auf dem Blatt angezeigt). Linien-Fenster: X/Y-Länge, Winkel 0° waagrecht bis 180°, „Fest bleibt Punkt A/Mitte/Punkt B“. Kreuzungen teilen Linien (Standard an, außer Maß-, Mittel-, Zweipunkt- und Hilfslinien, abschaltbar, „Alle Kreuzungen teilen“ für alte Blätter). Werkzeug „Stück löschen“ entfernt das Stück zwischen zwei Kreuzungen. Vereinigen, Ausschneiden (das zuletzt gezeichnete Teil schneidet aus den unteren) und Schnittmenge über `polygon-clipping` (MIT). Nut einfräsen (Breite, Tiefe, an Tippstelle). Lücke: kürzt ein Teil auf einen Rest von 6 mm auf dem Blatt (einstellbar), Maße darüber behalten die echte Länge als Text. Maßstab umrechnen (×/÷ 2, 10, 100 oder eigener Faktor) mit Vorschau, skaliert Geometrie, Verbinder und Werkstoffdicken, das Schriftfeld folgt. Linienart nachträglich änderbar. Eigenschaften-Fenster verschiebbar (merkt sich die Lage, Doppelklick setzt zurück). Lupe: Lage, Abstand, Vergrößerung, Größe.
+
+**Paket 3, Zeichnen am Tablet (0.12.3):** Werkzeugleisten oben, links oder rechts (Ansicht im Verhalten-Menü). Kategorie wechseln wählt ihr erstes Werkzeug. Schriftfeld „Berufsschule“ mit zwei Zeilen (oben Benennung, Werkstoff/Bezeichnung, Nr.; unten Maßstab, Geprüft, Datum, Gezeichnet, Klasse) oder ISO 7200. Neues Blatt öffnet die Grundeinstellungen (Format, Maßstab, Norm, Liniengruppe, Schriftfeld, Spurpunkte, Raster, „Als Standard merken“). Aufgabe neben der Zeichnung statt darüber, Breite ziehbar, Bild mit Zoom (zwei Finger, Rad, Knöpfe, Doppeltippen) und Vollbild. Strg+C/X/V in der Mindmap.
+
+**Paket 4, Norm (0.12.4):** nach dem Plakat abgeglichen, Zeichen selbst gezeichnet (keine Grafiken kopiert). Leimzeichen vollfugig (vier leicht freihändige Striche quer zur Fuge, 0,9 mm Abstand) und teilfugig (Striche alle 0,8 mm über die Strecke), Hinweislinie mit Klebstoff (Standard PVAC). Schnittverlauf mit Pfeilen in Blickrichtung auf den breiten Enden, Buchstaben aufrecht hinter den Enden. Faserzeichen: drei Striche mit längerem mittlerem (Standard), Doppelpfeil, Pfeil, Kreuz; Stab- und Stäbchensperrholz mit einfachem Pfeil längs und Kreuz quer. Beschläge vereinfacht mit Hinweis: Topfscharnier aufliegend und eingeschlagen (Ø35), Knopf, Bügelgriff, Griffleiste, Schloss. Detail: Kreis mit Buchstabe (Z, Y, X …) in der Ansicht, eine vergrößerte Kopie (Faktor wählbar, Maße zeigen die echten Werte) mit Titel „Einzelheit Z M r:1“. Bewusst weggelassen: Zylinderband mit Kröpfung (dafür fehlt eine Vorlage mit Maßen), weitere Schloss- und Bandarten.
+
+**Paket 5, Schreiben (0.12.5):** Überschrift nur für die Zeile mit dem Cursor (Absätze mit Umschalt+Enter werden dort geteilt). Tab/Umschalt+Tab rückt Absätze und Überschriften ein (in Listen: Ebene). Tastenkürzel selbst belegen (Einstellungen → Tasten, Konflikte rot, „Alle zurücksetzen“, liegt in `nodra-keys`); Standard F6/F7/F8 Überschrift 1 bis 3, F2 markieren, F9 Aufzählung, F4 Inhaltsverzeichnis, Strg+F Suchen. Kürzel im Text `/b Text /b` (b, i, u, s, m markiert, c Code). Nummerierung 1, a, A, i, I. Inhaltsverzeichnis als Block (nummeriert, Antippen springt), Gliederung als Seitenleiste. Suchen in der Seite mit Trefferliste. Trennlinie anklickbar, 1 bis 5 px, 25 bis 100 %. Blattvorlage je Seite und als Standard: leer, liniert, kariert, gepunktet, dazu „In Seiten (DIN A4)“. Senkrechtes Menü zum markierten Text (Rechtsklick mit Maus, am Tablet nach dem Markieren; die Leiste des Android-Systems lässt sich in der WebView nicht ganz abschalten). Bilder: Anfasser unten rechts, frei ziehen, rastet bei 25, 33, 50, 66, 75 und 100 % ein; links, mittig, rechts, Textumfluss; Doppeltippen öffnet das Vollbild mit Zoom. „Ausfüllen“: Stift (vier Farben, drei Stärken), Textfelder und Löschen auf eigener Ebene (`ann` im Bildknoten), das Bild bleibt unverändert, PDF und HTML zeigen beides. „Blatt erkennen“: eigene Erkennung ohne Bibliothek (Otsu-Schwelle, größte helle Fläche, Hülle, Viereck), statt OpenCV.js mit 8 MB Download; die vier Ecken lassen sich danach von Hand nachziehen.
+
+**Paket 6, Organisation und Aussehen (0.13.0):** Seitenleiste sortiert nach eigener Reihenfolge (Standard), Name, Änderung, Neueste oder Art. Ordner lassen sich ziehen: auf einen Ordner legt hinein, oberes Drittel (Seitenleiste) bzw. linkes Viertel (Bibliothek) sortiert davor; Ordner haben dafür ein Feld `order`. Bibliothek: eigene Reihenfolge per Ziehen, „Auswählen“ für Seiten und Ordner, gesammelt verschieben oder löschen. Ordner löschen listet vorher Unterordner und Seiten. Gelöschte Ordner sind jetzt nur markiert, Seiten behalten im Papierkorb ihren Ordner, Wiederherstellen holt die Ordnerkette zurück. Der Papierkorb leert sich beim Start nach 30 Tagen (7, 14, 90, nie; Einstellungen → Daten), jede Seite zeigt die Resttage. Anhänge aufräumen zeigt vorher die Liste mit Vorschau, Größe und Herkunft (neue Anhänge merken sich ihre Seite); wischen nach links löscht, nach rechts behält. Tags verwalten neu gestaltet, mit „Neuer Tag“ samt Farbe (auch ohne Seite, Liste in `meta.tagList`). Aussehen siehe V0.13.
+
+**Nicht auf einem echten Gerät geprüft:** Lupe und Fadenkreuz am Tablet mit Stift, Wischen beim Aufräumen, senkrechtes Menü neben der Android-Auswahlleiste, die Blatterkennung mit echten Fotos (geprüft mit einem nachgebauten Foto), die Kreisblende im Android-WebView.
 
 ### Entscheidungen bisher
 
@@ -747,14 +766,12 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 
 ---
 
-### Anhang A — Feature-Registry (Stand 0.12.0)
+### Anhang A — Feature-Registry (Stand 0.13.0)
 
 Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Diese Tabelle ist ein Abzug davon. Jeder Eintrag erscheint in der Shell als Popup: Titel, Beschreibung, Version.
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Akzentfarbe | Eine eigene Akzentfarbe für die ganze Oberfläche festlegen. | V0.13 |
-| UI-Feinheiten | Rundungen, Schatten, Blur, Transparenz und Dichte der Oberfläche anpassen. | V0.13 |
 | Animationen | Die Animationsstufe von aus bis dynamisch einstellen. | V0.13 |
 | Editor-Typografie | Schriftart, Größe, Zeilenhöhe und Textbreite im Editor anpassen. | V0.13 |
 | Cloud-Sync | Notizen geräteübergreifend synchronisieren. Lokal bleibt immer die Grundlage. | später |

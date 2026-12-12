@@ -296,9 +296,9 @@ export function BlockHandle({ editor, wrap }: Props) {
             setMenu({ left: r.left, top: r.bottom + 6 });
           }
         }}
-        className="absolute left-0 z-10 flex h-8 w-8 touch-none select-none items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text focus-visible:bg-surface2 sm:-left-11 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:sm:-left-[2.75rem] cursor-grab active:cursor-grabbing"
+        className="absolute left-0 z-10 flex h-8 w-8 touch-none select-none items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text focus-visible:bg-surface2 sm:-left-11 [@media(pointer:coarse)]:h-12 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:rounded-lg [@media(pointer:coarse)]:border [@media(pointer:coarse)]:border-line [@media(pointer:coarse)]:bg-surface [@media(pointer:coarse)]:sm:-left-[3.25rem] cursor-grab active:cursor-grabbing before:absolute before:-inset-2 before:content-['']"
       >
-        <GripVertical size={17} />
+        <GripVertical size={19} />
       </button>
       {ghost && (
         <div

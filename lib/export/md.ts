@@ -101,6 +101,11 @@ async function block(n: TNode, c: Ctx): Promise<string> {
       return `![Freihand](${svgUrl(freehandSvg(n.attrs.data).svg)})`;
     case "mindmap":
       return `![Mindmap](${svgUrl(mindmapSvg(n.attrs.data, c.titleOf, c.title).svg)})`;
+    case "toc": {
+      const hs = c.heads ?? [];
+      const min = hs.length ? Math.min(...hs.map((h) => h.level)) : 1;
+      return hs.length ? "**Inhalt**\n\n" + hs.map((h) => `${"  ".repeat(h.level - min)}- ${h.text}`).join("\n") : "";
+    }
     default:
       return blocks(n.content, c);
   }

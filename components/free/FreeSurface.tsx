@@ -6,6 +6,9 @@ import { useFree } from "@/components/free/store";
 import { bgSvg, strokePath, shapeSvg } from "@/lib/free/render";
 import { FREE_W, fid, itemBox, itemPoints, moveItem, type FreeDoc, type FreeItem, type Shape, type Stroke } from "@/lib/free/types";
 
+/** Zwischenablage für Freihand-Striche (zwischen Flächen) */
+let freeClip: FreeItem[] | null = null;
+
 // Freihand-Fläche: Stift, Marker, Radierer (ganze Striche), Lasso zum Verschieben, Formen. Maus, Stift und Finger über Pointer Events.
 
 type Box = [number, number, number, number];
@@ -130,8 +133,24 @@ export function FreeSurface({ id, doc, onChange, editable, className }: { id: st
       clearSel: () => setSel([]),
       delSel,
       hasSel: sel.length > 0,
+      copy: (cut) => {
+        const items = curRef.current.items.filter((i) => sel.includes(i.id));
+        if (!items.length) return;
+        freeClip = JSON.parse(JSON.stringify(items)) as FreeItem[];
+        if (cut) {
+          commit({ ...curRef.current, items: curRef.current.items.filter((i) => !sel.includes(i.id)) });
+          setSel([]);
+        }
+      },
+      paste: () => {
+        if (!freeClip?.length) return;
+        const copies = freeClip.map((i) => ({ ...moveItem(i, 16, 16), id: fid() }));
+        freeClip = copies;
+        commit({ ...curRef.current, items: [...curRef.current.items, ...copies] });
+        setSel(copies.map((c) => c.id));
+      },
     });
-  }, [id, undo, redo, commit, delSel, sel.length]);
+  }, [id, undo, redo, commit, delSel, sel]);
   useEffect(() => {
     const a = useFree.getState().api;
     if (editable && (!a || a.id === id)) publish();

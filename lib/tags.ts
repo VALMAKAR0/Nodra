@@ -84,6 +84,8 @@ export async function renameTag(workspaceId: string, from: string, to: string) {
     }
     if (hit) n++;
   }
+  const list = await tagList();
+  if (list.some((t) => same(t, from))) await saveList([...list.filter((t) => !same(t, from) && !same(t, neu)), neu]);
   const colors = await tagColors();
   const c = Object.entries(colors).find(([k]) => same(k, from))?.[1];
   if (c) {
@@ -112,7 +114,29 @@ export async function deleteTag(workspaceId: string, tag: string) {
   }
   const colors = await tagColors();
   await saveColors(Object.fromEntries(Object.entries(colors).filter(([k]) => !same(k, tag))));
+  await saveList((await tagList()).filter((t) => !same(t, tag)));
   return n;
+}
+
+/** Selbst angelegte Tags, auch ohne Seite */
+export async function tagList(): Promise<string[]> {
+  try {
+    return JSON.parse((await db.meta.get("tagList"))?.value ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+}
+
+const saveList = (l: string[]) => db.meta.put({ key: "tagList", value: JSON.stringify(l) });
+
+/** Tag anlegen, ohne ihn schon einer Seite zu geben */
+export async function createTag(tag: string, color: string | null) {
+  const t = cleanTag(tag);
+  if (!validTag(t)) return false;
+  const l = await tagList();
+  if (!l.some((x) => same(x, t))) await saveList([...l, t]);
+  if (color) await setTagColor(t, color);
+  return true;
 }
 
 export async function tagColors(): Promise<Record<string, string>> {

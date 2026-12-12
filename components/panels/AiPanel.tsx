@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/Select";
 import { useEffect, useRef, useState } from "react";
 import { BookOpenCheck, Check, ClipboardCopy, ClipboardPaste, ExternalLink, KeyRound, Languages, Layers, ListChecks, Loader2, MessageCircleQuestion, Network, Send, Settings, Sparkles, SpellCheck, Square, Tags, Wand2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -151,13 +152,13 @@ export function AiPanel() {
     <>
       <div className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto p-4" data-testid="ai-panel">
         <div className="flex items-center gap-2">
-          <select aria-label="Weg der KI" data-testid="ai-provider" value={cfg.provider} onChange={(e) => update({ provider: e.target.value as Provider })} className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-sm [@media(pointer:coarse)]:h-11">
+          <Select aria-label="Weg der KI" data-testid="ai-provider" value={cfg.provider} onChange={(e) => update({ provider: e.target.value as Provider })} className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-sm [@media(pointer:coarse)]:h-11">
             {PROVIDERS.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>
             ))}
-          </select>
+          </Select>
           <button type="button" aria-label="KI-Einstellungen" title="KI-Einstellungen" className={ghostBtn + " !px-2.5"} onClick={() => openKi()}>
             <Settings size={16} />
           </button>

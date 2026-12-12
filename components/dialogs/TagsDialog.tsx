@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDownAZ, ArrowDownWideNarrow, Check, Merge, Pencil, Search, Trash2, X } from "lucide-react";
+import { ArrowDownAZ, ArrowDownWideNarrow, Check, Hash, Merge, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { ghostBtn, iconBtn } from "@/components/ui/styles";
 import { tagStyle, useAllTags, useTagColors, useWorkspaces } from "@/lib/hooks";
-import { TAG_COLORS, cleanTag, colorOf, deleteTag, renameTag, setTagColor, validTag } from "@/lib/tags";
+import { TAG_COLORS, cleanTag, colorOf, createTag, deleteTag, renameTag, setTagColor, validTag } from "@/lib/tags";
 import { useUi } from "@/store/ui";
 
 type Edit = { tag: string; kind: "rename" | "color" | "delete"; val: string };
@@ -27,6 +27,11 @@ export function TagsDialog() {
   const [edit, setEdit] = useState<Edit | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [neu, setNeu] = useState("");
+  const [neuColor, setNeuColor] = useState<string | null>(null);
+  const neuClean = cleanTag(neu);
+  const neuBad = neuClean !== "" && !validTag(neuClean);
+  const neuDup = neuClean !== "" && tags.some((t) => t.tag.toLowerCase() === neuClean.toLowerCase());
 
   const list = useMemo(() => {
     const f = q.trim().replace(/^#/, "").toLowerCase();
@@ -60,6 +65,46 @@ export function TagsDialog() {
 
   return (
     <Dialog title="Tags verwalten" onClose={() => setDialog(null)} footer={<button type="button" className={ghostBtn} onClick={() => setDialog(null)}>Fertig</button>}>
+      <form
+        className="mb-4 rounded-xl border border-line bg-surface2/60 p-3"
+        data-testid="tag-new"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!neuClean || neuBad || neuDup) return;
+          void createTag(neuClean, neuColor).then(() => {
+            setNote(`#${neuClean} angelegt. Unter dem Seitentitel lässt er sich jetzt auswählen.`);
+            setNeu("");
+            setNeuColor(null);
+          });
+        }}
+      >
+        <p className="mb-2 text-xs font-medium text-muted">Neuer Tag</p>
+        <div className="flex items-center gap-2">
+          <label className="flex h-9 flex-1 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent [@media(pointer:coarse)]:h-11">
+            <Hash size={14} className="text-muted" />
+            <input value={neu} onChange={(e) => setNeu(e.target.value)} placeholder="zum Beispiel lernfeld-6" aria-label="Name des neuen Tags" data-testid="tag-new-input" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          </label>
+          <button type="submit" disabled={!neuClean || neuBad || neuDup} data-testid="tag-new-ok" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-accent-contrast disabled:opacity-40 [@media(pointer:coarse)]:h-11">
+            <Plus size={15} /> Anlegen
+          </button>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {TAG_COLORS.map((col) => (
+            <button
+              key={col}
+              type="button"
+              aria-label={`Farbe ${col} für neuen Tag`}
+              aria-pressed={neuColor === col}
+              onClick={() => setNeuColor(neuColor === col ? null : col)}
+              className="flex h-6 w-6 items-center justify-center rounded-full ring-offset-2 ring-offset-surface aria-pressed:ring-2 aria-pressed:ring-text [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8"
+              style={{ background: col }}
+            >
+              {neuColor === col && <Check size={12} className="text-white" />}
+            </button>
+          ))}
+          {(neuBad || neuDup) && <span className="ml-1 text-xs text-danger">{neuDup ? "Gibt es schon." : "Nur Buchstaben, Zahlen, - und _, vorne ein Buchstabe."}</span>}
+        </div>
+      </form>
       <div className="flex items-center gap-2">
         <label className="flex h-9 flex-1 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent [@media(pointer:coarse)]:h-11">
           <Search size={15} className="text-muted" />
@@ -77,12 +122,12 @@ export function TagsDialog() {
       </div>
       {note && <p className="mt-2 text-xs text-muted" role="status">{note}</p>}
 
-      <ul className="mt-3 divide-y divide-line" data-testid="tags-list">
+      <ul className="mt-3 flex flex-col gap-1.5" data-testid="tags-list">
         {list.map((t) => {
           const c = colorOf(colors, t.tag);
           const open = edit?.tag === t.tag ? edit : null;
           return (
-            <li key={t.tag} className="py-2" data-tag={t.tag}>
+            <li key={t.tag} className="rounded-lg border border-line bg-surface py-1.5 pl-1 pr-1.5" style={{ borderLeft: `3px solid ${c ?? "var(--line)"}` }} data-tag={t.tag}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -105,7 +150,7 @@ export function TagsDialog() {
                 >
                   #{t.tag}
                 </button>
-                <span className="shrink-0 text-xs tabular-nums text-muted">{t.n === 1 ? "1 Seite" : `${t.n} Seiten`}</span>
+                <span className="shrink-0 text-xs tabular-nums text-muted">{t.n === 0 ? "noch keine Seite" : t.n === 1 ? "1 Seite" : `${t.n} Seiten`}</span>
                 <button type="button" aria-label={`#${t.tag} umbenennen`} title="Umbenennen oder zusammenführen" className={iconBtn} onClick={() => setEdit(open?.kind === "rename" ? null : { tag: t.tag, kind: "rename", val: t.tag })}>
                   <Pencil size={15} />
                 </button>

@@ -499,6 +499,9 @@ export function clusterAt(doc: DrawingDoc, p: P, scale: number): Set<string> {
     });
   }
   for (const i of inC) out.add(ents[i]!.id);
+  // zusammengefügte Objekte gehören ganz dazu
+  const gs = new Set(ents.filter((e) => out.has(e.id) && e.g).map((e) => e.g));
+  if (gs.size) for (const e of doc.ents) if (e.g && gs.has(e.g) && isGeo(e)) out.add(e.id);
   return out;
 }
 

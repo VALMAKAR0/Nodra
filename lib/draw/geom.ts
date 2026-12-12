@@ -209,6 +209,12 @@ export function keyPoints(e: Ent): P[] {
       return [e.a, e.b];
     case "surf":
       return [e.p];
+    case "glue":
+      return [e.a, e.b, e.at];
+    case "hw":
+      return [e.p];
+    case "detail":
+      return [e.c, [e.c[0] - e.r, e.c[1] - e.r], [e.c[0] + e.r, e.c[1] + e.r]];
   }
 }
 
@@ -267,6 +273,18 @@ export function mapEnt(e: Ent, f: (p: P) => P, angF: (a: number) => number, mirr
       const q = f(e.p);
       const t = f([e.p[0] + Math.cos(e.ang), e.p[1] + Math.sin(e.ang)]);
       return { ...e, p: q, ang: Math.atan2(t[1] - q[1], t[0] - q[0]) };
+    }
+    case "glue":
+      return { ...e, a: f(e.a), b: f(e.b), at: f(e.at), ...(e.lp ? { lp: f(e.lp) } : {}) };
+    case "hw": {
+      const q = f(e.p);
+      const t = f([e.p[0] + Math.cos(e.ang), e.p[1] + Math.sin(e.ang)]);
+      return { ...e, p: q, ang: Math.atan2(t[1] - q[1], t[0] - q[0]), ...(mirror ? { flip: !e.flip } : {}), ...(e.lp ? { lp: f(e.lp) } : {}) };
+    }
+    case "detail": {
+      const c = f(e.c);
+      const q = f([e.c[0] + e.r, e.c[1]]);
+      return { ...e, c, r: Math.hypot(q[0] - c[0], q[1] - c[1]) };
     }
   }
 }

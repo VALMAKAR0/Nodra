@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { add, angOf, boxOfPts, dist, entBox, inLoops, inPoly, polyArea, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
+import { add, angOf, boxOfPts, dist, entBox, inLoops, inPoly, mapEnt, polyArea, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
 import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
 import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
@@ -8,14 +8,18 @@ import { healCorners, normalizeLines } from "@/lib/draw/topo";
 import { arrangeDims, autoPlace } from "@/lib/draw/place";
 import { DOWEL_KINDS, FAST_DEFAULT, fastLabel, matHatch, panelFrame, roundThick } from "@/lib/draw/material";
 import { findJoint, JOINT_KINDS, planJoint } from "@/lib/draw/joint";
-import { eid, isGeo, newSheet, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
+import { areaToPolys as areaPolys, attachments, boolParts, detailCopy, gapCut, grooveRect, inArea, moveWith, partArea, partOf, selParts, type BoolOp } from "@/lib/draw/part";
+import { segDist as segDistP } from "@/lib/draw/geom";
+import pc from "polygon-clipping";
+import { eid, isGeo, newSheet, type HwKind, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
 
 export type ToolId =
   | "select" | "line" | "poly" | "rect" | "circle" | "arc" | "text"
   | "dim" | "dimd" | "dimr" | "dima"
   | "move" | "copy" | "rotate" | "mirror" | "scale" | "trim" | "extend" | "offset" | "fillet" | "chamfer" | "array" | "erase"
   | "xline" | "cmark" | "sect" | "hatch" | "leader" | "measure" | "mat" | "vlabel"
-  | "pos" | "fast" | "grain" | "dimpart" | "dimrow" | "surf";
+  | "pos" | "fast" | "grain" | "dimpart" | "dimrow" | "surf"
+  | "piece" | "gap" | "groove" | "glue" | "hw" | "detail";
 
 export const NEEDS_SEL: ToolId[] = ["move", "copy", "rotate", "mirror", "scale", "array"];
 
@@ -52,6 +56,22 @@ export type Opts = {
   fastAt: "mitte" | "tipp";
   /** Schraube von der anderen Seite */
   fastFlip: boolean;
+  /** Unterbrechung: Teil kürzen und Lücke auf dem Blatt (mm) */
+  gapShorten: boolean;
+  gapPaper: number;
+  /** Nut: Breite, Tiefe (mm), mittig an der Kante oder an der Tippstelle */
+  grooveW: number;
+  grooveD: number;
+  grooveAt: "mitte" | "tipp";
+  /** Verklebung: ganze Fuge oder Teilstrecke, Klebstoff */
+  glueKind: "voll" | "teil";
+  glueText: string;
+  /** Beschlag */
+  hwKind: HwKind;
+  /** Faserzeichen */
+  grainStyle: "faser" | "doppel" | "pfeil" | "kreuz";
+  /** Einzelheit: Vergrößerung gegenüber dem Blatt */
+  detailK: number;
 };
 
 export type View = { z: number; x: number; y: number };
@@ -73,9 +93,19 @@ export type Behave = {
   trackMs: number;
   /** neue Maße (Teil bemaßen, Maßkette) in freie Reihen legen */
   dimAuto: boolean;
+  /** Linien an Kreuzungen teilen (nicht Maß-, Mittel- und Hilfslinien) */
+  cross: boolean;
+  /** Ziehen an einer Kante bewegt das ganze Teil mit allem, was daran hängt */
+  dragPart: boolean;
+  /** Lupe beim Zeichnen mit dem Finger: an/aus, Vergrößerung, Größe (px), Lage zum Finger, Abstand (px) */
+  loupe: boolean;
+  loupeMag: number;
+  loupeSize: number;
+  loupePos: "oben" | "links" | "rechts" | "unten";
+  loupeDist: number;
 };
 
-export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450, dimAuto: true });
+export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450, dimAuto: true, cross: true, dragPart: true, loupe: true, loupeMag: 3, loupeSize: 124, loupePos: "oben", loupeDist: 70 });
 
 const loadJson = <T extends object>(key: string, base: T): T => {
   try {
@@ -92,6 +122,9 @@ const saveJson = (key: string, v: unknown) => {
 };
 
 type PickRef = { id: string; q: P };
+
+/** ab 0.12.2: „Auf Linie“ ist Standard (vorher aus) */
+const migrateSnap = (sn: SnapSettings): SnapSettings => (sn.v === 2 ? sn : { ...sn, near: true, v: 2 });
 
 export type DrawState = {
   doc: DrawingDoc;
@@ -117,6 +150,8 @@ export type DrawState = {
   place: boolean;
   /** Hervorhebung beim Ändern einer Zahl: betroffene Kanten (Modell-mm) */
   hl: Highlight | null;
+  /** gewählter Bezugspunkt im Lage-Feld (grüner Ring auf dem Blatt) */
+  refP: P | null;
   /** gerade getippte Zahlen in der unteren Leiste (Vorschau) */
   typed: Record<string, number> | null;
   chain: { o: P; k: "h" | "v" } | null;
@@ -158,6 +193,16 @@ const initialOpts = (): Opts => ({
   fastAuto: true,
   fastAt: "mitte",
   fastFlip: false,
+  gapShorten: true,
+  gapPaper: 6,
+  grooveW: 8,
+  grooveD: 10,
+  grooveAt: "tipp",
+  glueKind: "voll",
+  glueText: "PVAC",
+  hwKind: "topf_a",
+  grainStyle: "faser",
+  detailK: 5,
 });
 
 export type Highlight = { segs: [P, P][]; pts?: P[]; circles?: { c: P; r: number }[] };
@@ -193,6 +238,19 @@ type Actions = {
   finish: (close?: boolean) => void;
   deleteSel: () => void;
   flash: (msg: string, ms?: number, info?: boolean) => void;
+  /** ganzes Teil (Kontur, Gruppe und Anhänge) auswählen */
+  selectPart: (id: string) => void;
+  /** Auswahl zu einem Objekt zusammenfügen bzw. lösen */
+  groupSel: () => void;
+  ungroupSel: () => void;
+  /** Flächen verknüpfen */
+  boolSel: (op: BoolOp) => void;
+  /** Auswahl so verschieben, dass der Bezugspunkt bei x/y liegt */
+  moveSelTo: (from: P, to: P) => void;
+  /** Maßstab umrechnen: Zeichnung um k vergrößern, Maßstab um k verkleinern (Blatt bleibt gleich) */
+  rescale: (k: number) => void;
+  /** alle Kreuzungen auf dem Blatt teilen */
+  crossAll: () => void;
 };
 
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
@@ -208,7 +266,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   picks: [],
   phase: "run",
   opts: initialOpts(),
-  snap: typeof window === "undefined" ? defaultSnap() : loadJson("nodra-draw-snap", defaultSnap()),
+  snap: typeof window === "undefined" ? defaultSnap() : migrateSnap(loadJson("nodra-draw-snap", defaultSnap())),
   beh: typeof window === "undefined" ? defaultBehave() : loadJson("nodra-draw-beh", defaultBehave()),
   grid: 0,
   view: { z: 2, x: 0, y: 0 },
@@ -219,6 +277,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   fastDraft: false,
   place: false,
   hl: null,
+  refP: null,
   typed: null,
   chain: null,
   cursor: null,
@@ -270,7 +329,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const sheets = get().book().sheets;
     const cur = sheets[s.active]!;
     const base: DrawingDoc = dup ? { ...cur, ents: cur.ents.map((e) => ({ ...e, id: eid() })) } : { ...cur, ents: [] };
-    const ns = newSheet({ ...base, sheet: { ...base.sheet, fields: { ...base.sheet.fields, sheet: "" } } }, dup ? `${cur.name} (Kopie)` : `Blatt ${sheets.length + 1}`);
+    const ns = newSheet({ ...base, sheet: { ...base.sheet, fields: { ...base.sheet.fields, sheet: "" }, ...(dup ? {} : { picked: false }) } }, dup ? `${cur.name} (Kopie)` : `Blatt ${sheets.length + 1}`);
     const all = [...sheets.slice(0, s.active + 1), ns, ...sheets.slice(s.active + 1)];
     set({ sheets: all, active: s.active + 1, hist: { ...s.hist, [cur.id]: { past: s.past, future: s.future } }, doc: ns, past: [], future: [], sel: [], pts: [], picks: [], chain: null, rev: s.rev + 1 });
     window.dispatchEvent(new Event("nodra-draw-fit"));
@@ -429,7 +488,111 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   },
   numeric: (v) => runNumeric(get, set, v),
   click: (p, raw, tol) => runClick(get, set, p, raw, tol),
+  selectPart: (id) => {
+    const s = get();
+    const ids = partOf(s.doc, id);
+    const att = attachments(s.doc, ids, scaleOf(s));
+    set({ sel: [...ids, ...att.full] });
+  },
+  groupSel: () => {
+    const s = get();
+    if (s.sel.length < 2) return get().flash("Mindestens zwei Objekte wählen.");
+    const g = eid();
+    const sel = new Set(s.sel);
+    get().commit({ ...s.doc, ents: s.doc.ents.map((e) => (sel.has(e.id) ? { ...e, g } : e)) });
+    get().flash("Zu einem Objekt zusammengefügt", 2500, true);
+  },
+  ungroupSel: () => {
+    const s = get();
+    const sel = new Set(s.sel);
+    get().commit({
+      ...s.doc,
+      ents: s.doc.ents.map((e) => {
+        if (!sel.has(e.id) || !e.g) return e;
+        const { g: _g, ...rest } = e;
+        return rest as Ent;
+      }),
+    });
+  },
+  boolSel: (op) => {
+    const s = get();
+    const parts = selParts(s.doc, s.sel);
+    const r = boolParts(s.doc, parts, op, scaleOf(s));
+    if (r.msg) return get().flash(r.msg);
+    get().change(r.add, r.remove, r.add.map((e) => e.id));
+  },
+  moveSelTo: (from, to) => {
+    const s = get();
+    const d = sub(to, from);
+    if (Math.hypot(d[0], d[1]) < 1e-12 || !s.sel.length) return;
+    get().update(moveWith(s.doc, new Set(s.sel), d, scaleOf(s)));
+  },
+  rescale: (k) => {
+    const s = get();
+    if (!(k > 0) || Math.abs(k - 1) < 1e-12) return;
+    const sh = s.doc.sheet;
+    const ratio = sh.scale[0] / sh.scale[1] / k;
+    const scale: [number, number] = ratio >= 1 ? [Math.round(ratio * 1000) / 1000, 1] : [1, Math.round((1 / ratio) * 1000) / 1000];
+    const ents = s.doc.ents.map((e) => rescaleEnt(e, k));
+    get().commit({ ...s.doc, sheet: { ...sh, scale }, ents });
+    get().flash(`Maßstab jetzt ${fmtScale(scale)}. Auf dem Blatt bleibt alles gleich, die Maße sind ${k > 1 ? "größer" : "kleiner"}.`, 4500, true);
+  },
+  crossAll: () => {
+    const s = get();
+    const lines = s.doc.ents.filter((e) => e.t === "line");
+    if (!lines.length) return;
+    const n0 = lines.length;
+    const empty = { ...s.doc, ents: s.doc.ents.filter((e) => e.t !== "line") };
+    const d = normalizeLines(empty, s.doc, { join: false, split: true, cross: true });
+    const n1 = d.ents.filter((e) => e.t === "line").length;
+    if (n1 === n0) return get().flash("Keine Kreuzungen zum Teilen gefunden.", 2500, true);
+    set({ doc: d, past: [...s.past.slice(-199), s.doc], future: [], rev: s.rev + 1 });
+    get().flash(`${n1 - n0} ${n1 - n0 === 1 ? "Teilung" : "Teilungen"} an Kreuzungen`, 2500, true);
+  },
 }));
+
+const fmtN = (v: number) => String(Math.round(v * 100) / 100).replace(".", ",");
+
+/** nächstes Kantenobjekt (auch wenn innen in die Fläche getippt wurde) */
+function nearestGeo(doc: DrawingDoc, q: P, tol: number): Ent | null {
+  const h = hitTest(doc, q, tol, isGeo);
+  if (h) return h;
+  let best: Ent | null = null;
+  let bd = Infinity;
+  for (const e of doc.ents) {
+    if (!isGeo(e) || e.lt === "hilfs" || e.lt === "mittel") continue;
+    const b = entBox(e);
+    if (q[0] < b[0] - 1e3 || q[0] > b[2] + 1e3) continue;
+    const pts: P[] = e.t === "line" ? [e.a, e.b] : e.t === "poly" ? [...e.pts, ...(e.closed ? [e.pts[0]!] : [])] : [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const d = segDistP(q, pts[i]!, pts[i + 1]!);
+      if (d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+  }
+  return best;
+}
+
+const fmtScale = (sc: [number, number]) => `${String(sc[0]).replace(".", ",")}:${String(sc[1]).replace(".", ",")}`;
+
+/** Zeichnung um k vergrößern: Punkte, Radien, Maße von Verbindern und Plattendicken; Blattgrößen (Schrift, Schraffurabstand) bleiben */
+function rescaleEnt(e: Ent, k: number): Ent {
+  const f = (p: P): P => [p[0] * k, p[1] * k];
+  const m = mapEnt(e, f, (a) => a, false);
+  switch (m.t) {
+    case "circle":
+    case "arc":
+      return { ...m, r: m.r * k };
+    case "fast":
+      return { ...m, L: m.L * k, ...(m.d ? { d: m.d * k } : {}), ...(m.depth ? { depth: m.depth * k } : {}), ...(m.sp ? { sp: m.sp * k } : {}), ...(m.luft ? { luft: m.luft * k } : {}) };
+    case "hatch":
+      return m.mat?.thick ? { ...m, mat: { ...m.mat, thick: Math.round(m.mat.thick * k * 100) / 100 } } : m;
+    default:
+      return m;
+  }
+}
 
 type G = () => DrawState & Actions;
 type S = (p: Partial<DrawState>) => void;
@@ -856,7 +1019,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
     case "grain":
       if (!s.pts.length) return set({ pts: [p] });
       if (dist(p, s.pts[0]!) < 1e-6) return;
-      get().change([{ id: eid(), t: "grain", a: s.pts[0]!, b: p, face: o.grainFace }]);
+      get().change([{ id: eid(), t: "grain", a: s.pts[0]!, b: p, face: o.grainFace, style: o.grainStyle }]);
       set({ pts: [] });
       return;
     case "dimpart": {
@@ -964,7 +1127,10 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
         const d = sub(p, s.pts[0]!);
         const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
         if (s.tool === "move") {
-          get().update(ents.map((e) => translate(e, d)));
+          // ganzes Teil mit Maßen und Angaben, wie beim Ziehen
+          const ids = new Set(s.sel);
+          if (s.beh.dragPart) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
+          get().update(moveWith(s.doc, ids, d, scaleOf(s)));
           set({ pts: [], tool: "select" });
         } else {
           const copies = ents.map((e) => ({ ...translate(e, d), id: eid() }));
@@ -1079,6 +1245,151 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
     case "erase": {
       const e = hit();
       if (e) get().remove([e.id]);
+      return;
+    }
+    case "piece": {
+      const e = hit(isGeo);
+      if (!e) return get().flash("Auf das Stück einer Linie tippen, das weg soll.");
+      const r = trim(s.doc, e, raw);
+      if (r) get().change(r.add, [r.remove]);
+      return;
+    }
+    case "gap": {
+      if (!s.pts.length) {
+        const e = nearestGeo(s.doc, raw, tol * 4);
+        if (!e) return get().flash("Auf oder in das Teil tippen, wo die Lücke beginnt.");
+        return set({ pts: [p], picks: [{ id: e.id, q: raw }] });
+      }
+      const pick = s.picks[0];
+      if (!pick) return set({ pts: [], picks: [] });
+      const part = partOf(s.doc, pick.id);
+      // Mittellinien im Bereich des Teils werden mit unterbrochen
+      const pb = boxOfPts([...part].flatMap((id) => { const x = s.doc.ents.find((q) => q.id === id); if (!x) return []; const b = entBox(x); return [[b[0], b[1]], [b[2], b[3]]] as P[]; }));
+      for (const e of s.doc.ents) {
+        if (!isGeo(e) || part.has(e.id) || (e.lt !== "mittel" && e.lt !== "zweipunkt")) continue;
+        const b = entBox(e);
+        if (b[0] <= pb[2] && b[2] >= pb[0] && b[1] <= pb[3] && b[3] >= pb[1]) part.add(e.id);
+      }
+      const r = gapCut(s.doc, part, s.pts[0]!, p, o.gapShorten, o.gapPaper, scaleOf(s));
+      set({ pts: [], picks: [] });
+      if (!r) return get().flash("Hier liegt nichts vom Teil zwischen den beiden Punkten.");
+      const m = new Map(r.update.map((e) => [e.id, e]));
+      const rm = new Set(r.remove);
+      get().commit({ ...s.doc, ents: [...s.doc.ents.filter((e) => !rm.has(e.id)).map((e) => m.get(e.id) ?? e), ...r.add] });
+      get().flash(o.gapShorten ? "Unterbrochen und gekürzt. Maße über die Lücke zeigen weiter die echte Länge." : "Stück herausgenommen.", 4000, true);
+      return;
+    }
+    case "glue": {
+      const sc = scaleOf(s);
+      const j = findJoint(s.doc, raw, sc, tol * 3);
+      const seg: [P, P] | null = j ? [j.a, j.b] : (() => {
+        const g = nearestGeo(s.doc, raw, tol * 3);
+        if (!g || (g.t !== "line" && g.t !== "poly")) return null;
+        const segs: [P, P][] = g.t === "line" ? [[g.a, g.b]] : g.pts.map((q, i) => [q, g.pts[(i + 1) % g.pts.length]!] as [P, P]);
+        return segs.reduce((m, x) => (segDistP(raw, x[0], x[1]) < segDistP(raw, m[0], m[1]) ? x : m), segs[0]!);
+      })();
+      const onSeg = (q: P, a: P, b: P): P => {
+        const d = sub(b, a);
+        const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]) / Math.max(1e-12, d[0] * d[0] + d[1] * d[1])));
+        return add(a, mul(d, t));
+      };
+      if (o.glueKind === "voll") {
+        if (!seg) return get().flash("Auf die Fuge zwischen zwei Teilen tippen.");
+        const at = onSeg(raw, seg[0], seg[1]);
+        get().change([{ id: eid(), t: "glue", kind: "voll", a: seg[0], b: seg[1], at, ...(o.glueText.trim() ? { s: o.glueText.trim() } : {}) }]);
+        return;
+      }
+      if (!s.pts.length) {
+        if (!seg) return get().flash("Anfang der verleimten Strecke auf der Fuge tippen.");
+        return set({ pts: [onSeg(raw, seg[0], seg[1])], picks: [{ id: "seg", q: seg[0] }, { id: "seg", q: seg[1] }] });
+      }
+      const [pa, pb] = [s.picks[0]?.q, s.picks[1]?.q];
+      const a = s.pts[0]!;
+      const b = pa && pb ? onSeg(p, pa, pb) : p;
+      set({ pts: [], picks: [] });
+      if (dist(a, b) < 1e-6) return;
+      get().change([{ id: eid(), t: "glue", kind: "teil", a, b, at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ...(o.glueText.trim() ? { s: o.glueText.trim() } : {}) }]);
+      return;
+    }
+    case "hw": {
+      // Richtung von der nächsten Kante; ins Teil hinein zeigt die y-Achse des Beschlags
+      const g = nearestGeo(s.doc, raw, tol * 6);
+      let ang = 0;
+      let flip = false;
+      let at = p;
+      if (g && (g.t === "line" || g.t === "poly")) {
+        const segs: [P, P][] = g.t === "line" ? [[g.a, g.b]] : g.pts.map((q, i) => [q, g.pts[(i + 1) % g.pts.length]!] as [P, P]);
+        const sg = segs.reduce((m, x) => (segDistP(raw, x[0], x[1]) < segDistP(raw, m[0], m[1]) ? x : m), segs[0]!);
+        ang = Math.atan2(sg[1][1] - sg[0][1], sg[1][0] - sg[0][0]);
+        if (ang > Math.PI / 2 + 1e-6 || ang <= -Math.PI / 2 + 1e-6) ang += ang > 0 ? -Math.PI : Math.PI;
+        const near = segDistP(raw, sg[0], sg[1]) <= tol * 2;
+        const area = partArea(s.doc, partOf(s.doc, g.id), scaleOf(s));
+        const n: P = [-Math.sin(ang), Math.cos(ang)];
+        const probe = add(raw, mul(n, Math.max(1, 3 / scaleOf(s))));
+        if (area.length && !inArea(area, probe, 0)) flip = true;
+        // an der Kante: Bezugspunkt auf die Kante legen (Schnitt, Schloss)
+        if (near && (o.hwKind === "topf_s" || o.hwKind === "schloss")) {
+          const d = sub(sg[1], sg[0]);
+          const t = Math.max(0, Math.min(1, ((raw[0] - sg[0][0]) * d[0] + (raw[1] - sg[0][1]) * d[1]) / Math.max(1e-12, d[0] * d[0] + d[1] * d[1])));
+          at = add(sg[0], mul(d, t));
+        }
+      }
+      get().change([{ id: eid(), t: "hw", kind: o.hwKind, p: at, ang, ...(flip ? { flip } : {}) }]);
+      return;
+    }
+    case "detail": {
+      if (s.pts.length === 0) return set({ pts: [p] });
+      if (s.pts.length === 1) {
+        const r = dist(p, s.pts[0]!);
+        if (r < 1e-6) return;
+        return set({ pts: [s.pts[0]!, p] });
+      }
+      const c = s.pts[0]!;
+      const r = dist(s.pts[1]!, c);
+      const used = new Set(s.doc.ents.filter((e) => e.t === "detail").map((e) => (e as { lab: string }).lab));
+      const lab = ["Z", "Y", "X", "W", "V", "U"].find((l) => !used.has(l)) ?? "Z";
+      const copy = detailCopy(s.doc, c, r, o.detailK, p);
+      const sc = scaleOf(s);
+      const ratio = sc * o.detailK;
+      const mtxt = ratio >= 1 ? `${fmtN(ratio)}:1` : `1:${fmtN(1 / ratio)}`;
+      const title = { id: eid(), t: "text" as const, p: [p[0], p[1] + r * o.detailK + 6 / sc] as P, s: `Einzelheit ${lab}  M ${mtxt}`, h: s.doc.sheet.style.viewH, rot: 0, al: "c" as const };
+      set({ pts: [] });
+      get().change([{ id: eid(), t: "detail", c, r, lab }, ...copy, title]);
+      get().flash(`Einzelheit ${lab} im Maßstab ${mtxt} angelegt. Maße zeigen die echten Werte.`, 4000, true);
+      return;
+    }
+    case "groove": {
+      const e = hit(isGeo);
+      if (!e || (e.t !== "line" && e.t !== "poly")) return get().flash("Auf die Kante tippen, in die die Nut kommt.");
+      const segs: [P, P][] = e.t === "line" ? [[e.a, e.b]] : e.pts.map((q, i) => [q, e.pts[(i + 1) % e.pts.length]!] as [P, P]).slice(0, e.closed ? e.pts.length : e.pts.length - 1);
+      let best: [P, P] | null = null;
+      let bd = Infinity;
+      for (const [a, b] of segs) {
+        const d = segDistP(raw, a, b);
+        if (d < bd) {
+          bd = d;
+          best = [a, b];
+        }
+      }
+      if (!best) return;
+      const part = partOf(s.doc, e.id);
+      const sc = scaleOf(s);
+      const area = partArea(s.doc, part, sc);
+      if (!area.length) return get().flash("Die Nut braucht ein Teil mit geschlossener Kontur.");
+      const at: P = o.grooveAt === "mitte" ? [(best[0][0] + best[1][0]) / 2, (best[0][1] + best[1][1]) / 2] : raw;
+      const rect = grooveRect(best[0], best[1], at, o.grooveW, o.grooveD, area);
+      if (!rect) return;
+      try {
+        const r = pc.difference(area as never, [[rect]] as never) as unknown as P[][][];
+        if (!r.length) return get().flash("Die Nut wäre größer als das Teil.");
+        const lt = (s.doc.ents.find((x) => part.has(x.id) && isGeo(x)) as Extract<Ent, { lt: LineType }> | undefined)?.lt ?? "breit";
+        const polys = areaPolys(r, lt);
+        const geoIds = [...part].filter((id) => isGeo(s.doc.ents.find((x) => x.id === id)!));
+        get().change(polys, geoIds, polys.map((x) => x.id));
+        get().flash(`Nut ${fmtN(o.grooveW)} × ${fmtN(o.grooveD)} eingefräst`, 2500, true);
+      } catch {
+        get().flash("Die Nut ließ sich hier nicht einfräsen.");
+      }
       return;
     }
     case "xline": {
@@ -1271,6 +1582,18 @@ export function prompt(s: ToolState): string {
       return n ? "Seite tippen, auf der das Zeichen steht" : "Punkt auf der Kante tippen";
     case "dimpart":
       return "In ein Teil tippen: Länge und Breite werden bemaßt";
+    case "piece":
+      return "Das Stück einer Linie antippen, das weg soll (bis zur nächsten Kreuzung oder Ecke)";
+    case "gap":
+      return n ? "Ende der Lücke tippen (quer zum Teil)" : "Anfang der Lücke auf dem Teil tippen";
+    case "groove":
+      return "Auf die Kante tippen, in die die Nut kommt";
+    case "glue":
+      return s.opts.glueKind === "voll" ? "Auf die verleimte Fuge tippen" : n ? "Ende der verleimten Strecke tippen" : "Anfang der verleimten Strecke auf der Fuge tippen";
+    case "hw":
+      return "Auf die Stelle tippen (nahe der Kante richtet sich der Beschlag aus)";
+    case "detail":
+      return n === 0 ? "Mitte der Einzelheit tippen" : n === 1 ? "Radius des Kreises tippen" : "Stelle für die vergrößerte Einzelheit tippen";
     case "dimrow":
       return s.place ? "Lage der Maßlinie tippen" : n < 2 ? "Punkte der Maßkette nacheinander tippen" : `${n} Punkte. Weitere tippen oder „Fertig“`;
     case "vlabel":

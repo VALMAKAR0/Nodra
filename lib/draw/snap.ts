@@ -19,6 +19,8 @@ export type SnapSettings = {
   on: boolean;
   radius: "s" | "m" | "l";
   polarStep: number;
+  /** Stand der Standardwerte */
+  v?: number;
 };
 
 export const defaultSnap = (): SnapSettings => ({
@@ -29,7 +31,7 @@ export const defaultSnap = (): SnapSettings => ({
   quad: true,
   perp: true,
   tan: true,
-  near: false,
+  near: true,
   grid: false,
   ortho: false,
   polar: true,
@@ -37,6 +39,7 @@ export const defaultSnap = (): SnapSettings => ({
   on: true,
   radius: "m",
   polarStep: 15,
+  v: 2,
 });
 
 export type Hint = { a: P; b: P; label: string };
@@ -268,7 +271,7 @@ export const SNAP_LABEL: Record<SnapKind, string> = {
   quad: "Quadrant",
   perp: "Lot",
   tan: "Tangente",
-  near: "Auf Objekt",
+  near: "Auf Linie",
   grid: "Raster",
   track: "Spur",
   ortho: "Ortho",

@@ -3,7 +3,7 @@ import { dashRuns, ISO_PATTERN } from "./dash";
 import { hatchLines } from "./hatch";
 import { coatLabel, coatShort, dowelThick, EDGE_D, edgeLabel, fastHole, isUmriss, fastLabel, mainLabel, panelFrame, type Frame } from "./material";
 import { textStrokes, textWidth } from "./text";
-import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DimEnt, type FastEnt, type GrainEnt, type HatchEnt, type LeaderEnt, type PosEnt, type SurfEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
+import { BOM_COLS, BOM_HEAD, FORMATS, layerOf, type BomEnt, type DetailEnt, type DimEnt, type FastEnt, type GlueEnt, type GrainEnt, type HatchEnt, type HwEnt, type LeaderEnt, type PosEnt, type SurfEnt, type DrawingDoc, type Ent, type LayerId, type LineType, type P, type SectEnt, type Sheet } from "./types";
 
 /** breaks: Punktindizes, an denen ein neuer Teilzug beginnt (gestrichelte Linien) */
 export type Prim = { pts: number[]; w: number; dash?: number[]; breaks?: number[]; fill?: boolean; closed?: boolean; hl?: boolean; role?: LayerId };
@@ -12,6 +12,10 @@ export type Xf = { s: number; ox: number; oy: number; W: number; H: number };
 
 export const FRAME = { left: 20, other: 10 };
 export const TB = { w: 180, h: 31 };
+/** Schriftfeld der Berufsschule: 2 Zeilen à 16 mm */
+export const TB_SCHULE = { w: 180, h: 32 };
+export const tbKind = (sh: Sheet) => sh.tb ?? "schule";
+export const tbSize = (sh: Sheet) => (tbKind(sh) === "schule" ? TB_SCHULE : TB);
 
 export function sheetSize(sh: Sheet): [number, number] {
   if (sh.format === "frei") return sh.size ?? [297, 210];
@@ -324,12 +328,14 @@ function renderSect(o: Out, xf: Xf, sh: Sheet, e: SectEnt) {
   o.path([A, add(A, mul(u, end))], W.breit);
   o.path([sub(B, mul(u, end)), B], W.breit);
   if (L > 2 * end + 1) o.path([add(A, mul(u, end)), sub(B, mul(u, end))], W.schmal, { dash: { pat: ISO_PATTERN.mittel, k: sh.style.dashScale } });
-  const th = 5;
-  for (const [p, sgn] of [[A, -1], [B, 1]] as [P, number][]) {
-    const tip = add(p, mul(n, 8));
-    o.path([p, sub(tip, mul(n, 0.5))], W.schmal);
-    o.arrow(tip, n, 3.5);
-    const lab = add(add(p, mul(n, 6)), mul(u, sgn * 4));
+  const th = sh.style.viewH;
+  // Pfeile zeigen in Blickrichtung auf die breiten Enden, Buchstaben stehen aufrecht vor den Enden
+  for (const [p, sgn] of [[A, 1], [B, -1]] as [P, number][]) {
+    const tip = add(p, mul(u, sgn * end * 0.45));
+    const tail = sub(tip, mul(n, 7));
+    o.path([tail, sub(tip, mul(n, 0.4))], W.schmal);
+    o.arrow(tip, n, 2.5);
+    const lab = sub(p, mul(u, sgn * (th * 0.55 + 1.5)));
     o.text(e.lab, lab, th, 0, "c", "mid");
   }
 }
@@ -698,7 +704,7 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
   for (const ln of lines) o.path(ln, W.schmal);
   // Mittellage bei Tischler- und Stäbchenplatte: Kreuz (Hirnholz) oder Pfeil (längs)
   if ((m.code === "ST" || m.code === "STAE") && m.kern) {
-    const s = Math.min(f.thick * 0.35, 2);
+    const s = f.thick * 0.25;
     const c = at(hl * 0.55, 0);
     if (m.kern === "quer") {
       o.path([add(c, [-s, -s]), add(c, [s, s])], W.schmal);
@@ -709,7 +715,6 @@ function renderHatch(o: Out, xf: Xf, sh: Sheet, e: HatchEnt) {
       const b = add(c, mul(f.u, Lk / 2));
       o.path([a, b], W.schmal);
       o.arrow(b, f.u, Math.min(2, Lk / 3));
-      o.arrow(a, mul(f.u, -1), Math.min(2, Lk / 3));
     }
   }
   o.role = "anleimer";
@@ -848,10 +853,29 @@ function renderGrain(o: Out, xf: Xf, sh: Sheet, e: GrainEnt) {
   if (L < 1) return;
   const u = norm(sub(B, A));
   const al = Math.min(3, L / 4);
-  if (e.face === "unten") o.path([A, B], W.schmal, { dash: { pat: ISO_PATTERN.verdeckt, k: sh.style.dashScale } });
-  else o.path([A, B], W.schmal);
-  o.arrow(B, u, al);
-  o.arrow(A, mul(u, -1), al);
+  const dash = e.face === "unten" ? { dash: { pat: ISO_PATTERN.verdeckt, k: sh.style.dashScale } } : {};
+  const style = e.style ?? "doppel";
+  if (style === "faser") {
+    // Faserverlauf: drei Striche in Faserrichtung, der mittlere länger
+    const n = perp(u);
+    const g = Math.min(1.6, L / 6);
+    const c = mid(A, B);
+    o.path([A, B], W.schmal, dash);
+    for (const sg of [-1, 1]) {
+      const off = mul(n, sg * g);
+      o.path([add(sub(c, mul(u, L * 0.3)), off), add(add(c, mul(u, L * 0.3)), off)], W.schmal, dash);
+    }
+  } else if (style === "kreuz") {
+    // Hirnholz: Kreuz, Kantenlänge = Strecke A–B
+    const c = mid(A, B);
+    const h = L / 2 / Math.SQRT2;
+    o.path([add(c, [-h, -h]), add(c, [h, h])], W.schmal);
+    o.path([add(c, [-h, h]), add(c, [h, -h])], W.schmal);
+  } else {
+    o.path([A, B], W.schmal, dash);
+    o.arrow(B, u, al);
+    if (style === "doppel") o.arrow(A, mul(u, -1), al);
+  }
   if (e.s) {
     const deg = readable(Math.atan2(u[1], u[0]));
     const n = perp([Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]);
@@ -1063,30 +1087,185 @@ export function entPrims(e: Ent, xf: Xf, sh: Sheet): Prim[] {
     case "surf":
       renderSurf(o, xf, sh, e);
       break;
+    case "glue":
+      renderGlue(o, xf, sh, e);
+      break;
+    case "hw":
+      renderHw(o, xf, sh, e);
+      break;
+    case "detail":
+      renderDetail(o, xf, sh, e);
+      break;
   }
   return o.prims;
 }
 
-export type TitleField = { key: "title" | "number" | "name" | "org" | "date" | "material" | "sheet" | "scale"; label: string; r: [number, number, number, number]; h: number };
+/** Verklebung (DIN 919): kurze Freihandlinien quer zur Fuge, voll 4 Striche, teilweise dicht über die Strecke */
+function renderGlue(o: Out, xf: Xf, sh: Sheet, e: GlueEnt) {
+  const W = widths(sh.group);
+  const A = up(xf, e.a);
+  const B = up(xf, e.b);
+  const u = dist(A, B) > 1e-6 ? norm(sub(B, A)) : ([1, 0] as P);
+  const n = perp(u);
+  const half = 2;
+  const stroke = (c: P, k: number) => o.path(wobble([sub(c, mul(n, half)), add(c, mul(n, half))], e.id + k, 0.12, 0.8), W.schmal);
+  let center: P;
+  if (e.kind === "teil") {
+    const L = dist(A, B);
+    const sp = 0.8;
+    const cnt = Math.max(2, Math.round(L / sp) + 1);
+    for (let i = 0; i < cnt; i++) stroke(add(A, mul(u, (L * i) / (cnt - 1))), i);
+    center = mid(A, B);
+  } else {
+    const C = up(xf, e.at);
+    const sp = 0.9;
+    for (let i = 0; i < 4; i++) stroke(add(C, mul(u, (i - 1.5) * sp)), i);
+    center = C;
+  }
+  if (e.s) {
+    const L = e.lp ? up(xf, e.lp) : add(center, [6, -7]);
+    drawLeader(o, sh, add(center, mul(n, L[1] > center[1] ? half : -half)), L, e.s, "none", L[0] >= center[0] ? 1 : -1, e.h);
+  }
+}
+
+/** Einzelheit: Kreis (Volllinie schmal) um die Stelle, Buchstabe außen */
+function renderDetail(o: Out, xf: Xf, sh: Sheet, e: DetailEnt) {
+  const W = widths(sh.group);
+  const C = up(xf, e.c);
+  const r = e.r * xf.s;
+  if (r < 0.5) return;
+  o.path(arcPts(C, r, 0, TAU, 0.05), W.schmal, { closed: true });
+  const th = sh.style.viewH;
+  const a = Math.PI / 4;
+  o.text(e.lab, add(C, [Math.cos(a) * (r + 1.2), Math.sin(a) * (r + 1.2)]), th, 0, "l");
+}
+
+/** Beschläge vereinfacht (Ansicht bzw. Schnitt), Maße in mm am Werkstück */
+function renderHw(o: Out, xf: Xf, sh: Sheet, e: HwEnt) {
+  const W = widths(sh.group);
+  const s = xf.s;
+  const ca = Math.cos(e.ang);
+  const sa = Math.sin(e.ang);
+  const fy = e.flip ? -1 : 1;
+  // lokale Koordinaten: x entlang der Kante, y von der Kante ins Teil
+  const L = (x: number, y: number): P => up(xf, [e.p[0] + x * ca - y * fy * sa, e.p[1] + x * sa + y * fy * ca]);
+  const ring = (cx: number, cy: number, r: number, w = W.schmal, dash?: boolean) =>
+    o.path(arcPts([0, 0], r, 0, TAU, 0.05 / s).map(([x, y]) => L(cx + x, cy + y)), w, { closed: true, ...(dash ? { dash: { pat: ISO_PATTERN.verdeckt, k: sh.style.dashScale } } : {}) });
+  const cross = (cx: number, cy: number, r: number) => {
+    const over = Math.max(r + 2 / s, r * 1.15);
+    o.path([L(cx - over, cy), L(cx + over, cy)], W.schmal, { dash: { pat: ISO_PATTERN.mittel, k: sh.style.dashScale } });
+    o.path([L(cx, cy - over), L(cx, cy + over)], W.schmal, { dash: { pat: ISO_PATTERN.mittel, k: sh.style.dashScale } });
+  };
+  const rect = (x0: number, y0: number, x1: number, y1: number, w = W.schmal, dash?: boolean) =>
+    o.path([L(x0, y0), L(x1, y0), L(x1, y1), L(x0, y1)], w, { closed: true, ...(dash ? { dash: { pat: ISO_PATTERN.verdeckt, k: sh.style.dashScale } } : {}) });
+  let label = e.s;
+  let anchor: P = L(0, 0);
+  switch (e.kind) {
+    case "topf_a": {
+      // Topf Ø35, Mitte = Bohrabstand + 17,5 von der Kante; Dübellöcher Ø8 im Abstand 45, 9,5 weiter innen
+      const d = e.w ?? 35;
+      ring(0, 0, d / 2);
+      cross(0, 0, d / 2);
+      for (const x of [-22.5, 22.5]) ring(x, 9.5, 4);
+      label ??= `Topfscharnier Ø${fmtNum(d, 1)}`;
+      anchor = L(0, d / 2);
+      break;
+    }
+    case "topf_s": {
+      // Schnitt durch die Tür: Topfbohrung Ø35 × 13 tief ab Innenseite
+      const d = e.w ?? 35;
+      const t = e.L ?? 13;
+      rect(-d / 2, 0, d / 2, t, W.breit);
+      o.path([L(0, -3), L(0, t + 3)], W.schmal, { dash: { pat: ISO_PATTERN.mittel, k: sh.style.dashScale } });
+      label ??= `Topfbohrung Ø${fmtNum(d, 1)} × ${fmtNum(t, 1)}`;
+      anchor = L(d / 2, t / 2);
+      break;
+    }
+    case "knopf": {
+      const d = e.w ?? 30;
+      ring(0, 0, d / 2, W.breit);
+      cross(0, 0, d / 2);
+      label ??= `Knopf Ø${fmtNum(d, 1)}`;
+      anchor = L(d / 2 * 0.7, d / 2 * 0.7);
+      break;
+    }
+    case "buegel": {
+      // Bügelgriff: Lochabstand LA, Griff 10 breit, Enden rund
+      const la = e.L ?? 128;
+      const w = e.w ?? 10;
+      const len = la + 2 * w;
+      const r = w / 2;
+      const pts: P[] = [];
+      for (const p of arcPts([len / 2 - r, 0], r, -Math.PI / 2, Math.PI / 2, 0.05 / s)) pts.push(L(p[0], p[1]));
+      for (const p of arcPts([-len / 2 + r, 0], r, Math.PI / 2, (3 * Math.PI) / 2, 0.05 / s)) pts.push(L(p[0], p[1]));
+      o.path(pts, W.breit, { closed: true });
+      for (const x of [-la / 2, la / 2]) cross(x, 0, 2);
+      o.path([L(-len / 2 - 2 / s, 0), L(len / 2 + 2 / s, 0)], W.schmal, { dash: { pat: ISO_PATTERN.mittel, k: sh.style.dashScale } });
+      label ??= `Bügelgriff, Lochabstand ${fmtNum(la, 1)}`;
+      anchor = L(0, r);
+      break;
+    }
+    case "leiste": {
+      const len = e.L ?? 300;
+      const w = e.w ?? 20;
+      rect(-len / 2, 0, len / 2, w, W.breit);
+      label ??= `Griffleiste ${fmtNum(len, 1)}`;
+      anchor = L(0, w);
+      break;
+    }
+    case "schloss": {
+      // Aufschraubschloss: Schlüsselloch im Dornmaß von der Kante, Schlosskasten verdeckt
+      const dm = e.L ?? 20;
+      const bw = e.w ?? 50;
+      rect(-bw / 2, -6, bw / 2, dm + 14, W.schmal, true);
+      ring(0, dm, 4.5, W.breit);
+      o.path([L(-1.6, dm + 3.8), L(-1.6, dm + 10), L(1.6, dm + 10), L(1.6, dm + 3.8)], W.breit);
+      cross(0, dm, 4.5);
+      label ??= `Aufschraubschloss, Dornmaß ${fmtNum(dm, 1)}`;
+      anchor = L(4.5, dm);
+      break;
+    }
+  }
+  if (label) {
+    const T = e.lp ? up(xf, e.lp) : add(anchor, [8, 9]);
+    drawLeader(o, sh, anchor, T, label, "dot", T[0] >= anchor[0] ? 1 : -1, e.h);
+  }
+}
+
+export type TitleField = { key: "title" | "number" | "name" | "org" | "date" | "material" | "sheet" | "scale" | "checked"; label: string; r: [number, number, number, number]; h: number };
 
 /** Felder des Schriftfelds in Blatt-mm (y nach unten), zum direkten Bearbeiten */
 export function titleFields(sh: Sheet): TitleField[] {
   if (!frameOn(sh) || !sh.titleBlock) return [];
   const [Wd, Ht] = sheetSize(sh);
+  const T = tbSize(sh);
   const x0 = FRAME.left;
   const y0 = FRAME.other;
   const x1 = Wd - FRAME.other;
   const y1 = Ht - FRAME.other;
-  const k = Math.min(1, (x1 - x0) / TB.w, (y1 - y0) / (TB.h * 2));
-  const ox = x1 - TB.w * k;
-  const oy = Ht - y0 - TB.h * k;
+  const k = Math.min(1, (x1 - x0) / T.w, (y1 - y0) / (T.h * 2));
+  const ox = x1 - T.w * k;
+  const oy = Ht - y0 - T.h * k;
   const cell = (key: TitleField["key"], label: string, lx: number, ly: number, w: number, hh: number, th: number): TitleField => ({
     key,
     label,
-    r: [ox + lx * k, oy + (TB.h - ly - hh) * k, ox + (lx + w) * k, oy + (TB.h - ly) * k],
+    r: [ox + lx * k, oy + (T.h - ly - hh) * k, ox + (lx + w) * k, oy + (T.h - ly) * k],
     h: th * k,
   });
   const hv = Math.min(sh.style.tbH, 6);
+  if (tbKind(sh) === "schule") {
+    const S = SCHULE;
+    return [
+      cell("title", "Benennung", 0, 16, S.c1, 16, Math.min(sh.style.tbTitleH, 8)),
+      cell("material", "Werkstoff / Bezeichnung", S.c1, 16, S.c2 - S.c1, 16, hv),
+      cell("number", "Nr.", S.c2, 16, T.w - S.c2, 16, hv),
+      cell("scale", "Maßstab", 0, 0, S.r1, 16, hv),
+      cell("checked", "Geprüft", S.r1, 0, S.r2 - S.r1, 16, hv),
+      cell("date", "Datum", S.r2, 0, S.c1 - S.r2, 16, hv),
+      cell("name", "Gezeichnet", S.c1, 0, S.c2 - S.c1, 16, hv),
+      cell("org", "Klasse", S.c2, 0, T.w - S.c2, 16, hv),
+    ];
+  }
   return [
     cell("name", "Name", 0, 0, 50, 9, hv),
     cell("org", "Klasse / Firma", 50, 0, 50, 9, hv),
@@ -1097,6 +1276,52 @@ export function titleFields(sh: Sheet): TitleField[] {
     cell("material", "Werkstoff", 0, 22, 90, 9, Math.min(sh.style.tbH, 6.5)),
     cell("number", "Zeichnungsnummer", 90, 22, 90, 9, Math.min(sh.style.tbH, 6.5)),
   ];
+}
+
+/** Spalten des Berufsschul-Schriftfelds (mm ab links): obere Zeile c1, c2; untere zusätzlich r1, r2 */
+const SCHULE = { c1: 88, c2: 151, r1: 29, r2: 62 };
+
+/** Schriftfeld der Berufsschule: oben Benennung | Werkstoff | Nr., unten Maßstab | Geprüft | Datum | Gezeichnet | Klasse */
+function schuleBlock(sh: Sheet, ot: Out, W: ReturnType<typeof widths>) {
+  const T = TB_SCHULE;
+  const S = SCHULE;
+  const f = sh.fields;
+  const thin = W.schmal;
+  ot.path([[0, 0], [T.w, 0], [T.w, T.h], [0, T.h]], W.breit, { closed: true });
+  ot.path([[0, 16], [T.w, 16]], thin);
+  for (const c of [S.c1, S.c2]) ot.path([[c, 0], [c, T.h]], thin);
+  for (const c of [S.r1, S.r2]) ot.path([[c, 0], [c, 16]], thin);
+  const lh = 2.2;
+  const labC = (s: string, x0: number, x1: number) => ot.text(s, [(x0 + x1) / 2, 16 - 1.6 - lh], lh, 0, "c");
+  const hv = Math.min(sh.style.tbH, 5);
+  const valC = (s: string, x0: number, x1: number) => {
+    const w = x1 - x0 - 3;
+    const h = fitH(s, w, hv);
+    ot.text(fit(s, w, hv), [(x0 + x1) / 2, (16 - 1.6 - lh - h) / 2], h, 0, "c");
+  };
+  const scaleTxt = `${fmtNum(sh.scale[0], 2)}:${fmtNum(sh.scale[1], 2)}`;
+  const row2: [string, string, number, number][] = [
+    ["Maßstab", scaleTxt, 0, S.r1],
+    ["Geprüft", f.checked ?? "", S.r1, S.r2],
+    ["Datum", f.date, S.r2, S.c1],
+    ["Gezeichnet", f.name, S.c1, S.c2],
+    ["Klasse", f.org, S.c2, T.w],
+  ];
+  for (const [l, v, a, b] of row2) {
+    labC(l, a, b);
+    if (v) valC(v, a, b);
+  }
+  ot.text("Nr.", [S.c2 + 1.2, T.h - 1.4 - 1.8], 1.8, 0, "l");
+  const ht = Math.min(sh.style.tbTitleH, 8);
+  if (f.title) ot.text(fit(f.title, S.c1 - 3, ht), [1.5, 16 + (16 - fitH(f.title, S.c1 - 3, ht)) / 2], fitH(f.title, S.c1 - 3, ht), 0, "l");
+  if (f.material) {
+    const h = fitH(f.material, S.c2 - S.c1 - 3, hv);
+    ot.text(fit(f.material, S.c2 - S.c1 - 3, hv), [S.c1 + 1.5, 16 + (16 - h) / 2], h, 0, "l");
+  }
+  if (f.number) {
+    const h = fitH(f.number, T.w - S.c2 - 3, hv);
+    ot.text(fit(f.number, T.w - S.c2 - 3, hv), [(S.c2 + T.w) / 2, 16 + (16 - 3.4 - h) / 2], h, 0, "c");
+  }
 }
 
 export function frameLines(sh: Sheet, sheetLabel = ""): Prim[] {
@@ -1110,6 +1335,21 @@ export function frameLines(sh: Sheet, sheetLabel = ""): Prim[] {
   const y1 = Ht - FRAME.other;
   o.path([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], Math.max(0.7, W.breit), { closed: true });
   if (!sh.titleBlock) return o.prims;
+  const Tz = tbSize(sh);
+  if (tbKind(sh) === "schule") {
+    const ot = new Out(Tz.h, !!sh.style.slant);
+    schuleBlock(sh, ot, W);
+    const k = Math.min(1, (x1 - x0) / Tz.w, (y1 - y0) / (Tz.h * 2));
+    for (const p of ot.prims) {
+      const a = p.pts;
+      for (let i = 0; i + 1 < a.length; i += 2) {
+        a[i] = x1 - Tz.w * k + a[i]! * k;
+        a[i + 1] = Ht - y0 - Tz.h * k + a[i + 1]! * k;
+      }
+      o.prims.push(p);
+    }
+    return o.prims;
+  }
   const ot = new Out(TB.h, !!sh.style.slant);
   const tx = 0;
   const ty = 0;
@@ -1186,8 +1426,9 @@ export function docPrims(doc: DrawingDoc, mode: "print" | "screen", sheetLabel =
 export function drawArea(sh: Sheet) {
   const [W, H] = sheetSize(sh);
   if (!frameOn(sh)) return { x0: 0, y0: 0, x1: W, y1: H };
-  const k = Math.min(1, (W - FRAME.left - FRAME.other) / TB.w);
-  return { x0: FRAME.left, y0: FRAME.other + (sh.titleBlock ? TB.h * k : 0), x1: W - FRAME.other, y1: H - FRAME.other };
+  const Tz = tbSize(sh);
+  const k = Math.min(1, (W - FRAME.left - FRAME.other) / Tz.w);
+  return { x0: FRAME.left, y0: FRAME.other + (sh.titleBlock ? Tz.h * k : 0), x1: W - FRAME.other, y1: H - FRAME.other };
 }
 
 export { onArc, sweep };

@@ -1,3 +1,4 @@
+import { composite, parseAnn } from "@/lib/annot";
 import { attachmentImage, drawingSvgs, formulaPng, freehandSvg, mindmapSvg, rasterUrl, svgUrl } from "./assets";
 import type { Ctx } from "./html";
 import { latexPlain } from "./latex";
@@ -74,7 +75,7 @@ async function block(n: TNode, c: Ctx, width: number): Promise<C | C[] | null> {
     case "bulletList":
       return { ul: await listItems(n, c, width), margin: [0, 0, 0, 6] };
     case "orderedList":
-      return { ol: await listItems(n, c, width), start: Number(n.attrs.start) || 1, margin: [0, 0, 0, 6] };
+      return { ol: await listItems(n, c, width), start: Number(n.attrs.start) || 1, type: ({ a: "lower-alpha", A: "upper-alpha", i: "lower-roman", I: "upper-roman" } as Record<string, string>)[String(n.attrs.kind)] ?? "decimal", margin: [0, 0, 0, 6] };
     case "taskList": {
       const rows: C[] = [];
       for (const it of n.content) {
@@ -103,8 +104,12 @@ async function block(n: TNode, c: Ctx, width: number): Promise<C | C[] | null> {
         layout: { fillColor: () => "#f4f4f8", hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 6, paddingBottom: () => 6 },
         margin: [0, 2, 0, 8],
       };
-    case "horizontalRule":
-      return { canvas: [{ type: "line", x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 0.6, lineColor: "#ccc" }], margin: [0, 6, 0, 10] };
+    case "horizontalRule": {
+      const w = (width * (Number(n.attrs.width) || 100)) / 100;
+      return { canvas: [{ type: "line", x1: (width - w) / 2, y1: 0, x2: (width + w) / 2, y2: 0, lineWidth: 0.4 * (Number(n.attrs.thick) || 1.5), lineColor: "#bbb" }], margin: [0, 6, 0, 10] };
+    }
+    case "toc":
+      return { toc: { title: { text: "Inhalt", bold: true, fontSize: 13, margin: [0, 0, 0, 6] } }, margin: [0, 0, 0, 10] };
     case "table": {
       const body: C[][] = [];
       let cols = 0;
@@ -125,7 +130,8 @@ async function block(n: TNode, c: Ctx, width: number): Promise<C | C[] | null> {
       const img = n.attrs.att ? await attachmentImage(String(n.attrs.att), true) : null;
       if (!img) return null;
       const pct = (Number(n.attrs.width) || 100) / 100;
-      return { image: img.url, ...fit(img.w, img.h, width * pct), margin: [0, 2, 0, 8] };
+      const src = await composite(img.url, parseAnn(n.attrs.ann)).catch(() => img.url);
+      return { image: src, ...fit(img.w, img.h, width * pct), alignment: String(n.attrs.align ?? "center"), margin: [0, 2, 0, 8] };
     }
     case "fileAttachment":
       return { text: "Datei: " + String(n.attrs.name ?? ""), color: "#555", margin: [0, 0, 0, 6] };

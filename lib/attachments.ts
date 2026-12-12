@@ -30,6 +30,12 @@ async function shrinkImage(file: File): Promise<{ blob: Blob; mime: string }> {
   }
 }
 
+let originPage: string | null = null;
+/** Seite, in die gerade eingefügt wird (für die Herkunft beim Aufräumen) */
+export function setOriginPage(id: string | null) {
+  originPage = id;
+}
+
 export async function addAttachment(file: File, kind: "image" | "file"): Promise<Attachment> {
   if (file.size > MAX_FILE) throw new Error(`„${file.name}“ ist größer als ${formatBytes(MAX_FILE)}.`);
   const { blob, mime } = kind === "image" ? await shrinkImage(file) : { blob: file as Blob, mime: file.type || "application/octet-stream" };
@@ -43,6 +49,7 @@ export async function addAttachment(file: File, kind: "image" | "file"): Promise
     created_at: t,
     updated_at: t,
     deleted_at: null,
+    ...(originPage ? { page: originPage } : {}),
   };
   try {
     await db.attachments.add(att);
@@ -111,7 +118,7 @@ function collect(node: Y.XmlFragment | Y.XmlElement, out: Set<string>) {
   }
 }
 
-export async function gcAttachments(): Promise<number> {
+async function usedIds() {
   const used = new Set<string>();
   // auch Anhänge alter Stände im Seitenverlauf behalten
   for (const d of [...(await db.docs.toArray()), ...(await db.versions.toArray())]) {
@@ -120,6 +127,35 @@ export async function gcAttachments(): Promise<number> {
     collect(y.getXmlFragment("default"), used);
     y.destroy();
   }
+  return used;
+}
+
+export type Unused = { id: string; name: string; mime: string; size: number; created_at: number; origin: string };
+
+/** Ungenutzte Anhänge mit Herkunft, zum Ansehen vor dem Löschen */
+export async function unusedAttachments(): Promise<Unused[]> {
+  const used = await usedIds();
+  const cutoff = Date.now() - 10 * 60 * 1000;
+  const list = (await db.attachments.toArray()).filter((a) => !used.has(a.id) && a.created_at < cutoff);
+  const out: Unused[] = [];
+  for (const a of list) {
+    let origin = "Herkunft unbekannt (vor 0.13 eingefügt)";
+    if (a.page) {
+      const p = await db.pages.get(a.page);
+      origin = p ? `Aus „${p.title}“${p.deleted_at ? " (im Papierkorb)" : ""}, dort nicht mehr drin` : "Aus einer gelöschten Seite";
+    }
+    out.push({ id: a.id, name: a.name, mime: a.mime, size: a.size + (a.original?.size ?? 0), created_at: a.created_at, origin });
+  }
+  return out.sort((a, b) => b.size - a.size);
+}
+
+export async function deleteAttachments(ids: string[]) {
+  await db.attachments.bulkDelete(ids);
+  return ids.length;
+}
+
+export async function gcAttachments(): Promise<number> {
+  const used = await usedIds();
   const cutoff = Date.now() - 10 * 60 * 1000;
   const stale = (await db.attachments.toArray()).filter((a) => !used.has(a.id) && a.created_at < cutoff).map((a) => a.id);
   await db.attachments.bulkDelete(stale);

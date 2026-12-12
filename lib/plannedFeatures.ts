@@ -25,8 +25,6 @@ export const features = {
 
 
   // V0.13 Appearance
-  accentColor: f("Akzentfarbe", "Eine eigene Akzentfarbe für die ganze Oberfläche festlegen.", "V0.13"),
-  uiDetail: f("UI-Feinheiten", "Rundungen, Schatten, Blur, Transparenz und Dichte der Oberfläche anpassen.", "V0.13"),
   animations: f("Animationen", "Die Animationsstufe von aus bis dynamisch einstellen.", "V0.13"),
   editorTypography: f("Editor-Typografie", "Schriftart, Größe, Zeilenhöhe und Textbreite im Editor anpassen.", "V0.13"),
 

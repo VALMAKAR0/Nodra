@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Archive, ChevronsUpDown, FolderPlus, Home, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
+  Archive, ArrowUpDown, ChevronsUpDown, FolderPlus, Home, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
@@ -14,6 +14,27 @@ import { Logo } from "@/components/ui/Logo";
 import { chip, iconBtn } from "@/components/ui/styles";
 import { KindIcon } from "@/components/kindIcon";
 import { PageTree } from "@/components/PageTree";
+import { TREE_SORTS, type TreeSort } from "@/lib/order";
+import { useEffect, useState } from "react";
+
+function useTreeSort(): [TreeSort, (s: TreeSort) => void] {
+  const [v, setV] = useState<TreeSort>("own");
+  useEffect(() => {
+    try {
+      const s = localStorage.getItem("nodra-tree-sort") as TreeSort | null;
+      if (s && TREE_SORTS.some(([k]) => k === s)) setV(s);
+    } catch {}
+  }, []);
+  return [
+    v,
+    (n) => {
+      setV(n);
+      try {
+        localStorage.setItem("nodra-tree-sort", n);
+      } catch {}
+    },
+  ];
+}
 
 const navBtn =
   "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-text transition-colors hover:bg-surface2";
@@ -35,6 +56,7 @@ export function Sidebar() {
   const folders = useFolders();
   const tags = useAllTags();
   const tagColors = useTagColors();
+  const [treeSort, setTreeSort] = useTreeSort();
 
   const workspaceItems: MenuItem[] = [
     ...(workspaces ?? []).map((w): MenuItem => ({
@@ -126,10 +148,19 @@ export function Sidebar() {
               pages={pages ?? []}
               folders={folders ?? []}
               workspaceId={activeWs.id}
+              sort={treeSort}
               header={
                 <SectionTitle
                   actions={
                     <>
+                      <Menu
+                        label="Seiten sortieren"
+                        width={200}
+                        className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10 " + (treeSort !== "own" ? "!text-accent" : "")}
+                        trigger={<ArrowUpDown size={14} />}
+                        items={TREE_SORTS.map(([k, l]) => ({ label: l, checked: treeSort === k, onSelect: () => setTreeSort(k) }))}
+                        align="right"
+                      />
                       <button
                         type="button"
                         aria-label="Neuer Ordner"
@@ -160,11 +191,9 @@ export function Sidebar() {
 
           <SectionTitle
             actions={
-              tags.length ? (
-                <button type="button" aria-label="Tags verwalten" title="Tags verwalten" data-testid="tags-manage" onClick={() => setDialog("tags")} className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}>
-                  <Settings2 size={14} />
-                </button>
-              ) : undefined
+              <button type="button" aria-label="Tags verwalten" title="Tags verwalten" data-testid="tags-manage" onClick={() => setDialog("tags")} className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}>
+                <Settings2 size={14} />
+              </button>
             }
           >
             Tags

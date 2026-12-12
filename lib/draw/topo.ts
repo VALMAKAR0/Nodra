@@ -64,7 +64,17 @@ function chamferPair(doc: DrawingDoc, c: LineEnt, removed: Set<string>): [LineEn
   return [l1, c.a, l2, c.b];
 }
 
-type Opts = { join: boolean; split: boolean };
+type Opts = { join: boolean; split: boolean; cross?: boolean };
+
+/** Maß-, Mittel- und Hilfslinien werden an Kreuzungen nicht geteilt */
+const EXEMPT = new Set(["mittel", "zweipunkt", "hilfs"]);
+const passes = (l: LineEnt, X: P) => {
+  const d = sub(l.b, l.a);
+  const L2 = dot(d, d);
+  if (L2 < 1e-12) return false;
+  const t = dot(sub(X, l.a), d) / L2;
+  return t > 1e-6 && t < 1 - 1e-6 && dist([l.a[0] + d[0] * t, l.a[1] + d[1] * t], X) < TOL;
+};
 
 /**
  * Nach einer Änderung: Linien gleicher Art, die in einer Flucht aneinanderstoßen, werden eine Linie.
@@ -72,7 +82,7 @@ type Opts = { join: boolean; split: boolean };
  * Geprüft wird nur um die Punkte, die sich geändert haben.
  */
 export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): DrawingDoc {
-  if ((!o.join && !o.split) || prev === next) return next;
+  if ((!o.join && !o.split && !o.cross) || prev === next) return next;
   const before = new Map(prev.ents.map((e) => [e.id, e]));
   const nextIds = new Set(next.ents.map((e) => e.id));
   const spots: P[] = [];
@@ -82,6 +92,22 @@ export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): Dra
     const b = before.get(e.id);
     if (e.t === "line" && b && b.t === "line" && b !== e) spots.push(b.a, b.b);
   }
+  if (o.cross) {
+    const lines = next.ents.filter((e): e is LineEnt => e.t === "line" && !EXEMPT.has(e.lt));
+    for (const c of lines) {
+      if (before.get(c.id) === c) continue;
+      for (const l of lines) {
+        if (l.id === c.id) continue;
+        const X = lineLine(c.a, c.b, l.a, l.b);
+        if (X && (passes(c, X) || passes(l, X))) spots.push(X);
+      }
+    }
+    // gelöschte Linie: Stücke, die an ihr geteilt waren, wieder verbinden
+    for (const e of prev.ents) {
+      if (e.t !== "line" || nextIds.has(e.id)) continue;
+      for (const l of lines) for (const q of [l.a, l.b]) if (passes(e, q)) spots.push(q);
+    }
+  }
   if (!spots.length) return next;
   let ents = next.ents.slice();
   const prevIds = new Set(prev.ents.map((e) => e.id));
@@ -89,6 +115,18 @@ export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): Dra
   let work = spots.slice();
   while (work.length && guard++ < 400) {
     const X = work.pop()!;
+    if (o.cross) {
+      const at = ents.filter((e): e is LineEnt => e.t === "line" && !EXEMPT.has(e.lt) && (near(e.a, X) || near(e.b, X) || passes(e, X)));
+      const host = at.length >= 2 ? at.find((l) => passes(l, X)) : undefined;
+      if (host) {
+        const a: LineEnt = { ...host, b: X };
+        const b: LineEnt = { ...host, id: eid(), a: X };
+        delete b.ch;
+        ents = ents.flatMap((e) => (e.id === host.id ? [a, b] : [e]));
+        work.push(X);
+        continue;
+      }
+    }
     if (o.split) {
       const enders = ents.filter((e): e is LineEnt => e.t === "line" && (near(e.a, X) || near(e.b, X)));
       for (const host of ents) {

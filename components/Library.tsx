@@ -6,8 +6,11 @@ import {
   Ruler, Star, X,
 } from "lucide-react";
 import { DndContext, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, rectSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
+import { CheckSquare, FolderInput, Square, SquareCheckBig, Trash2 } from "lucide-react";
 import type { Folder, Page } from "@/lib/db";
-import { movePageToFolder, toggleFavorite } from "@/lib/actions";
+import { movePageToFolder, placeFolder, reorderPages, toggleFavorite } from "@/lib/actions";
+import { endPoint } from "@/lib/dnd";
 import { formatWhen } from "@/lib/format";
 import { newPageAndOpen } from "@/lib/uiActions";
 import { pageTags, useFolders, usePages, useWorkspaces } from "@/lib/hooks";
@@ -64,6 +67,24 @@ function usePref<T extends string>(key: string, init: T): [T, (v: T) => void] {
   ];
 }
 
+function Sortable({ id, children }: { id: string; children: React.ReactNode }) {
+  const { setNodeRef, listeners, attributes, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      role={undefined}
+      tabIndex={undefined}
+      data-sortable={id}
+      style={{ transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined, transition }}
+      className={"touch-manipulation " + (isDragging ? "relative z-20 opacity-80 shadow-[var(--shadow)]" : "")}
+    >
+      {children}
+    </div>
+  );
+}
+
 function Draggable({ id, children }: { id: string; children: React.ReactNode }) {
   const { setNodeRef, listeners, attributes, transform, isDragging } = useDraggable({ id });
   return (
@@ -81,24 +102,42 @@ function Draggable({ id, children }: { id: string; children: React.ReactNode }) 
   );
 }
 
+function PickBox({ on }: { on: boolean }) {
+  return on ? <SquareCheckBig size={18} className="shrink-0 text-accent" /> : <Square size={18} className="shrink-0 text-muted" />;
+}
+
 function FolderTile({ folder, count, workspaceId }: { folder: Folder; count: number; workspaceId: string }) {
-  const { setNodeRef, isOver } = useDroppable({ id: "f:" + folder.id });
+  const { setNodeRef: dropRef, isOver } = useDroppable({ id: "f:" + folder.id });
+  const picking = useUi((s) => s.picking);
+  const picked = useUi((s) => s.pickFolders.includes(folder.id));
+  const togglePick = useUi((s) => s.togglePick);
+  const { setNodeRef: dragRef, listeners, transform, isDragging } = useDraggable({ id: "d:" + folder.id, disabled: picking });
   const openFolder = useUi((s) => s.openFolder);
   const menu = useFolderMenu();
   return (
     <div
-      ref={setNodeRef}
+      ref={(el) => {
+        dropRef(el);
+        dragRef(el);
+      }}
+      {...listeners}
       data-folder-tile={folder.id}
-      className={"group relative flex items-center gap-1 rounded-xl border bg-surface transition-colors " + (isOver ? "border-accent bg-accent-soft" : "border-line hover:border-accent")}
+      data-picked={picked ? "1" : undefined}
+      style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
+      className={
+        "group relative flex touch-manipulation items-center gap-1 rounded-xl border bg-surface transition-colors " +
+        (isOver ? "border-accent bg-accent-soft" : picked ? "border-accent ring-1 ring-accent" : "border-line hover:border-accent") +
+        (isDragging ? " z-20 opacity-80 shadow-[var(--shadow)]" : "")
+      }
     >
-      <button type="button" onClick={() => openFolder(folder.id)} className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left">
-        <FolderIcon size={20} className="shrink-0 fill-accent-soft text-accent" />
+      <button type="button" onClick={() => (picking ? togglePick("folder", folder.id) : openFolder(folder.id))} className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left">
+        {picking ? <PickBox on={picked} /> : <FolderIcon size={20} className="shrink-0 fill-accent-soft text-accent" />}
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{folder.name}</span>
           <span className="text-xs text-muted">{count === 1 ? "1 Eintrag" : `${count} Einträge`}</span>
         </span>
       </button>
-      <Menu label="Ordnermenü" className={iconBtn + " mr-1 !h-8 !w-8"} trigger={<MoreHorizontal size={16} />} items={menu(folder, workspaceId)} align="right" />
+      {!picking && <Menu label="Ordnermenü" className={iconBtn + " mr-1 !h-8 !w-8"} trigger={<MoreHorizontal size={16} />} items={menu(folder, workspaceId)} align="right" />}
     </div>
   );
 }
@@ -132,12 +171,26 @@ function FavButton({ page, className }: { page: Page; className: string }) {
   );
 }
 
-function PageCard({ page }: { page: Page }) {
+function usePagePick(page: Page) {
   const open = useUi((s) => s.openPage);
+  const picking = useUi((s) => s.picking);
+  const picked = useUi((s) => s.pickPages.includes(page.id));
+  const togglePick = useUi((s) => s.togglePick);
+  return { picking, picked, onOpen: () => (picking ? togglePick("page", page.id) : open(page.id, page.kind)) };
+}
+
+function PageCard({ page, pickable }: { page: Page; pickable?: boolean }) {
+  const pk = usePagePick(page);
+  const picking = pickable && pk.picking;
   const menuFor = usePageMenu();
   return (
-    <article className="group relative overflow-hidden rounded-xl border border-line bg-surface transition-shadow hover:shadow-[var(--shadow)]">
-      <button type="button" onClick={() => open(page.id, page.kind)} className="block w-full text-left">
+    <article data-page-card={page.id} data-picked={picking && pk.picked ? "1" : undefined} className={"group relative overflow-hidden rounded-xl border bg-surface transition-shadow hover:shadow-[var(--shadow)] " + (picking && pk.picked ? "border-accent ring-1 ring-accent" : "border-line")}>
+      {picking && (
+        <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-md bg-surface/90 p-0.5">
+          <PickBox on={pk.picked} />
+        </span>
+      )}
+      <button type="button" onClick={pickable ? pk.onOpen : () => useUi.getState().openPage(page.id, page.kind)} className="block w-full text-left">
         <div className="aspect-[5/3] w-full overflow-hidden border-b border-line">
           <PageThumb kind={thumbKind(page)} src={page.kind === "drawing" || page.kind === "freehand" ? page.thumb : undefined} />
         </div>
@@ -149,7 +202,7 @@ function PageCard({ page }: { page: Page }) {
           <p className="text-xs text-muted">{formatWhen(page.updated_at)}</p>
         </div>
       </button>
-      <div className="absolute right-1.5 top-1.5 flex gap-1 rounded-lg bg-surface/90 p-0.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:transition-opacity [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+      <div className={(picking ? "hidden " : "") + "absolute right-1.5 top-1.5 flex gap-1 rounded-lg bg-surface/90 p-0.5 opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:transition-opacity [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100"}>
         <FavButton page={page} className={iconBtn + " !h-8 !w-8"} />
         <Menu label="Seitenmenü" className={iconBtn + " !h-8 !w-8"} trigger={<MoreHorizontal size={16} />} items={menuFor(page)} align="right" />
       </div>
@@ -158,17 +211,21 @@ function PageCard({ page }: { page: Page }) {
 }
 
 function PageRow({ page }: { page: Page }) {
-  const open = useUi((s) => s.openPage);
+  const pk = usePagePick(page);
   const menuFor = usePageMenu();
   return (
-    <div className="flex items-center gap-1 border-b border-line last:border-0 hover:bg-surface2">
-      <button type="button" onClick={() => open(page.id, page.kind)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
-        <KindIcon kind={page.kind} className="shrink-0 text-accent" />
+    <div data-page-card={page.id} data-picked={pk.picking && pk.picked ? "1" : undefined} className={"flex items-center gap-1 border-b border-line last:border-0 hover:bg-surface2 " + (pk.picking && pk.picked ? "bg-accent-soft" : "")}>
+      <button type="button" onClick={pk.onOpen} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
+        {pk.picking ? <PickBox on={pk.picked} /> : <KindIcon kind={page.kind} className="shrink-0 text-accent" />}
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{page.title}</span>
         <span className="hidden w-32 shrink-0 text-xs text-muted sm:block">{formatWhen(page.updated_at)}</span>
       </button>
-      <FavButton page={page} className={iconBtn} />
-      <Menu label="Seitenmenü" className={iconBtn + " mr-2"} trigger={<MoreHorizontal size={16} />} items={menuFor(page)} align="right" />
+      {!pk.picking && (
+        <>
+          <FavButton page={page} className={iconBtn} />
+          <Menu label="Seitenmenü" className={iconBtn + " mr-2"} trigger={<MoreHorizontal size={16} />} items={menuFor(page)} align="right" />
+        </>
+      )}
     </div>
   );
 }
@@ -230,11 +287,50 @@ export function Library() {
   const onDragEnd = (e: DragEndEvent) => {
     const id = String(e.active.id);
     const over = e.over ? String(e.over.id) : null;
-    if (!over?.startsWith("f:")) return;
-    const target = over === "f:root" ? null : over.slice(2);
+    if (!over) return;
+    // Ordner gezogen: auf einen Ordner = hinein, an dessen linken Rand = davor
+    if (id.startsWith("d:")) {
+      const fidDrag = id.slice(2);
+      if (!over.startsWith("f:") || over === "f:" + fidDrag) return;
+      if (over === "f:root") return void placeFolder(fidDrag, null);
+      const target = over.slice(2);
+      const tf = folders.find((x) => x.id === target);
+      const pt = endPoint(e);
+      const r = e.over?.rect;
+      if (tf && pt && r && pt.x < r.left + r.width * 0.25 && document.querySelector(`[data-folder-tile="${target}"]`)) return void placeFolder(fidDrag, parentOf(tf), target);
+      return void placeFolder(fidDrag, target);
+    }
     const p = all.find((x) => x.id === id);
-    if (p && folderOf(p) !== target) void movePageToFolder(id, target);
+    if (!p) return;
+    if (over.startsWith("f:")) {
+      const target = over === "f:root" ? null : over.slice(2);
+      if (folderOf(p) !== target) void movePageToFolder(id, target);
+      return;
+    }
+    // eigene Reihenfolge: Seite auf Seite
+    if (sort === "own" && over !== id) {
+      const ids = pages.map((x) => x.id);
+      const from = ids.indexOf(id);
+      const to = ids.indexOf(over);
+      if (from < 0 || to < 0) return;
+      const moved = arrayMove(pages, from, to);
+      const rest = all.filter((x) => !moved.includes(x)).sort((a, b) => a.order - b.order);
+      void reorderPages([...moved, ...rest].map((x) => x.id));
+    }
   };
+  const picking = useUi((s) => s.picking);
+  const pickPages = useUi((s) => s.pickPages);
+  const pickFolders = useUi((s) => s.pickFolders);
+  const setPicking = useUi((s) => s.setPicking);
+  const nPick = pickPages.length + pickFolders.length;
+  const allHere = pages.length + subFolders.length > 0 && pages.every((p) => pickPages.includes(p.id)) && subFolders.every((f) => pickFolders.includes(f.id));
+  const pickAll = () =>
+    useUi.setState(
+      allHere
+        ? { pickPages: pickPages.filter((x) => !pages.some((p) => p.id === x)), pickFolders: pickFolders.filter((x) => !subFolders.some((f) => f.id === x)) }
+        : { pickPages: [...new Set([...pickPages, ...pages.map((p) => p.id)])], pickFolders: [...new Set([...pickFolders, ...subFolders.map((f) => f.id)])] },
+    );
+  const Wrap = sort === "own" && !picking ? Sortable : Draggable;
 
   const title = tag ? `#${tag}` : (cur?.name ?? "Bibliothek");
 
@@ -270,6 +366,15 @@ export function Library() {
             {cur && active && (
               <Menu label="Ordnermenü" className={iconBtn} trigger={<MoreHorizontal size={18} />} items={folderMenu(cur, active.id)} align="right" />
             )}
+            <button
+              type="button"
+              aria-pressed={picking}
+              data-testid="pick-toggle"
+              onClick={() => setPicking(!picking)}
+              className={chip + " !py-1.5 " + (picking ? "!border-accent !bg-accent-soft !text-accent" : "")}
+            >
+              <CheckSquare size={14} /> {picking ? "Fertig" : "Auswählen"}
+            </button>
             <Menu label="Neu" className={primaryBtn} trigger={<><Plus size={16} /> Neu</>} items={newItems} align="right" />
           </div>
         </div>
@@ -293,7 +398,7 @@ export function Library() {
           </div>
         )}
 
-        {showRecent && (
+        {showRecent && !picking && (
           <section className="mt-8">
             <h2 className="mb-3 text-sm font-semibold text-muted">Zuletzt geändert</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -365,24 +470,49 @@ export function Library() {
                 </button>
               )}
             </div>
-          ) : layout === "cards" ? (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-              {pages.map((p) => (
-                <Draggable key={p.id} id={p.id}>
-                  <PageCard page={p} />
-                </Draggable>
-              ))}
-            </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-line bg-surface">
-              {pages.map((p) => (
-                <Draggable key={p.id} id={p.id}>
-                  <PageRow page={p} />
-                </Draggable>
-              ))}
-            </div>
+            <SortableContext items={pages.map((p) => p.id)} strategy={rectSortingStrategy}>
+              {layout === "cards" ? (
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                  {pages.map((p) => (
+                    <Wrap key={p.id} id={p.id}>
+                      <PageCard page={p} pickable />
+                    </Wrap>
+                  ))}
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-xl border border-line bg-surface">
+                  {pages.map((p) => (
+                    <Wrap key={p.id} id={p.id}>
+                      <PageRow page={p} />
+                    </Wrap>
+                  ))}
+                </div>
+              )}
+            </SortableContext>
           )}
+          {sort === "own" && !picking && pages.length > 1 && <p className="mt-2 text-xs text-muted">Eigene Reihenfolge: Karte gedrückt halten und an die neue Stelle ziehen. Auf einen Ordner ziehen legt sie hinein.</p>}
         </section>
+        {picking && (
+          <div className="sticky bottom-3 z-30 mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow)]" data-testid="pick-bar">
+            <span className="px-2 text-sm font-medium" data-testid="pick-count">
+              {nPick} ausgewählt
+            </span>
+            <button type="button" className={chip + " !py-1.5"} onClick={pickAll}>
+              {allHere ? "Keine hier" : "Alle hier"}
+            </button>
+            <span className="flex-1" />
+            <button type="button" disabled={!nPick} data-testid="pick-move" className={chip + " !py-1.5 disabled:opacity-40"} onClick={() => setDialog("move", `many:${pickPages.join(",")}|${pickFolders.join(",")}`)}>
+              <FolderInput size={14} /> Verschieben
+            </button>
+            <button type="button" disabled={!nPick} data-testid="pick-delete" className={chip + " !py-1.5 !text-danger disabled:opacity-40"} onClick={() => setDialog("folder", `many:${pickPages.join(",")}|${pickFolders.join(",")}`)}>
+              <Trash2 size={14} /> Löschen
+            </button>
+            <button type="button" className={chip + " !py-1.5"} onClick={() => setPicking(false)}>
+              Abbrechen
+            </button>
+          </div>
+        )}
       </div>
     </div>
     </DndContext>

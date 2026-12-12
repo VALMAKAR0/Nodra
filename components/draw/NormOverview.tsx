@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/Select";
 import { useMemo, useState, type ReactNode } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { useBack } from "@/lib/back";
@@ -180,13 +181,13 @@ export function NormOverview({ onClose }: { onClose: () => void }) {
   const Group = (
     <label className="flex items-center justify-between gap-2 text-xs text-muted">
       Liniengruppe
-      <select aria-label="Liniengruppe" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={doc.sheet.group} onChange={(e) => commit({ ...doc, sheet: { ...doc.sheet, group: Number(e.target.value) } })}>
+      <Select aria-label="Liniengruppe" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={doc.sheet.group} onChange={(e) => commit({ ...doc, sheet: { ...doc.sheet, group: Number(e.target.value) } })}>
         {GROUPS.map((g) => (
           <option key={g} value={g}>
             {fmtNum(g, 2)}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
   const box = (children: ReactNode) => <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface2/50 p-3">{children}</div>;
@@ -234,28 +235,28 @@ export function NormOverview({ onClose }: { onClose: () => void }) {
                 {cur.id === "masse" && (
                   <label className="flex items-center justify-between gap-2 text-xs text-muted">
                     Maßbegrenzung
-                    <select aria-label="Maßbegrenzung" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.term} onChange={(e) => set({ term: e.target.value as Style["term"] })}>
+                    <Select aria-label="Maßbegrenzung" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.term} onChange={(e) => set({ term: e.target.value as Style["term"] })}>
                       <option value="slash">Schrägstrich</option>
                       <option value="arrow">Pfeil</option>
                       <option value="dot">Punkt</option>
-                    </select>
+                    </Select>
                   </label>
                 )}
                 {cur.id === "masse" && (
                   <>
                     <label className="flex items-center justify-between gap-2 text-xs text-muted">
                       Hinweistext
-                      <select aria-label="Hinweistext" data-style="leadEnd" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.leadEnd} onChange={(e) => set({ leadEnd: e.target.value as Style["leadEnd"] })}>
+                      <Select aria-label="Hinweistext" data-style="leadEnd" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.leadEnd} onChange={(e) => set({ leadEnd: e.target.value as Style["leadEnd"] })}>
                         <option value="mitte">mittig am Ende</option>
                         <option value="linie">auf Bezugslinie</option>
-                      </select>
+                      </Select>
                     </label>
                     <label className="flex items-center justify-between gap-2 text-xs text-muted">
                       Hinweislinie an Kante
-                      <select aria-label="Hinweislinie an Kante" data-style="edgeTerm" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.edgeTerm} onChange={(e) => set({ edgeTerm: e.target.value as Style["edgeTerm"] })}>
+                      <Select aria-label="Hinweislinie an Kante" data-style="edgeTerm" className="h-8 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-10" value={st.edgeTerm} onChange={(e) => set({ edgeTerm: e.target.value as Style["edgeTerm"] })}>
                         <option value="none">ohne Zeichen</option>
                         <option value="arrow">mit Pfeil</option>
-                      </select>
+                      </Select>
                     </label>
                   </>
                 )}

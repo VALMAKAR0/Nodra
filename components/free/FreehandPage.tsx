@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Y from "yjs";
 import { FreeSurface } from "@/components/free/FreeSurface";
+import { useFreeKeys } from "@/components/free/store";
 import type { Page } from "@/lib/db";
 import { db } from "@/lib/db";
 import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
@@ -24,6 +25,7 @@ const previewOf = (d: FreeDoc) => `${d.items.length} ${d.items.length === 1 ? "S
 export function FreehandPage({ page }: { page: Page }) {
   const [state, setState] = useState<{ ydoc: Y.Doc; el: Y.XmlElement; doc: FreeDoc } | null>(null);
   const mode = useUi((s) => s.mode);
+  useFreeKeys(true);
   const setSaving = useEditorStore((s) => s.setSaving);
   const pending = useRef<FreeDoc | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

@@ -1,13 +1,17 @@
 "use client";
 
+import { Select as Pick } from "@/components/ui/Select";
+import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
+import { comboLabel, comboOf, KEY_ACTIONS, keyOf, loadKeys, saveKeys } from "@/components/editor/textExtras";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronDown, Download, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Download, Eye, EyeOff, Loader2 } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { db } from "@/lib/db";
-import { gcAttachments } from "@/lib/attachments";
-import { requestPersistentStorage, seedDemo } from "@/lib/actions";
+import { CleanupPanel } from "@/components/dialogs/Cleanup";
+import { ACCENTS, LOOK_DEFAULT, RADII, SURFACES, loadLook, saveLook, type Look, type Radius, type Surface } from "@/lib/appearance";
+import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
@@ -24,6 +28,7 @@ import { gpuInfo, localCached, localDelete, localEngine, runApi, type GpuInfo } 
 const tabs: { id: SettingsTab; label: string }[] = [
   { id: "erscheinung", label: "Erscheinung" },
   { id: "editor", label: "Editor" },
+  { id: "tasten", label: "Tasten" },
   { id: "ki", label: "KI" },
   { id: "daten", label: "Daten & Sync" },
   { id: "ueber", label: "Über" },
@@ -127,6 +132,92 @@ function PaperRow() {
   );
 }
 
+function SheetRow() {
+  const [d, setD] = useState(() => sheetDefault());
+  const put = (n: SheetStyle) => {
+    setD(n);
+    setSheetDefault(n);
+  };
+  return (
+    <Row title="Blattvorlage für Textseiten" desc="Standard für alle Seiten ohne eigene Wahl. Je Seite änderbar unter „Seite“ in der Leiste.">
+      <div className="flex flex-wrap items-center gap-1.5" data-testid="sheet-default">
+        <div className="flex rounded-md border border-line bg-bg p-0.5" role="radiogroup" aria-label="Blattvorlage">
+          {SHEET_BGS.map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={d.bg === k} data-bg={k} onClick={() => put({ ...d, bg: k })} className={"rounded px-2.5 py-1.5 text-sm " + (d.bg === k ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <Toggle on={d.paged} label="In Seiten" onClick={() => put({ ...d, paged: !d.paged })} />
+        <span className="text-xs text-muted">In Seiten</span>
+      </div>
+    </Row>
+  );
+}
+
+/** Tastenkürzel selbst belegen: Feld antippen, Taste drücken; Konflikte werden angezeigt */
+function KeysTab() {
+  const [map, setMap] = useState<Record<string, string>>(() => loadKeys());
+  const [rec, setRec] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rec) return;
+    const k = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") return setRec(null);
+      if (e.key === "Backspace" || e.key === "Delete") {
+        const n = { ...map, [rec]: "" };
+        setMap(n);
+        saveKeys(n);
+        return setRec(null);
+      }
+      const c = comboOf(e);
+      if (!c) return;
+      const n = { ...map, [rec]: c };
+      setMap(n);
+      saveKeys(n);
+      setRec(null);
+    };
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  }, [rec, map]);
+  const used = new Map<string, string[]>();
+  for (const a of KEY_ACTIONS) {
+    const c = keyOf(a.id, map);
+    if (c) used.set(c, [...(used.get(c) ?? []), a.id]);
+  }
+  return (
+    <>
+      <p className="mb-3 text-sm text-muted">Feld antippen und die neue Taste drücken (auch F1 bis F12). Entf löscht die Belegung, Esc bricht ab. Gilt beim Schreiben im Text.</p>
+      <div className="flex flex-col gap-1" data-testid="keys">
+        {KEY_ACTIONS.map((a) => {
+          const c = keyOf(a.id, map);
+          const clash = c && (used.get(c)?.length ?? 0) > 1;
+          return (
+            <div key={a.id} className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-surface2">
+              <span className="text-sm text-text">{a.label}</span>
+              <div className="flex items-center gap-1.5">
+                {clash && <span className="text-xs text-danger">doppelt</span>}
+                <button
+                  type="button"
+                  data-key={a.id}
+                  onClick={() => setRec(rec === a.id ? null : a.id)}
+                  className={"min-w-36 rounded-md border px-2.5 py-1.5 text-right font-mono text-xs " + (rec === a.id ? "border-accent bg-accent-soft text-accent" : clash ? "border-danger text-danger" : "border-line text-text")}
+                >
+                  {rec === a.id ? "Taste drücken …" : c ? comboLabel(c) : "—"}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className="mt-3 rounded-md border border-line px-3 py-1.5 text-sm text-text hover:bg-surface2" onClick={() => { setMap({}); saveKeys({}); }}>
+        Alle zurücksetzen
+      </button>
+    </>
+  );
+}
+
 function Erscheinung() {
   const theme = useUi((s) => s.theme);
   const setTheme = useUi((s) => s.setTheme);
@@ -154,10 +245,64 @@ function Erscheinung() {
         </div>
       </Row>
       <PaperRow />
+      <SheetRow />
       <TopGapRow />
-      <Row title="Akzentfarbe"><Select k="accentColor" value="Violett" /></Row>
-      <Row title="Oberfläche" desc="Rundungen, Schatten und Dichte."><Select k="uiDetail" value="Standard" /></Row>
+      <LookRows />
       <Row title="Animationen"><Select k="animations" value="Normal" /></Row>
+    </>
+  );
+}
+
+function LookRows() {
+  const [l, setL] = useState<Look>(LOOK_DEFAULT);
+  useEffect(() => setL(loadLook()), []);
+  const put = (n: Partial<Look>) => {
+    const v = { ...l, ...n };
+    setL(v);
+    saveLook(v);
+  };
+  return (
+    <>
+      <Row title="Akzentfarbe" desc="Farbe für Knöpfe, Auswahl und Hervorhebungen.">
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Akzentfarbe" data-testid="accent">
+          {ACCENTS.map(([k, label, c]) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={l.accent === k}
+              aria-label={label}
+              title={label}
+              data-accent-pick={k}
+              onClick={() => put({ accent: k })}
+              className="flex h-8 w-8 items-center justify-center rounded-full ring-offset-2 ring-offset-surface aria-checked:ring-2 aria-checked:ring-text [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+              style={{ background: c }}
+            >
+              {l.accent === k && <Check size={14} className="text-white" />}
+            </button>
+          ))}
+        </div>
+      </Row>
+      <Row title="Oberfläche" desc="Grundton der Flächen und Linien.">
+        <Pick value={l.surface} data-testid="surface" onChange={(e) => put({ surface: e.target.value as Surface })}>
+          {SURFACES.map(([k, t]) => (
+            <option key={k} value={k}>{t}</option>
+          ))}
+        </Pick>
+      </Row>
+      <Row title="Rundungen" desc="Ecken von Knöpfen, Karten und Fenstern.">
+        <Pick value={l.radius} data-testid="radius" onChange={(e) => put({ radius: e.target.value as Radius })}>
+          {RADII.map(([k, t]) => (
+            <option key={k} value={k}>{t}</option>
+          ))}
+        </Pick>
+      </Row>
+      <Row title="Gruppennamen in der Leiste" desc="Beschriftungen wie „Stil“ oder „Listen“ unter den Knöpfen. Aus spart Höhe.">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="labels" checked={l.labels} onChange={(e) => put({ labels: e.target.checked })} className="h-4 w-4 accent-[var(--accent)]" />
+          Anzeigen
+        </label>
+      </Row>
     </>
   );
 }
@@ -292,13 +437,13 @@ function KiTab() {
             </div>
           </div>
           <Row title="Modell">
-            <select aria-label="Claude-Modell" value={cfg.model} onChange={(e) => up({ model: e.target.value as ApiModel })} className="h-9 rounded-md border border-line bg-bg px-2 text-sm">
+            <Pick aria-label="Claude-Modell" value={cfg.model} onChange={(e) => up({ model: e.target.value as ApiModel })} className="h-9 rounded-md border border-line bg-bg px-2 text-sm">
               {API_MODELS.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
                 </option>
               ))}
-            </select>
+            </Pick>
           </Row>
           <Row title="Kosten vorher zeigen" desc="Vor jeder Anfrage die ungefähren Kosten anzeigen und bestätigen.">
             <input type="checkbox" checked={cfg.askCost} onChange={(e) => up({ askCost: e.target.checked })} className="h-5 w-5 accent-[var(--accent)]" aria-label="Kosten vorher zeigen" />
@@ -306,10 +451,10 @@ function KiTab() {
         </>
       )}
       <Row title="Was geht an die KI" desc="Standard: nur der markierte Text. Ohne Markierung die ganze Seite.">
-        <select aria-label="Was geht an die KI" value={cfg.scope} onChange={(e) => up({ scope: e.target.value as AiSettings["scope"] })} className="h-9 rounded-md border border-line bg-bg px-2 text-sm">
+        <Pick aria-label="Was geht an die KI" value={cfg.scope} onChange={(e) => up({ scope: e.target.value as AiSettings["scope"] })} className="h-9 rounded-md border border-line bg-bg px-2 text-sm">
           <option value="auswahl">Markierung</option>
           <option value="seite">Ganze Seite</option>
-        </select>
+        </Pick>
       </Row>
       {msg && (
         <p role="status" data-testid="ai-settings-msg" className={"mt-2 rounded-md px-3 py-2 text-sm " + (msg.ok ? "bg-accent-soft" : "bg-danger/10 text-danger")}>
@@ -339,6 +484,7 @@ function DatenTab() {
     return { size, count };
   }, []);
   const [cleaned, setCleaned] = useState<number | null>(null);
+  const [showClean, setShowClean] = useState(false);
 
   useEffect(() => {
     void navigator.storage?.persisted?.().then(setPersisted);
@@ -366,14 +512,25 @@ function DatenTab() {
       </Row>
       <Row
         title="Anhänge"
-        desc={cleaned === null ? "Bilder und Dateien in deinen Seiten. Nicht mehr benutzte lassen sich hier entfernen." : cleaned === 0 ? "Nichts Ungenutztes gefunden." : `${cleaned} ungenutzte${cleaned === 1 ? "r" : ""} Anhang entfernt.`}
+        desc={cleaned === null ? "Bilder und Dateien in deinen Seiten. Nicht mehr benutzte zeigt „Aufräumen“ vorher an." : cleaned === 0 ? "Nichts gelöscht." : `${cleaned} ungenutzte${cleaned === 1 ? "r" : ""} Anhang entfernt.`}
       >
         <div className="flex items-center gap-3">
           <span className="text-sm text-muted">{files ? `${files.count} · ${formatBytes(files.size)}` : "…"}</span>
-          <button type="button" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => void gcAttachments().then(setCleaned)}>
+          <button type="button" className={ghostBtn + " !py-1.5 text-xs"} aria-expanded={showClean} onClick={() => setShowClean((v) => !v)}>
             Aufräumen
           </button>
         </div>
+      </Row>
+      {showClean && (
+        <CleanupPanel
+          onDone={(n) => {
+            setCleaned(n);
+            setShowClean(false);
+          }}
+        />
+      )}
+      <Row title="Papierkorb leeren" desc="Gelöschte Seiten und Ordner liegen erst im Papierkorb. Nach dieser Zeit werden sie endgültig gelöscht.">
+        <TrashDays />
       </Row>
       <Row title="Automatisch speichern" desc="Änderungen werden sofort gesichert.">
         <span className="text-sm text-muted">Immer an</span>
@@ -381,6 +538,30 @@ function DatenTab() {
       <BackupRows />
       <Row title="Cloud-Sync" desc="Geräteübergreifend, lokal bleibt die Grundlage."><Select k="cloudSync" value="Aus" /></Row>
     </>
+  );
+}
+
+function TrashDays() {
+  const [d, setD] = useState(30);
+  useEffect(() => setD(trashDays()), []);
+  return (
+    <Pick
+      value={String(d)}
+      data-testid="trash-days"
+      onChange={(e) => {
+        const v = Number(e.target.value);
+        setD(v);
+        try {
+          localStorage.setItem(TRASH_KEY, String(v));
+        } catch {}
+      }}
+    >
+      <option value="7">Nach 7 Tagen</option>
+      <option value="14">Nach 14 Tagen</option>
+      <option value="30">Nach 30 Tagen</option>
+      <option value="90">Nach 90 Tagen</option>
+      <option value="0">Nie automatisch</option>
+    </Pick>
   );
 }
 
@@ -618,6 +799,7 @@ export function SettingsDialog() {
         <div className="min-w-0 flex-1" role="tabpanel">
           {settingsTab === "erscheinung" && <Erscheinung />}
           {settingsTab === "editor" && <EditorTab />}
+          {settingsTab === "tasten" && <KeysTab />}
           {settingsTab === "ki" && <KiTab />}
           {settingsTab === "daten" && <DatenTab />}
           {settingsTab === "ueber" && <UeberTab />}

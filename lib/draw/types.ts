@@ -8,7 +8,8 @@ export type HatchPattern = "holz-laengs" | "holz-quer" | "werkstoff" | "metall" 
 import type { Mat } from "./material";
 export type { Mat };
 
-type Base = { id: string };
+/** g: selbst gebildete Gruppe (Objekte zusammengefügt) */
+type Base = { id: string; g?: string };
 
 /** ch: Fase (beim Löschen wird die Ecke wieder geschlossen) */
 export type LineEnt = Base & { t: "line"; a: P; b: P; lt: LineType; ch?: boolean };
@@ -69,15 +70,26 @@ export type FastEnt = Base & {
   /** Setzen: erster Punkt ist die Mitte (Fuge) oder ein Ende */
   place?: "mitte" | "ende";
 };
-/** Furnier- bzw. Faserrichtung in der Ansicht */
-export type GrainEnt = Base & { t: "grain"; a: P; b: P; face: "oben" | "unten"; s?: string; h?: number };
+/** Furnier- bzw. Faserrichtung in der Ansicht. style: drei Striche (Faser, Berufsschule), Doppelpfeil (Furnier), Pfeil, Kreuz (Hirnholz) */
+export type GrainEnt = Base & { t: "grain"; a: P; b: P; face: "oben" | "unten"; s?: string; h?: number; style?: "faser" | "doppel" | "pfeil" | "kreuz" };
 export const BOM_HEAD = ["Pos.", "Menge", "Benennung", "Werkstoff", "Maße L × B × D"];
 export const BOM_COLS = [12, 14, 52, 42, 60];
 
 /** Oberflächenangabe nach DIN EN ISO 1302: p Spitze auf der Fläche, ang Richtung nach außen (rad) */
 export type SurfEnt = Base & { t: "surf"; p: P; ang: number; kind: "grund" | "abtrag" | "auftrag"; s?: string; h?: number };
 
-export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt | PosEnt | FastEnt | GrainEnt | SurfEnt;
+/**
+ * Verklebung nach DIN 919: an der Fuge kurze Freihandlinien quer zur Fuge.
+ * voll: 4 Striche bei at; teil: dichte Striche von a bis b. s: Klebstoff (z. B. PVAC) an einer Hinweislinie bis lp.
+ */
+export type GlueEnt = Base & { t: "glue"; a: P; b: P; kind: "voll" | "teil"; at: P; s?: string; lp?: P; h?: number };
+export type HwKind = "topf_a" | "topf_s" | "knopf" | "buegel" | "leiste" | "schloss";
+/** Beschlag, vereinfacht dargestellt: p Bezugspunkt, ang Richtung der Kante (rad), flip zur anderen Seite; w, L Maße in mm */
+export type HwEnt = Base & { t: "hw"; kind: HwKind; p: P; ang: number; flip?: boolean; w?: number; L?: number; s?: string; lp?: P; h?: number };
+/** Kennzeichnung einer Einzelheit: Kreis (Volllinie schmal) mit Buchstabe */
+export type DetailEnt = Base & { t: "detail"; c: P; r: number; lab: string };
+
+export type Ent = LineEnt | PolyEnt | CircleEnt | ArcEnt | TextEnt | DimEnt | HatchEnt | SectEnt | XlineEnt | LeaderEnt | BomEnt | PosEnt | FastEnt | GrainEnt | SurfEnt | GlueEnt | HwEnt | DetailEnt;
 export type Geo = LineEnt | PolyEnt | CircleEnt | ArcEnt;
 
 export type Format = "A5" | "A4" | "A3" | "A2" | "A1" | "A0" | "frei";
@@ -91,6 +103,8 @@ export type Fields = {
   date: string;
   material: string;
   sheet: string;
+  /** Geprüft (Schriftfeld der Berufsschule) */
+  checked?: string;
 };
 
 export type Style = {
@@ -144,6 +158,8 @@ export type Sheet = {
   frame?: boolean;
   /** Format wurde beim Anlegen bewusst gewählt */
   picked?: boolean;
+  /** Schriftfeld: Berufsschule (2 Zeilen) oder DIN EN ISO 7200 (3 Zeilen) */
+  tb?: "schule" | "iso";
   fields: Fields;
   style: Style;
 };
@@ -237,11 +253,11 @@ export const LAYERS: { id: LayerId; label: string; hint: string; group: "Linien"
   { id: "werkstoff", label: "Werkstoff-Hinweise", hint: "Kurzzeichen und Hinweislinien der Werkstoffe", group: "Werkstoff" },
   { id: "furnier", label: "Furnier und Beschichtung", hint: "Beschichtungslinien und ihre Angaben", group: "Werkstoff" },
   { id: "anleimer", label: "Kanten und Anleimer", hint: "Eingezeichnete Kanten und ihre Hinweise", group: "Werkstoff" },
-  { id: "verbinder", label: "Verbinder", hint: "Dübel, Schrauben, Bohrbilder mit Angabe", group: "Werkstoff" },
+  { id: "verbinder", label: "Verbinder und Beschläge", hint: "Dübel, Schrauben, Bohrbilder, Scharniere, Griffe, Schlösser", group: "Werkstoff" },
   { id: "masse", label: "Bemaßung", hint: "Alle Maße", group: "Beschriftung" },
   { id: "position", label: "Positionsnummern", hint: "Nummern im Kreis", group: "Beschriftung" },
-  { id: "symbole", label: "Symbole", hint: "Oberflächenzeichen, Faserrichtung", group: "Beschriftung" },
-  { id: "schnitt", label: "Schnitte", hint: "Schnittverläufe mit Buchstaben", group: "Beschriftung" },
+  { id: "symbole", label: "Symbole", hint: "Oberflächenzeichen, Faserrichtung, Verleimung", group: "Beschriftung" },
+  { id: "schnitt", label: "Schnitte", hint: "Schnittverläufe und Einzelheiten mit Buchstaben", group: "Beschriftung" },
   { id: "text", label: "Text", hint: "Texte, Ansichtsnamen, Hinweislinien", group: "Beschriftung" },
   { id: "stueckliste", label: "Stückliste", hint: "Tabelle über dem Schriftfeld", group: "Beschriftung" },
 ];
@@ -266,7 +282,7 @@ export const PATTERNS: { id: HatchPattern; label: string; hint: string }[] = [
   { id: "daemm", label: "Dämmstoff", hint: "Zickzacklinie" },
 ];
 
-export const emptyFields = (): Fields => ({ title: "", number: "", name: "", org: "", date: "", material: "", sheet: "" });
+export const emptyFields = (): Fields => ({ title: "", number: "", name: "", org: "", date: "", material: "", sheet: "", checked: "" });
 
 export const defaultLayers = (): Record<LayerId, LayerState> =>
   Object.fromEntries(LAYERS.map((l) => [l.id, { visible: true, print: l.id !== "hilfs" }])) as Record<LayerId, LayerState>;
@@ -347,7 +363,12 @@ export function layerOf(e: Ent): LayerId {
       return "position";
     case "grain":
     case "surf":
+    case "glue":
       return "symbole";
+    case "hw":
+      return "verbinder";
+    case "detail":
+      return "schnitt";
     case "fast":
       return "verbinder";
     case "xline":

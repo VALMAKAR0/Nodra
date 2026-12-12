@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/Select";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronsDownUp, Expand, Link2, Maximize2, Minimize2, Palette, Plus, Scan, Trash2, Unlink, X, CornerDownRight, Type } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -12,6 +13,9 @@ import { layout, MIND_COLORS, mid, NODE_H, subtree, type MindDoc, type MindLayou
 // Ziehen am Hintergrund verschiebt, Mausrad oder zwei Finger zoomen, Knoten ziehen schaltet auf freies Layout.
 
 type View = { x: number; y: number; k: number };
+
+/** Zwischenablage für Mindmap-Zweige */
+let mindClip: { root: string; nodes: MindNode[] } | null = null;
 
 export function MindMap({ id, doc, onChange, height, title }: { id: string; doc: MindDoc; onChange: (d: MindDoc) => void; height?: number; title?: string }) {
   const [cur, setCur] = useState(doc);
@@ -219,6 +223,19 @@ export function MindMap({ id, doc, onChange, height, title }: { id: string; doc:
     } else if (k === "Delete" || k === "Backspace") {
       e.preventDefault();
       remove(sel);
+    } else if ((e.ctrlKey || e.metaKey) && (k.toLowerCase() === "c" || k.toLowerCase() === "x")) {
+      e.preventDefault();
+      // Knoten mit allem darunter in die Zwischenablage
+      const ids = subtree(curRef.current, sel);
+      mindClip = { root: sel, nodes: curRef.current.nodes.filter((x) => ids.has(x.id)).map((x) => ({ ...x })) };
+      if (k.toLowerCase() === "x") remove(sel);
+    } else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "v") {
+      e.preventDefault();
+      if (!mindClip) return;
+      const map = new Map(mindClip.nodes.map((x) => [x.id, mid()]));
+      const added = mindClip.nodes.map((x) => ({ ...x, id: map.get(x.id)!, parent: x.id === mindClip!.root ? sel : map.get(x.parent ?? "") ?? sel, x: undefined, y: undefined }));
+      commit({ ...curRef.current, nodes: [...curRef.current.nodes.map((x) => (x.id === sel ? { ...x, folded: false } : x)), ...added] });
+      setSel(map.get(mindClip.root) ?? sel);
     } else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") {
       e.preventDefault();
       if (e.shiftKey) redo();
@@ -455,11 +472,11 @@ export function MindMap({ id, doc, onChange, height, title }: { id: string; doc:
           </>
         ) : (
           <>
-            <select aria-label="Layout" data-testid="mind-layout" className="h-8 rounded-md border border-line bg-surface px-1 text-xs [@media(pointer:coarse)]:h-10" value={cur.layout} onChange={(e) => setLayout(e.target.value as MindLayout)}>
+            <Select aria-label="Layout" data-testid="mind-layout" className="h-8 rounded-md border border-line bg-surface px-1 text-xs [@media(pointer:coarse)]:h-10" value={cur.layout} onChange={(e) => setLayout(e.target.value as MindLayout)}>
               <option value="beidseitig">Beidseitig</option>
               <option value="rechts">Nach rechts</option>
               <option value="frei">Frei</option>
-            </select>
+            </Select>
             <span className="px-1 text-[11px] text-muted">Knoten antippen zum Bearbeiten</span>
           </>
         )}

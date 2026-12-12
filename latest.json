@@ -1,9 +1,21 @@
 {
-  "version": "0.13.0",
-  "build": 20,
+  "version": "0.13.1",
+  "build": 21,
   "date": "2026-12-12",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.0/nodra-0.13.0.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.1/nodra-0.13.1.apk",
   "history": [
+    {
+      "version": "0.13.1",
+      "date": "2026-12-12",
+      "notes": [
+        "Mehrere Maßstäbe auf einem Blatt: unten rechts neben den Blatt-Reitern zeigt jede Zeichnung ihren Maßstab als Knopf",
+        "Der Knopf mit dem Maßstab-Symbol legt eine weitere Zeichnung mit eigenem Maßstab an, zum Beispiel Hauptzeichnung 1:10 und Teilschnitt 1:1",
+        "Antippen eines Maßstab-Knopfs wechselt die Zeichnung, die anderen stehen blass im Hintergrund",
+        "Aktiven Maßstab antippen: Zeichnung verschieben (ganze Zeichnung ziehen), Maßstab ändern, Auswahl in eine andere Zeichnung schieben, Zeichnung entfernen",
+        "Schriftfeld zeigt alle Maßstäbe, zum Beispiel „1:10 / 1:1“; PDF, PNG, SVG und Export zeigen alle Zeichnungen",
+        "Grenzen: Fang und Auswahl wirken nur in der aktiven Zeichnung, Maße über zwei Zeichnungen gibt es nicht, DXF enthält nur die gewählte Zeichnung, Verschieben zwischen Zeichnungen leert deren Rückgängig-Verlauf"
+      ]
+    },
     {
       "version": "0.13.0",
       "date": "2026-12-12",

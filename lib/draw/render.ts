@@ -28,7 +28,7 @@ export const frameOn = (sh: Sheet) => sh.frame !== false;
 export function sheetXf(sh: Sheet): Xf {
   const [W, H] = sheetSize(sh);
   const f = frameOn(sh);
-  return { s: sh.scale[0] / sh.scale[1], ox: f ? FRAME.left : 0, oy: f ? FRAME.other : 0, W, H };
+  return { s: sh.scale[0] / sh.scale[1], ox: (f ? FRAME.left : 0) + (sh.off?.[0] ?? 0), oy: (f ? FRAME.other : 0) + (sh.off?.[1] ?? 0), W, H };
 }
 
 export const toPaper = (xf: Xf, p: P): P => [xf.ox + p[0] * xf.s, xf.H - (xf.oy + p[1] * xf.s)];
@@ -1282,7 +1282,7 @@ export function titleFields(sh: Sheet): TitleField[] {
 const SCHULE = { c1: 88, c2: 151, r1: 29, r2: 62 };
 
 /** Schriftfeld der Berufsschule: oben Benennung | Werkstoff | Nr., unten Maßstab | Geprüft | Datum | Gezeichnet | Klasse */
-function schuleBlock(sh: Sheet, ot: Out, W: ReturnType<typeof widths>) {
+function schuleBlock(sh: Sheet, ot: Out, W: ReturnType<typeof widths>, scaleTxt: string) {
   const T = TB_SCHULE;
   const S = SCHULE;
   const f = sh.fields;
@@ -1299,7 +1299,6 @@ function schuleBlock(sh: Sheet, ot: Out, W: ReturnType<typeof widths>) {
     const h = fitH(s, w, hv);
     ot.text(fit(s, w, hv), [(x0 + x1) / 2, (16 - 1.6 - lh - h) / 2], h, 0, "c");
   };
-  const scaleTxt = `${fmtNum(sh.scale[0], 2)}:${fmtNum(sh.scale[1], 2)}`;
   const row2: [string, string, number, number][] = [
     ["Maßstab", scaleTxt, 0, S.r1],
     ["Geprüft", f.checked ?? "", S.r1, S.r2],
@@ -1324,7 +1323,8 @@ function schuleBlock(sh: Sheet, ot: Out, W: ReturnType<typeof widths>) {
   }
 }
 
-export function frameLines(sh: Sheet, sheetLabel = ""): Prim[] {
+export function frameLines(sh: Sheet, sheetLabel = "", scaleOver?: string): Prim[] {
+  const scaleTxt = scaleOver ?? `${fmtNum(sh.scale[0], 2)}:${fmtNum(sh.scale[1], 2)}`;
   const [Wd, Ht] = sheetSize(sh);
   const W = widths(sh.group);
   const o = new Out(Ht, !!sh.style.slant);
@@ -1338,7 +1338,7 @@ export function frameLines(sh: Sheet, sheetLabel = ""): Prim[] {
   const Tz = tbSize(sh);
   if (tbKind(sh) === "schule") {
     const ot = new Out(Tz.h, !!sh.style.slant);
-    schuleBlock(sh, ot, W);
+    schuleBlock(sh, ot, W, scaleTxt);
     const k = Math.min(1, (x1 - x0) / Tz.w, (y1 - y0) / (Tz.h * 2));
     for (const p of ot.prims) {
       const a = p.pts;
@@ -1365,7 +1365,6 @@ export function frameLines(sh: Sheet, sheetLabel = ""): Prim[] {
   ot.path([[tx + 90, r2], [tx + 90, ty + TB.h]], thinW);
   const lab = (s: string, x: number, yTop: number) => ot.text(s, [x + 1.2, yTop - 2.6], 1.8, 0, "l");
   const val = (s: string, x: number, yBot: number, h = 3.5) => ot.text(s, [x + 1.5, yBot + 1.6], h, 0, "l");
-  const scaleTxt = `${fmtNum(sh.scale[0], 2)}:${fmtNum(sh.scale[1], 2)}`;
   const cells: [string, string, number, number][] = [
     ["Name", f.name, 0, 50],
     ["Klasse / Firma", f.org, 50, 50],
@@ -1404,9 +1403,9 @@ const fitH = (s: string, w: number, h: number) => {
 };
 const fit = (s: string, w: number, h: number) => (textWidth(s, fitH(s, w, h)) <= w + 0.01 ? s : s.slice(0, Math.max(1, Math.floor(s.length * (w / textWidth(s, fitH(s, w, h)))))));
 
-export function docPrims(doc: DrawingDoc, mode: "print" | "screen", sheetLabel = ""): { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] {
+function entGroups(doc: DrawingDoc, mode: "print" | "screen"): { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] {
   const xf = sheetXf(doc.sheet);
-  const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [{ layer: "frame", prims: frameLines(doc.sheet, sheetLabel) }];
+  const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [];
   const cuts = dowelCuts(doc);
   const shown = (l: LayerId) => {
     const st = doc.layers[l];
@@ -1420,6 +1419,13 @@ export function docPrims(doc: DrawingDoc, mode: "print" | "screen", sheetLabel =
     if (!pr.length) continue;
     out.push({ layer: ly, id: e.id, prims: e.t === "hatch" && cuts.length ? cutPrims(pr, cuts) : pr });
   }
+  return out;
+}
+
+export function docPrims(doc: DrawingDoc, mode: "print" | "screen", sheetLabel = ""): { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] {
+  const out: { layer: LayerId | "frame"; id?: string; prims: Prim[] }[] = [{ layer: "frame", prims: frameLines(doc.sheet, sheetLabel, doc.scaleTxt) }];
+  out.push(...entGroups(doc, mode));
+  for (const w of doc.with ?? []) out.push(...entGroups(w, mode));
   return out;
 }
 

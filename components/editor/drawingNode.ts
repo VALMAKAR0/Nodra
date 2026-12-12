@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/react";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { toSvg } from "@/lib/draw/export";
 import { sheetSize } from "@/lib/draw/render";
-import { eid, newBook, parseBook } from "@/lib/draw/types";
+import { eid, newBook, pages, parseBook } from "@/lib/draw/types";
 import { useEditorStore } from "@/store/editor";
 
 export const DrawingNode = Node.create({
@@ -51,12 +51,13 @@ export const DrawingNode = Node.create({
       const paint = (json: string) => {
         data = json;
         const b = parseBook(json);
-        const d = b.sheets[0]!;
+        const pgs = pages(b);
+        const d = pgs[0]!;
         const [W, H] = sheetSize(d.sheet);
         sheet.style.aspectRatio = `${W} / ${H}`;
         // Hochformat nicht breiter als nötig, sonst wird es von max-height beschnitten
         sheet.style.maxWidth = H > W ? `calc(78vh * ${W} / ${H})` : "";
-        const n = b.sheets.length;
+        const n = pgs.length;
         sheet.innerHTML =
           toSvg(d, { bg: "#fff", label: n > 1 ? `1/${n}` : undefined }).replace(/width="[^"]+mm" height="[^"]+mm"/, 'width="100%" height="100%"') +
           (n > 1 ? `<span class="nodra-drawing-count">${n} Blätter</span>` : "");

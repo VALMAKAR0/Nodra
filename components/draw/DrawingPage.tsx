@@ -5,7 +5,7 @@ import * as Y from "yjs";
 import { DrawingEditor } from "@/components/draw/DrawingEditor";
 import type { Page } from "@/lib/db";
 import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
-import { eid, newBook, parseBook, type Book } from "@/lib/draw/types";
+import { eid, newBook, pages, parseBook, type Book } from "@/lib/draw/types";
 import { toThumb } from "@/lib/draw/export";
 import { db } from "@/lib/db";
 import { fmtNum } from "@/lib/draw/geom";
@@ -19,7 +19,7 @@ function findEl(frag: Y.XmlFragment): Y.XmlElement | null {
 const previewOf = (b: Book) => {
   const d = b.sheets[0]!;
   const n = b.sheets.reduce((a, x) => a + x.ents.length, 0);
-  const parts = [d.sheet.fields.title, b.sheets.length > 1 ? `${b.sheets.length} Blätter` : d.sheet.format === "frei" ? "Freies Format" : `${d.sheet.format} ${d.sheet.orient}`, `${fmtNum(d.sheet.scale[0], 2)}:${fmtNum(d.sheet.scale[1], 2)}`, `${n} Objekte`];
+  const parts = [d.sheet.fields.title, pages(b).length > 1 ? `${pages(b).length} Blätter` : d.sheet.format === "frei" ? "Freies Format" : `${d.sheet.format} ${d.sheet.orient}`, `${fmtNum(d.sheet.scale[0], 2)}:${fmtNum(d.sheet.scale[1], 2)}`, `${n} Objekte`];
   return parts.filter(Boolean).join(" · ");
 };
 
@@ -72,7 +72,7 @@ export function DrawingPage({ page }: { page: Page }) {
       const d = lastDoc.current;
       if (!d) return;
       lastDoc.current = null;
-      void toThumb(d.sheets[0]!)
+      void toThumb(pages(d)[0]!)
         .then((t) => db.pages.update(page.id, { thumb: t }))
         .catch(() => {});
     };

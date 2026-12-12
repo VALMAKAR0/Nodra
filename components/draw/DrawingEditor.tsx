@@ -31,7 +31,7 @@ import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
 import { arrangeDims, autoPlace, autoPlaceAll, duplicateDims } from "@/lib/draw/place";
 import { coatLabel, DOWEL_KINDS, EDGES, FAST_DEFAULT, isUmriss, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Frame as PFrame, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
-  BOM_COLS, BOM_HEAD, eid, FORMATS, isGeo, layerOf as layerName, layerOpen, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type HwKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
+  BOM_COLS, BOM_HEAD, eid, FORMATS, rootOf, pages, fmtScale, isGeo, layerOf as layerName, layerOpen, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type HwKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
 } from "@/lib/draw/types";
 
 const btnBase =
@@ -438,20 +438,24 @@ function ExportMenu({ title }: { title: string }) {
     const st = useDraw.getState();
     const book = st.book();
     const doc = st.doc;
-    const n = book.sheets.length;
-    const label = n > 1 ? `${st.active + 1}/${n}` : "1/1";
+    const pgs = pages(book);
+    const roots = book.sheets.filter((x) => !x.host);
+    const pi = Math.max(0, roots.findIndex((x) => x.id === rootOf(book.sheets[st.active]!)));
+    const page = pgs[pi]!;
+    const n = pgs.length;
+    const label = n > 1 ? `${pi + 1}/${n}` : "1/1";
     const base = safeName(doc.sheet.fields.title || title);
-    const name = n > 1 && kind !== "pdf" ? `${base} ${safeName(book.sheets[st.active]!.name)}` : base;
+    const name = n > 1 && kind !== "pdf" ? `${base} ${safeName(roots[pi]!.name)}` : base;
     try {
       const out: [Blob, string] | null =
         kind === "pdf"
-          ? [await toPdf(book.sheets, doc.sheet.fields.title || title), base + ".pdf"]
+          ? [await toPdf(pgs, doc.sheet.fields.title || title), base + ".pdf"]
           : kind === "pdfone"
-            ? [await toPdf([doc], doc.sheet.fields.title || title), name + ".pdf"]
+            ? [await toPdf([page], doc.sheet.fields.title || title), name + ".pdf"]
             : kind === "svg"
-              ? [new Blob([toSvg(doc, { label })], { type: "image/svg+xml" }), name + ".svg"]
+              ? [new Blob([toSvg(page, { label })], { type: "image/svg+xml" }), name + ".svg"]
               : kind === "png"
-                ? [await toPng(doc, 200, label), name + ".png"]
+                ? [await toPng(page, 200, label), name + ".png"]
                 : [new Blob([toDxf(doc, label)], { type: "application/dxf" }), name + ".dxf"];
       const m = await download(out[0], out[1]);
       if (m) flash(m);
@@ -459,7 +463,7 @@ function ExportMenu({ title }: { title: string }) {
       flash(e instanceof Error ? e.message : "Export fehlgeschlagen.");
     }
   };
-  const multi = useDraw((s) => s.sheets.length > 1);
+  const multi = useDraw((s) => s.sheets.filter((x) => !x.host).length > 1);
   const items: [string, string, string][] = [
     ["pdf", multi ? "PDF, alle Blätter" : "PDF, maßstabsgetreu", "Vektor, Blattgröße 1:1 zum Drucken"],
     ...(multi ? ([["pdfone", "PDF, nur dieses Blatt", "Eine Seite"]] as [string, string, string][]) : []),
@@ -2334,6 +2338,112 @@ function DimDrive({ e }: { e: Extract<Ent, { t: "dim" }> }) {
   );
 }
 
+/** Maßstäbe auf dem Blatt: jede Zeichnung hat ihren eigenen, Antippen wechselt, „+“ legt eine weitere an */
+function ScaleChips() {
+  const sheets = useDraw((s) => s.sheets);
+  const active = useDraw((s) => s.active);
+  const scale = useDraw((s) => s.doc.sheet?.scale);
+  const hasSel = useDraw((s) => s.sel.length > 0);
+  const moveDraw = useDraw((s) => s.moveDraw);
+  const st = useDraw.getState;
+  const [menu, setMenu] = useState<{ kind: "chip" | "add"; x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => !(e.target as HTMLElement).closest?.("[data-scale-menu]") && setMenu(null);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [menu]);
+  const cur = sheets[active];
+  if (!cur || !scale) return null;
+  const rid = rootOf(cur);
+  const grp = sheets.map((x, i) => ({ x, i })).filter(({ x }) => rootOf(x) === rid);
+  const scaleOf = (i: number): [number, number] => (i === active ? scale : sheets[i]!.sheet.scale);
+  const item = "flex w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface2 disabled:opacity-40 [@media(pointer:coarse)]:py-3 text-text";
+  const pos = menu ? { left: Math.min(menu.x, window.innerWidth - 210), top: menu.y - 6, transform: "translateY(-100%)" } : {};
+  return (
+    <div className="flex shrink-0 items-center gap-0.5" data-testid="scale-chips">
+      {grp.map(({ x, i }) => (
+        <button
+          key={x.id}
+          type="button"
+          data-testid="scale-chip"
+          aria-label={`Zeichnung im Maßstab ${fmtScale(scaleOf(i))}`}
+          aria-current={i === active}
+          className={"h-7 shrink-0 rounded-md px-2 font-sans text-xs font-medium [@media(pointer:coarse)]:h-9 " + (i === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
+          onClick={(e) => {
+            if (i !== active) return st().switchSheet(i);
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            setMenu(menu?.kind === "chip" ? null : { kind: "chip", x: r.left, y: r.top });
+          }}
+        >
+          {fmtScale(scaleOf(i))}
+        </button>
+      ))}
+      <button
+        type="button"
+        data-testid="add-scale"
+        aria-label="Weiteren Maßstab auf diesem Blatt hinzufügen"
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9"
+        onClick={(e) => {
+          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+          setMenu(menu?.kind === "add" ? null : { kind: "add", x: r.left, y: r.top });
+        }}
+      >
+        <Scaling size={14} />
+      </button>
+      {menu &&
+        createPortal(
+          <div data-scale-menu role="menu" className="pop fixed z-[95] w-52 rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow)]" style={pos}>
+            {menu.kind === "add" ? (
+              <>
+                <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">Weitere Zeichnung auf diesem Blatt, mit eigenem Maßstab:</p>
+                <div className="grid grid-cols-3 gap-1 p-1">
+                  {SCALES.map((sc) => (
+                    <button
+                      key={fmtScale(sc)}
+                      type="button"
+                      role="menuitem"
+                      data-testid="add-scale-opt"
+                      className="rounded-md border border-line px-1 py-2 text-center text-sm text-text hover:bg-surface2"
+                      onClick={() => {
+                        setMenu(null);
+                        st().addDrawing(sc);
+                      }}
+                    >
+                      {fmtScale(sc)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <button type="button" role="menuitem" className={item} data-testid="move-draw" onClick={() => { setMenu(null); st().set({ moveDraw: !moveDraw, tool: "select", sel: [] }); }}>
+                  {moveDraw ? "Verschieben beenden" : "Zeichnung verschieben"}
+                </button>
+                <button type="button" role="menuitem" className={item} onClick={() => { setMenu(null); window.dispatchEvent(new Event("nodra-sheet-dialog")); }}>
+                  Maßstab ändern
+                </button>
+                {grp
+                  .filter(({ i }) => i !== active)
+                  .map(({ x, i }) => (
+                    <button key={x.id} type="button" role="menuitem" disabled={!hasSel} className={item} data-testid="sel-to-drawing" onClick={() => { setMenu(null); st().moveSelToDrawing(i); }}>
+                      Auswahl nach {fmtScale(scaleOf(i))}
+                    </button>
+                  ))}
+                {cur.host && (
+                  <button type="button" role="menuitem" className={item + " !text-danger"} data-testid="del-drawing" onClick={() => { setMenu(null); st().delSheet(active); }}>
+                    Diese Zeichnung entfernen
+                  </button>
+                )}
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
 function SheetTabs() {
   const sheets = useDraw((s) => s.sheets);
   const active = useDraw((s) => s.active);
@@ -2349,7 +2459,7 @@ function SheetTabs() {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scroll-thin">
       {sheets.map((x, i) =>
-        rename === i ? (
+        x.host ? null : rename === i ? (
           <input
             key={x.id}
             autoFocus
@@ -2371,10 +2481,10 @@ function SheetTabs() {
             key={x.id}
             type="button"
             data-sheet={i}
-            aria-current={i === active}
-            className={"h-7 shrink-0 rounded-md px-2.5 font-sans text-xs font-medium [@media(pointer:coarse)]:h-9 " + (i === active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
+            aria-current={rootOf(sheets[active]!) === x.id}
+            className={"h-7 shrink-0 rounded-md px-2.5 font-sans text-xs font-medium [@media(pointer:coarse)]:h-9 " + (rootOf(sheets[active]!) === x.id ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
             onClick={(e) => {
-              if (i === active) {
+              if (rootOf(sheets[active]!) === x.id) {
                 const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
                 setMenu(menu ? null : { i, x: r.left, y: r.top });
               } else st().switchSheet(i);
@@ -2397,14 +2507,14 @@ function SheetTabs() {
                 ["Duplizieren", () => st().addSheet(true)],
                 ["Nach links", () => st().moveSheet(menu.i, -1)],
                 ["Nach rechts", () => st().moveSheet(menu.i, 1)],
-                ["Löschen", () => sheets.length > 1 && st().delSheet(menu.i)],
+                ["Löschen", () => sheets.filter((y) => !y.host).length > 1 && st().delSheet(menu.i)],
               ] as [string, () => void][]
             ).map(([l, fn]) => (
               <button
                 key={l}
                 type="button"
                 role="menuitem"
-                disabled={l === "Löschen" && sheets.length < 2}
+                disabled={l === "Löschen" && sheets.filter((y) => !y.host).length < 2}
                 className={"flex w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface2 disabled:opacity-40 [@media(pointer:coarse)]:py-3 " + (l === "Löschen" ? "text-danger" : "text-text")}
                 onClick={() => {
                   setMenu(null);
@@ -2430,6 +2540,7 @@ function StatusBar() {
   return (
     <div className="box-content flex h-8 shrink-0 items-center gap-2 border-t border-line bg-surface px-2 pb-[var(--sab)] font-mono text-[11px] text-muted [@media(pointer:coarse)]:h-9">
       <SheetTabs />
+      <ScaleChips />
       {notice && (
         <span role="status" data-testid="draw-notice" className={"max-w-[45%] truncate font-sans font-medium " + (info ? "text-accent" : "text-danger")}>
           {notice}

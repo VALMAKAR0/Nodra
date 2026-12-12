@@ -162,6 +162,8 @@ export type Sheet = {
   tb?: "schule" | "iso";
   fields: Fields;
   style: Style;
+  /** Versatz des Modell-Nullpunkts auf dem Blatt (mm, y nach oben), für weitere Zeichnungen mit eigenem Maßstab */
+  off?: [number, number];
 };
 
 export const styleFor = (norm: Norm, group = 0.5): Style => ({
@@ -213,9 +215,14 @@ export type DrawingDoc = {
   sheet: Sheet;
   ents: Ent[];
   layers: Record<LayerId, LayerState>;
+  /** nur für Ausgabe: weitere Zeichnungen mit anderem Maßstab auf demselben Blatt */
+  with?: DrawingDoc[];
+  /** nur für Ausgabe: Maßstabsangabe im Schriftfeld, z. B. „1:10 / 1:1“ */
+  scaleTxt?: string;
 };
 
-export type SheetDoc = DrawingDoc & { id: string; name: string };
+/** host: Blatt, auf dem diese Zeichnung mit eigenem Maßstab steht (fehlt bei normalen Blättern) */
+export type SheetDoc = DrawingDoc & { id: string; name: string; host?: string };
 export type Task = { text: string; images: string[] };
 
 export type Book = { v: 2; sheets: SheetDoc[]; task?: Task };
@@ -335,12 +342,69 @@ export function parseBook(json: string | null | undefined): Book {
   try {
     const d = JSON.parse(json) as Partial<Book> & Partial<DrawingDoc>;
     if (d.v === 2 && Array.isArray(d.sheets) && d.sheets.length)
-      return { v: 2, sheets: d.sheets.map((x, i) => ({ ...normDoc(x), id: x.id || eid(), name: x.name || `Blatt ${i + 1}` })), task: normTask(d.task) };
+      return { v: 2, sheets: fixHosts(d.sheets.map((x, i) => ({ ...normDoc(x), id: x.id || eid(), name: x.name || `Blatt ${i + 1}`, ...(typeof x.host === "string" ? { host: x.host } : {}) }))), task: normTask(d.task) };
     return { v: 2, sheets: [newSheet(normDoc(d), "Blatt 1")] };
   } catch {
     return newBook();
   }
 }
+
+/** host nur behalten, wenn das Blatt existiert und selbst keine weitere Zeichnung ist; weitere Zeichnungen stehen direkt hinter ihrem Blatt */
+function fixHosts(list: SheetDoc[]): SheetDoc[] {
+  const roots = new Set(list.filter((x) => !x.host).map((x) => x.id));
+  const clean = list.map((x) => (x.host && !roots.has(x.host) ? (({ host: _h, ...r }) => r as SheetDoc)(x) : x));
+  if (!clean.some((x) => !x.host)) return list.map((x) => (({ host: _h, ...r }) => r as SheetDoc)(x));
+  const out: SheetDoc[] = [];
+  for (const r of clean.filter((x) => !x.host)) out.push(r, ...clean.filter((x) => x.host === r.id));
+  return out;
+}
+
+/** Eigenschaften, die alle Zeichnungen auf einem Blatt teilen (alles außer Maßstab und Versatz) */
+const SHARED = ["format", "orient", "size", "frame", "picked", "tb", "titleBlock", "norm", "group", "fields", "style"] as const;
+
+export const rootOf = (x: SheetDoc) => x.host ?? x.id;
+
+/** Blatt-Eigenschaften der Zeichnung `from` auf alle anderen Zeichnungen desselben Blatts übertragen */
+export function shareSheet(sheets: SheetDoc[], from: number): SheetDoc[] {
+  const src = sheets[from];
+  if (!src) return sheets;
+  const root = rootOf(src);
+  let any = false;
+  const out = sheets.map((x, i) => {
+    if (i === from || rootOf(x) !== root) return x;
+    const sh = { ...x.sheet } as Record<string, unknown>;
+    let diff = false;
+    for (const k of SHARED) {
+      const v = (src.sheet as Record<string, unknown>)[k];
+      if (sh[k] !== v) {
+        sh[k] = v;
+        diff = true;
+      }
+    }
+    if (!diff) return x;
+    any = true;
+    return { ...x, sheet: sh as unknown as Sheet };
+  });
+  return any ? out : sheets;
+}
+
+const n2 = (v: number) => String(Math.round(v * 100) / 100).replace(".", ",");
+export const fmtScale = (sc: [number, number]) => `${n2(sc[0])}:${n2(sc[1])}`;
+
+/** Maßstäbe eines Blatts für das Schriftfeld, z. B. „1:10 / 1:1“ (gleiche nur einmal) */
+export const scaleTextOf = (docs: DrawingDoc[]) => [...new Set(docs.map((d) => fmtScale(d.sheet.scale)))].join(" / ");
+
+/** Blatt `i` (ohne host) mit allen weiteren Zeichnungen darauf, zum Zeichnen und Ausgeben */
+export function composePage(sheets: SheetDoc[], i: number): DrawingDoc {
+  const root = sheets[i]!;
+  const shared = shareSheet(sheets, i);
+  const subs = shared.filter((x) => x.host === root.id);
+  if (!subs.length) return root;
+  return { ...root, with: subs, scaleTxt: scaleTextOf([root, ...subs]) };
+}
+
+/** Alle Blätter (ohne die weiteren Zeichnungen, die auf ihnen stehen) als fertige Seiten */
+export const pages = (book: Book): DrawingDoc[] => book.sheets.flatMap((x, i) => (x.host ? [] : [composePage(book.sheets, i)]));
 
 export function parseDrawing(json: string | null | undefined): DrawingDoc {
   return parseBook(json).sheets[0]!;

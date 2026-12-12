@@ -1,6 +1,6 @@
 import { db, type Page } from "@/lib/db";
 import { toPdf as drawingPdf } from "@/lib/draw/export";
-import { parseBook } from "@/lib/draw/types";
+import { pages, parseBook } from "@/lib/draw/types";
 import { collectHeads, toHtml, type Ctx } from "./html";
 import { toMarkdown, toText } from "./md";
 import type { PdfOpts } from "./pdf";
@@ -18,7 +18,7 @@ export async function exportPage(page: Page, format: "pdf" | "md" | "txt" | "htm
   const draw = page.kind === "drawing" ? tree.find((n) => n.type === "drawing") : undefined;
   if (draw && opts.scale !== false) {
     const book = parseBook(String(draw.attrs.data ?? ""));
-    return { blob: await drawingPdf(book.sheets, page.title), ext: "pdf" };
+    return { blob: await drawingPdf(pages(book), page.title), ext: "pdf" };
   }
   let mod: typeof import("./pdf");
   try {

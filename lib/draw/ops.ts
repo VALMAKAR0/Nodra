@@ -26,7 +26,7 @@ function cutsOf(doc: DrawingDoc) {
 export function cachedPrims(e: Ent, xf: Xf, doc: DrawingDoc): Prim[] {
   // Stil gehört in den Schlüssel, sonst bleiben Maße nach „Größen und Abstände“ alt
   const cuts = e.t === "hatch" ? cutsOf(doc) : null;
-  const key = `${xf.s}|${xf.W}|${xf.H}|${xf.ox}|${doc.sheet.group}|${doc.sheet.norm}|${styleKey(doc.sheet.style)}${cuts ? "|" + cuts.sig : ""}`;
+  const key = `${xf.s}|${xf.W}|${xf.H}|${xf.ox}|${xf.oy}|${doc.sheet.group}|${doc.sheet.norm}|${styleKey(doc.sheet.style)}${cuts ? "|" + cuts.sig : ""}`;
   const c = primCache.get(e);
   if (c && c.key === key) return c.prims;
   let prims = entPrims(e, xf, doc.sheet);

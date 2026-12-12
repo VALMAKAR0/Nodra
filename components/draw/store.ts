@@ -11,7 +11,8 @@ import { findJoint, JOINT_KINDS, planJoint } from "@/lib/draw/joint";
 import { areaToPolys as areaPolys, attachments, boolParts, detailCopy, gapCut, grooveRect, inArea, moveWith, partArea, partOf, selParts, type BoolOp } from "@/lib/draw/part";
 import { segDist as segDistP } from "@/lib/draw/geom";
 import pc from "polygon-clipping";
-import { eid, isGeo, newSheet, type HwKind, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
+import { drawArea, frameOn, FRAME, sheetXf, toPaper, fromPaper } from "@/lib/draw/render";
+import { eid, isGeo, newSheet, rootOf, shareSheet, type Sheet, type HwKind, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
 
 export type ToolId =
   | "select" | "line" | "poly" | "rect" | "circle" | "arc" | "text"
@@ -162,6 +163,8 @@ export type DrawState = {
   sheets: SheetDoc[];
   active: number;
   hist: Record<string, { past: DrawingDoc[]; future: DrawingDoc[] }>;
+  /** Ziehen verschiebt die ganze Zeichnung auf dem Blatt (Versatz), nicht ihre Objekte */
+  moveDraw: boolean;
 };
 
 const initialOpts = (): Opts => ({
@@ -216,6 +219,12 @@ type Actions = {
   delSheet: (i: number) => void;
   renameSheet: (i: number, name: string) => void;
   moveSheet: (i: number, d: -1 | 1) => void;
+  /** weitere Zeichnung mit eigenem Maßstab auf dem aktuellen Blatt */
+  addDrawing: (scale: [number, number]) => void;
+  /** ganze Zeichnung auf dem Blatt verschieben (Versatz in mm) */
+  setDrawOff: (off: [number, number]) => void;
+  /** Auswahl in eine andere Zeichnung desselben Blatts verschieben: gleiche Stelle auf dem Papier, echte Größe */
+  moveSelToDrawing: (j: number) => void;
   copySel: (cut?: boolean) => void;
   paste: () => void;
   set: (p: Partial<DrawState>) => void;
@@ -287,6 +296,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   sheets: [],
   active: 0,
   hist: {},
+  moveDraw: false,
 
   load: (book) =>
     set({
@@ -294,6 +304,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
       task: book.task ?? null,
       active: 0,
       hist: {},
+      moveDraw: false,
       doc: book.sheets[0]!,
       opts: { ...get().opts, textH: book.sheets[0]!.sheet.style.textDef },
       past: [],
@@ -310,7 +321,8 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     }),
   book: () => {
     const s = get();
-    const sheets = s.sheets.map((x, i) => (i === s.active ? ({ ...(s.doc as SheetDoc), id: x.id, name: x.name } as SheetDoc) : x));
+    const cur = s.sheets.map((x, i) => (i === s.active ? ({ ...(s.doc as SheetDoc), id: x.id, name: x.name, ...(x.host ? { host: x.host } : {}) } as SheetDoc) : x));
+    const sheets = shareSheet(cur, s.active);
     return s.task ? { v: 2, sheets, task: s.task } : { v: 2, sheets };
   },
   switchSheet: (i) => {
@@ -321,27 +333,48 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const hist = { ...s.hist, [cur.id]: { past: s.past, future: s.future } };
     const next = sheets[i]!;
     const h = hist[next.id] ?? { past: [], future: [] };
-    set({ sheets, active: i, hist, doc: next, past: h.past, future: h.future, sel: [], pts: [], picks: [], chain: null, tool: s.tool === "select" ? "select" : s.tool });
+    set({ sheets, active: i, hist, doc: next, past: h.past, future: h.future, sel: [], pts: [], picks: [], chain: null, moveDraw: false, tool: s.tool === "select" ? "select" : s.tool });
     window.dispatchEvent(new Event("nodra-draw-fit"));
   },
   addSheet: (dup) => {
     const s = get();
     const sheets = get().book().sheets;
     const cur = sheets[s.active]!;
-    const base: DrawingDoc = dup ? { ...cur, ents: cur.ents.map((e) => ({ ...e, id: eid() })) } : { ...cur, ents: [] };
-    const ns = newSheet({ ...base, sheet: { ...base.sheet, fields: { ...base.sheet.fields, sheet: "" }, ...(dup ? {} : { picked: false }) } }, dup ? `${cur.name} (Kopie)` : `Blatt ${sheets.length + 1}`);
-    const all = [...sheets.slice(0, s.active + 1), ns, ...sheets.slice(s.active + 1)];
-    set({ sheets: all, active: s.active + 1, hist: { ...s.hist, [cur.id]: { past: s.past, future: s.future } }, doc: ns, past: [], future: [], sel: [], pts: [], picks: [], chain: null, rev: s.rev + 1 });
+    const rid = rootOf(cur);
+    const ri = sheets.findIndex((x) => x.id === rid);
+    const root = sheets[ri]!;
+    const end = ri + sheets.filter((x) => rootOf(x) === rid).length;
+    const fresh = (d: SheetDoc, name: string, host?: string): SheetDoc => ({ ...newSheet({ ...d, ents: d.ents.map((e) => ({ ...e, id: eid() })) }, name), ...(host ? { host } : {}) });
+    let added: SheetDoc[];
+    if (dup) {
+      const nr = fresh({ ...root, sheet: { ...root.sheet, fields: { ...root.sheet.fields, sheet: "" } } }, `${root.name} (Kopie)`);
+      const subs = sheets.filter((x) => x.host === rid).map((x) => fresh(x, x.name, nr.id));
+      added = [nr, ...subs];
+    } else {
+      const base: DrawingDoc = { ...root, ents: [] };
+      added = [newSheet({ ...base, sheet: { ...base.sheet, fields: { ...base.sheet.fields, sheet: "" }, off: undefined, picked: false } }, `Blatt ${sheets.filter((x) => !x.host).length + 1}`)];
+    }
+    const ns = added[0]!;
+    const all = [...sheets.slice(0, end), ...added, ...sheets.slice(end)];
+    set({ sheets: all, active: end, hist: { ...s.hist, [cur.id]: { past: s.past, future: s.future } }, doc: ns, past: [], future: [], sel: [], pts: [], picks: [], chain: null, moveDraw: false, rev: s.rev + 1 });
     window.dispatchEvent(new Event("nodra-draw-fit"));
   },
   delSheet: (i) => {
     const s = get();
-    if (s.sheets.length < 2) return;
-    const sheets = get().book().sheets.filter((_, j) => j !== i);
-    const active = Math.min(i === s.active ? Math.max(0, i - 1) : i < s.active ? s.active - 1 : s.active, sheets.length - 1);
+    const all0 = get().book().sheets;
+    const gone = all0[i];
+    if (!gone) return;
+    // Blatt mit allen weiteren Zeichnungen oder nur eine weitere Zeichnung
+    const drop = new Set(gone.host ? [gone.id] : all0.filter((x) => rootOf(x) === gone.id).map((x) => x.id));
+    const sheets = all0.filter((x) => !drop.has(x.id));
+    if (!sheets.some((x) => !x.host)) return;
+    const curId = all0[s.active]!.id;
+    const same = !drop.has(curId);
+    const keepId = same ? curId : gone.host ? gone.host : (sheets[Math.max(0, Math.min(i, sheets.length) - 1)] ?? sheets[0]!).id;
+    const active = Math.max(0, sheets.findIndex((x) => x.id === keepId));
     const next = sheets[active]!;
     const h = s.hist[next.id] ?? { past: [], future: [] };
-    set({ sheets, active, doc: next, past: i === s.active ? h.past : s.past, future: i === s.active ? h.future : s.future, sel: [], pts: [], picks: [], rev: s.rev + 1 });
+    set({ sheets, active, doc: same ? s.doc : next, past: same ? s.past : h.past, future: same ? s.future : h.future, sel: same ? s.sel : [], pts: [], picks: [], moveDraw: false, rev: s.rev + 1 });
     window.dispatchEvent(new Event("nodra-draw-fit"));
   },
   renameSheet: (i, name) => {
@@ -351,12 +384,61 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   },
   moveSheet: (i, d) => {
     const s = get();
-    const j = i + d;
-    if (j < 0 || j >= s.sheets.length) return;
     const sheets = get().book().sheets;
-    [sheets[i], sheets[j]] = [sheets[j]!, sheets[i]!];
-    const active = s.active === i ? j : s.active === j ? i : s.active;
-    set({ sheets, active, rev: s.rev + 1 });
+    const x = sheets[i];
+    if (!x) return;
+    const groups: SheetDoc[][] = [];
+    for (const sh of sheets) {
+      if (!sh.host) groups.push([sh]);
+      else groups.find((g) => g[0]!.id === sh.host)?.push(sh);
+    }
+    const gi = groups.findIndex((g) => g.some((y) => y.id === x.id));
+    const gj = gi + d;
+    if (gi < 0 || gj < 0 || gj >= groups.length) return;
+    [groups[gi], groups[gj]] = [groups[gj]!, groups[gi]!];
+    const all = groups.flat();
+    const curId = sheets[s.active]!.id;
+    set({ sheets: all, active: all.findIndex((y) => y.id === curId), rev: s.rev + 1 });
+  },
+  addDrawing: (scale) => {
+    const s = get();
+    const sheets = get().book().sheets;
+    const cur = sheets[s.active]!;
+    const rid = rootOf(cur);
+    const ri = sheets.findIndex((x) => x.id === rid);
+    const root = sheets[ri]!;
+    const grp = sheets.filter((x) => rootOf(x) === rid);
+    const end = ri + grp.length;
+    const off = freeSpot(grp, cur.sheet);
+    const doc: DrawingDoc = { v: 1, sheet: { ...cur.sheet, scale, off, picked: cur.sheet.picked === false ? true : cur.sheet.picked }, ents: [], layers: { ...cur.layers } };
+    const ns: SheetDoc = { ...doc, id: eid(), name: `${root.name} ${fmtScale(scale)}`, host: rid };
+    const all = [...sheets.slice(0, end), ns, ...sheets.slice(end)];
+    set({ sheets: all, active: end, hist: { ...s.hist, [cur.id]: { past: s.past, future: s.future } }, doc: ns, past: [], future: [], sel: [], pts: [], picks: [], chain: null, moveDraw: false, rev: s.rev + 1 });
+    get().flash(`Neue Zeichnung ${fmtScale(scale)} auf diesem Blatt. Mit „Verschieben“ an die richtige Stelle ziehen.`, 5500, true);
+  },
+  setDrawOff: (off) => {
+    const s = get();
+    get().commit({ ...s.doc, sheet: { ...s.doc.sheet, off } });
+  },
+  moveSelToDrawing: (j) => {
+    const s = get();
+    if (!s.sel.length) return get().flash("Erst Objekte wählen.");
+    const sheets = get().book().sheets;
+    const to = sheets[j];
+    const from = sheets[s.active]!;
+    if (!to || j === s.active || rootOf(to) !== rootOf(from)) return;
+    const ids = new Set(s.sel);
+    const moved = s.doc.ents.filter((e) => ids.has(e.id));
+    if (!moved.length) return;
+    const b = moved.map(entBox).reduce((a, c) => [Math.min(a[0]!, c[0]!), Math.min(a[1]!, c[1]!), Math.max(a[2]!, c[2]!), Math.max(a[3]!, c[3]!)]);
+    const c1: P = [(b[0]! + b[2]!) / 2, (b[1]! + b[3]!) / 2];
+    const c2 = fromPaper(sheetXf(to.sheet), toPaper(sheetXf(s.doc.sheet), c1));
+    const d = sub(c2, c1);
+    const src: SheetDoc = { ...(from as SheetDoc), ...s.doc, id: from.id, name: from.name, ents: s.doc.ents.filter((e) => !ids.has(e.id)) };
+    const dst: SheetDoc = { ...to, ents: [...to.ents, ...moved.map((e) => ({ ...translate(e, d), id: eid() }))] };
+    const all = sheets.map((x, i) => (i === s.active ? src : i === j ? dst : x));
+    set({ sheets: all, doc: src, past: [], future: [], hist: { ...s.hist, [to.id]: { past: [], future: [] } }, sel: [], pts: [], picks: [], rev: s.rev + 1 });
+    get().flash(`${moved.length} ${moved.length === 1 ? "Objekt" : "Objekte"} nach ${fmtScale(to.sheet.scale)}. Der Rückgängig-Verlauf dieser Zeichnungen wurde geleert.`, 5500, true);
   },
   copySel: (cut) => {
     const s = get();
@@ -453,11 +535,12 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   setTool: (t) => {
     const s = get();
     const needs = NEEDS_SEL.includes(t);
-    set({ tool: t, pts: [], picks: [], textDraft: null, matDraft: null, place: false, fastDraft: false, typed: null, hl: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
+    set({ tool: t, moveDraw: false, pts: [], picks: [], textDraft: null, matDraft: null, place: false, fastDraft: false, typed: null, hl: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
   },
   cancel: () => {
     const s = get();
-    if (s.pts.length || s.picks.length || s.chain) set({ pts: [], picks: [], chain: null });
+    if (s.moveDraw) set({ moveDraw: false });
+    else if (s.pts.length || s.picks.length || s.chain) set({ pts: [], picks: [], chain: null });
     else if (s.tool !== "select") set({ tool: "select", phase: "run" });
     else set({ sel: [] });
   },
@@ -573,6 +656,27 @@ function nearestGeo(doc: DrawingDoc, q: P, tol: number): Ent | null {
     }
   }
   return best;
+}
+
+/** freie Stelle auf dem Blatt für den Nullpunkt einer neuen Zeichnung: rechts neben dem, was schon steht */
+function freeSpot(docs: DrawingDoc[], sh: Sheet): [number, number] {
+  const bx = frameOn(sh) ? FRAME.left : 0;
+  const by = frameOn(sh) ? FRAME.other : 0;
+  const area = drawArea(sh);
+  let r: [number, number, number, number] | null = null;
+  for (const d of docs) {
+    const xf = sheetXf(d.sheet);
+    for (const e of d.ents) {
+      if (e.t === "xline" || e.t === "bom") continue;
+      const b = entBox(e);
+      const q: [number, number, number, number] = [xf.ox + b[0]! * xf.s, xf.oy + b[1]! * xf.s, xf.ox + b[2]! * xf.s, xf.oy + b[3]! * xf.s];
+      r = r ? [Math.min(r[0], q[0]), Math.min(r[1], q[1]), Math.max(r[2], q[2]), Math.max(r[3], q[3])] : q;
+    }
+  }
+  if (!r) return [0, 0];
+  const x = Math.max(area.x0, Math.min(r[2] + 15, area.x1 - 60));
+  const y = Math.max(area.y0 + 5, r[1]);
+  return [Math.round(x - bx), Math.round(y - by)];
 }
 
 const fmtScale = (sc: [number, number]) => `${String(sc[0]).replace(".", ",")}:${String(sc[1]).replace(".", ",")}`;

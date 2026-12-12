@@ -8,7 +8,7 @@ import { applyMove, attachments, partOf, pointName, type Attach } from "@/lib/dr
 import { primPath } from "@/lib/draw/export";
 import { fastLabelPoint, fromPaper, frameLines, hatchLabelGrips, titleFields, type TitleField, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
 import { SNAP_LABEL, snap, type SnapResult } from "@/lib/draw/snap";
-import { isGeo, layerOf, layerShown, type DrawingDoc, type Ent, type P } from "@/lib/draw/types";
+import { isGeo, layerOf, layerShown, rootOf, scaleTextOf, shareSheet, type DrawingDoc, type Ent, type P, type SheetDoc } from "@/lib/draw/types";
 import { fastFrom, fastOneClick, makeDim, surfFrom, NEEDS_SEL, nextPos, rowDims, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
 
 const ACC = "var(--color-accent)";
@@ -39,19 +39,37 @@ const EntView = memo(function EntView({ e, xf, doc, color, minW }: { e: Ent; xf:
   );
 });
 
-const Scene = memo(function Scene({ doc, sel, hover, minW, hidden }: { doc: DrawingDoc; sel: string[]; hover: string | null; minW: number; hidden: Set<string> }) {
+const Scene = memo(function Scene({ doc, sel, hover, minW, hidden, scaleTxt, dx = 0, dy = 0 }: { doc: DrawingDoc; sel: string[]; hover: string | null; minW: number; hidden: Set<string>; scaleTxt?: string; dx?: number; dy?: number }) {
   const xf = sheetXf(doc.sheet);
-  const frame = useMemo(() => frameLines(doc.sheet), [doc.sheet]);
+  const frame = useMemo(() => frameLines(doc.sheet, "", scaleTxt), [doc.sheet, scaleTxt]);
   const selSet = new Set(sel);
   return (
     <>
       <PrimPaths prims={frame} color="#111" minW={minW} />
-      {doc.ents.map((e) => {
-        if (!layerShown(doc, e) || hidden.has(e.id)) return null;
-        const c = selSet.has(e.id) ? ACC : hover === e.id ? "#7c3aed99" : "#111";
-        return <EntView key={e.id} e={e} xf={xf} doc={doc} color={c} minW={selSet.has(e.id) ? minW * 1.6 : minW} />;
-      })}
+      <g transform={dx || dy ? `translate(${dx} ${dy})` : undefined}>
+        {doc.ents.map((e) => {
+          if (!layerShown(doc, e) || hidden.has(e.id)) return null;
+          const c = selSet.has(e.id) ? ACC : hover === e.id ? "#7c3aed99" : "#111";
+          return <EntView key={e.id} e={e} xf={xf} doc={doc} color={c} minW={selSet.has(e.id) ? minW * 1.6 : minW} />;
+        })}
+      </g>
     </>
+  );
+});
+
+/** andere Zeichnungen auf demselben Blatt: nur zum Ansehen, blass */
+const Others = memo(function Others({ docs, minW }: { docs: DrawingDoc[]; minW: number }) {
+  return (
+    <g opacity={0.38} pointerEvents="none" data-testid="other-drawings">
+      {docs.map((d, i) => {
+        const xf = sheetXf(d.sheet);
+        return (
+          <g key={i}>
+            {d.ents.map((e) => (layerShown(d, e) ? <EntView key={e.id} e={e} xf={xf} doc={d} color="#111" minW={minW} /> : null))}
+          </g>
+        );
+      })}
+    </g>
   );
 });
 
@@ -330,7 +348,7 @@ type Press = {
   sx: number;
   sy: number;
   moved: boolean;
-  mode: "tool" | "box" | "grip" | "drag" | "pan" | "tap";
+  mode: "tool" | "box" | "grip" | "drag" | "pan" | "tap" | "dmove";
   ids?: Set<string>;
   att?: Attach;
   grip?: Grip;
@@ -355,6 +373,8 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
   const boxTouch = (b: { x0: number; x1: number }) => (beh.box === "touch" ? true : beh.box === "inside" ? false : b.x1 < b.x0);
   const [live, setLive] = useState<{ ents: Ent[]; hide: Set<string> } | null>(null);
   const [touchActive, setTouchActive] = useState(false);
+  /** laufendes Verschieben der ganzen Zeichnung (Blatt-mm) */
+  const [dOff, setDOff] = useState<{ x: number; y: number } | null>(null);
   const [tbEdit, setTbEdit] = useState<TitleField | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number; type: string }>());
   const press = useRef<Press | null>(null);
@@ -569,6 +589,11 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     if (e.button !== 0) return;
     e.preventDefault();
     const s = useDraw.getState();
+    if (s.moveDraw) {
+      press.current = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "dmove" };
+      setCur(null);
+      return;
+    }
     const p: Press = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "tool", additive: e.shiftKey || e.ctrlKey || e.metaKey };
     if (s.tool === "select") {
       const tolS = tolPx(e.pointerType);
@@ -638,6 +663,10 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
         useDraw.getState().set({ view: { ...view, x: p.view0.x + sx - p.sx, y: p.view0.y + sy - p.sy } });
         return;
       }
+      if (p.mode === "dmove") {
+        if (p.moved) setDOff({ x: (sx - p.sx) / view.z, y: (sy - p.sy) / view.z });
+        return;
+      }
       if (p.mode === "tap" && p.moved) p.mode = "box";
       if (p.mode === "box") {
         if (useDraw.getState().beh.shape === "lasso") {
@@ -687,6 +716,15 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     press.current = null;
     const s = useDraw.getState();
     if (p.mode === "pan") return;
+    if (p.mode === "dmove") {
+      setDOff(null);
+      if (p.moved) {
+        const o = s.doc.sheet.off ?? [0, 0];
+        const r = (v: number) => Math.round(v * 2) / 2;
+        s.setDrawOff([r(o[0] + (sx - p.sx) / view.z), r(o[1] - (sy - p.sy) / view.z)]);
+      }
+      return;
+    }
     if (p.mode === "box") {
       setBoxSel(null);
       const bm = s.beh.box;
@@ -765,6 +803,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     press.current = null;
     setBoxSel(null);
     setLive(null);
+    setDOff(null);
   };
 
   useEffect(() => {
@@ -788,6 +827,13 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
   }, []);
 
   const minW = 0.7 / view.z;
+  const { others, scaleTxt } = useMemo(() => {
+    const cur = st.sheets.map((x, i) => (i === st.active ? ({ ...x, sheet: doc.sheet } as SheetDoc) : x));
+    const shared = shareSheet(cur, st.active);
+    const rid = st.sheets[st.active] ? rootOf(st.sheets[st.active]!) : "";
+    const grp = shared.filter((x) => rootOf(x) === rid);
+    return { others: shared.filter((x, i) => i !== st.active && rootOf(x) === rid) as DrawingDoc[], scaleTxt: grp.length > 1 ? scaleTextOf(grp) : undefined };
+  }, [st.sheets, st.active, doc.sheet]);
   const cursorP = cur?.snap.p ?? null;
   const typedCur = st.typed ? typedPoint(st, cursorP) : null;
   const pv = (typedCur ?? cursorP) && tool !== "select" ? preview(st, (typedCur ?? cursorP)!) : [];
@@ -829,7 +875,8 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
           <rect x={0} y={0} width={W} height={H} fill="#fff" style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.18))" }} />
           {showGrid && <rect x={xf.ox} y={0} width={W - xf.ox} height={xf.H - xf.oy} fill="url(#nodra-grid)" />}
           <g id="nodra-scene">
-            <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} />
+            {others.length > 0 && <Others docs={others} minW={minW} />}
+            <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} scaleTxt={scaleTxt} dx={dOff?.x} dy={dOff?.y} />
             {live?.ents.map((e) => <EntView key={"lv" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.4} />)}
           </g>
           {pv.map((e) => (
@@ -933,6 +980,17 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
           Spuren {acq.current.length}/{beh.trackMax} <X size={13} />
         </button>
       )}
+      {st.moveDraw && (
+        <button
+          type="button"
+          data-testid="move-draw-badge"
+          className="absolute left-2 top-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-accent/40 bg-surface/95 px-3 text-xs font-medium text-accent shadow-sm [@media(pointer:coarse)]:h-10"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => useDraw.getState().set({ moveDraw: false })}
+        >
+          Ziehen verschiebt die ganze Zeichnung · Fertig
+        </button>
+      )}
       {tbEdit && <TitleInput f={tbEdit} view={view} onDone={() => setTbEdit(null)} />}
       {marker && scr && (cur?.snap.label || SNAP_LABEL[marker]) && (
         <div data-testid="snap-label" className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>
@@ -947,7 +1005,8 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
       {showLoupe && scr && cursorP && (
         <Loupe x={cur!.sx} y={cur!.sy} paper={toPaper(xf, cursorP)} z={view.z} marker={marker} w={size.w} h={size.h} D={beh.loupeSize} mag={beh.loupeMag} pos={beh.loupePos} gap={beh.loupeDist}>
           <rect x={0} y={0} width={W} height={H} fill="#fff" />
-          <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} />
+          {others.length > 0 && <Others docs={others} minW={minW} />}
+          <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} scaleTxt={scaleTxt} />
           {live?.ents.map((e) => <EntView key={"ll" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.4} />)}
           {pv.map((e) => <EntView key={"lp" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.2} />)}
         </Loupe>

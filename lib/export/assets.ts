@@ -1,7 +1,7 @@
 import katex from "katex";
 import { db } from "@/lib/db";
 import { toSvg } from "@/lib/draw/export";
-import { parseBook } from "@/lib/draw/types";
+import { pages, parseBook } from "@/lib/draw/types";
 import { freeSvg } from "@/lib/free/render";
 import { parseFree } from "@/lib/free/types";
 import { mindSvg } from "@/lib/mind/svg";
@@ -69,9 +69,9 @@ export const svgUrl = (svg: string) => "data:image/svg+xml;charset=utf-8," + enc
 
 /** Zeichenblätter als SVG (jedes Blatt einzeln), Größe in mm */
 export function drawingSvgs(data: unknown): { svg: string; wmm: number; hmm: number }[] {
-  const book = parseBook(String(data ?? ""));
-  return book.sheets.map((d, i) => {
-    const svg = toSvg(d, { bg: "#fff", label: book.sheets.length > 1 ? `${i + 1}/${book.sheets.length}` : undefined });
+  const pgs = pages(parseBook(String(data ?? "")));
+  return pgs.map((d, i) => {
+    const svg = toSvg(d, { bg: "#fff", label: pgs.length > 1 ? `${i + 1}/${pgs.length}` : undefined });
     const m = svg.match(/width="([\d.]+)mm" height="([\d.]+)mm"/);
     return { svg, wmm: Number(m?.[1] ?? 297), hmm: Number(m?.[2] ?? 210) };
   });

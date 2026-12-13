@@ -1,9 +1,20 @@
 {
-  "version": "0.13.8",
-  "build": 28,
-  "date": "2026-12-13",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.8/nodra-0.13.8.apk",
+  "version": "0.13.9",
+  "build": 29,
+  "date": "2026-12-14",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.9/nodra-0.13.9.apk",
   "history": [
+    {
+      "version": "0.13.9",
+      "date": "2026-12-14",
+      "notes": [
+        "Einstellungen neu gestaltet: größeres Fenster mit Seitenleiste samt Symbolen und gleitender Markierung, Kopfbereich je Bereich, Einstellungen als Karten, Gruppen wie „Farben“, „Oberfläche“ und „Bewegung“",
+        "Umschalter gleiten jetzt (Design, Blattvorlage, Abstand oben), Schalter laufen weich, Bereiche steigen beim Wechsel nacheinander auf",
+        "Mehr Bewegung in der App ohne Wippen: Seitenleiste gleitet beim Erscheinen ein, Knöpfe geben beim Tippen nach, Karten heben sich, Ladeplatzhalter schimmern; bei „Lebendig“ wandert das Knotennetz langsam und das Licht atmet",
+        "„Lebendig“ ist die neue Voreinstellung; wer noch „Dezent“ hatte, wird einmalig umgestellt (unter Erscheinung wieder änderbar)",
+        "Glas wieder deutlicher: durchscheinender, stärker weichgezeichnet, mit feinem Schimmer von oben und etwas mehr Licht hinter den Leisten"
+      ]
+    },
     {
       "version": "0.13.8",
       "date": "2026-12-13",
@@ -162,19 +173,6 @@
         "Maß-Fenster: „Oben/Rechts wandert“ passt zur Bewegung",
         "Lupe zeigt auch beim Verschieben etwas, nur ein Zeiger bei Maus am Tablet",
         "Strg+Z/Y im Text auch ohne Fokus, Strg+C/V/X und Entf in Freihand"
-      ]
-    },
-    {
-      "version": "0.12.0",
-      "date": "2026-12-10",
-      "notes": [
-        "Export: Seite als PDF (mit Inhaltsverzeichnis, Seitenzahlen, Formeln, Bildern, Zeichnungen), Markdown, HTML und Text",
-        "Import: Text, Markdown und HTML werden zu Seiten, mit Aufgabenlisten, Tabellen, Formeln, Callouts, Bildern und Seitenlinks",
-        "KI über die Claude-App (dein Abo), auf dem Gerät oder mit eigenem API-Schlüssel",
-        "KI: Zusammenfassen, Verbessern, Vereinfachen, Erklären, Englisch, Lernkarten, Quiz, Tags und Mindmap, dazu freie Fragen",
-        "Zeichnen: Verbinder „An Fuge“ erkennen die Stoßkante zweier Teile und setzen sich mittig, Länge nach Regel, mit Warnungen",
-        "Zeichnen: 15 Layer in drei Gruppen, Werkstoff-Hinweise, Furnier, Kanten, Verbinder und Positionen getrennt, jeder Layer sperrbar",
-        "Einführung Zeichnen mit Schritt zu den Layern"
       ]
     }
   ]

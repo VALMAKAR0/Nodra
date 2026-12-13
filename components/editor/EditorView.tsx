@@ -320,7 +320,7 @@ export function EditorView() {
           data-testid="page-sheet"
           data-sheet={sheet.bg}
           data-paged={sheet.paged || undefined}
-          className={"mx-auto max-w-3xl " + (paper || sheet.paged ? "nodra-paper my-3 px-5 py-8 sm:my-8 sm:px-14 sm:py-12 " : "px-4 py-8 sm:px-12 ") + sheetCss(sheet).cls}
+          className={"mx-auto " + (paper || sheet.paged ? "max-w-3xl nodra-paper my-3 px-5 py-8 sm:my-8 sm:px-14 sm:py-12 " : "nodra-col px-4 py-8 sm:px-12 ") + sheetCss(sheet).cls}
         >
           <FolderPath folderId={page.folder_id ?? null} />
           <TitleInput key={page.id} id={page.id} title={page.title} />

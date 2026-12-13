@@ -25,7 +25,6 @@ export const features = {
 
 
   // V0.13 Appearance
-  editorTypography: f("Editor-Typografie", "Schriftart, Größe, Zeilenhöhe und Textbreite im Editor anpassen.", "V0.13"),
 
   // später
   cloudSync: f("Cloud-Sync", "Notizen geräteübergreifend synchronisieren. Lokal bleibt immer die Grundlage.", "später"),

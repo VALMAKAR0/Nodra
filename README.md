@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.13.9 (V0.2 bis V0.12 gebaut, dazu die Verbesserungen aus den Tests und der größte Teil der Anpassung V0.13). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.13.10 (V0.2 bis V0.13 gebaut, dazu die Verbesserungen aus den Tests). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 14.12.2026 (0.13.9). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Mit 0.12.1 bis 0.13.0 kamen die Verbesserungen aus den Tests mit Testern (sechs Pakete, siehe „Verbesserungen aus den Tests“) und von V0.13 Akzentfarbe, Oberfläche und Rundungen. Offen in V0.13: Animationsstufen und Editor-Typografie. Der erste Prototyp wurde verworfen.
+**Stand:** 14.12.2026 (0.13.10). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Mit 0.12.1 bis 0.13.0 kamen die Verbesserungen aus den Tests mit Testern (sechs Pakete, siehe „Verbesserungen aus den Tests“) und von V0.13 Akzentfarbe, Oberfläche und Rundungen. V0.13 (Anpassung) ist mit 0.13.10 fertig. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -682,6 +682,8 @@ Theme (Hell, Dunkel, System, Custom), frei wählbare Akzentfarbe mit Intensität
 
 **Farbwelten, Icon und Bewegung (0.13.4/0.13.5, 13.12.2026):** Es gibt elf Farbwelten: Graphit (Standard) und Kohle sind neutral, dazu Tiefsee, Ozean, Wald, Violett, Glut, Kirsche, Sand, Aubergine und Hoher Kontrast; Hell und Dunkel gibt es für alle. Die Flächen sind abgestufte Grautöne mit höchstens einem Hauch Farbe, nur der Akzent ist bunt. Dunkel-Stufen (Token): `--page` (Dokument, fast schwarz) < `--bg` < `--chrome` (Seitenleiste, Kopfzeile, Klasse `glass`) < `--surface` (Karten) < `--surface-2` < `--raised` (Menüs und Fenster, Klasse `glass-raised`) < `--line`. Nur Dokumente (`view === "editor"`) bekommen `.nodra-page` und damit den ruhigen Grund; Startseite, Bibliothek und Suche zeigen Ruhig, Leuchten oder Knotennetz (`--net-op`, Standard Netz). Akzent: „Passend zur Farbwelt“, acht feste, „Frei“. Farbwechsel gleiten per Übergang (`nodra-theme-fade`). Logo und Icon: drei Glaskarten, auf der vordersten ein Knotennetz mit warmem Leuchtknoten, auf einem ruhigen Verlauf ohne Körnung und Vignette, in allen Farbwelten gleich (Quelle `assets/glyph.svg.txt`, erzeugt mit `scripts/pwa-icons.mjs` und `scripts/android-assets.mjs`). Bewegung: gestaffelte Karten, Seitenübergang, Seitenleiste gleitet ein, Druck-Feedback in Leisten, gleitende Umschalter und Reiter-Markierung in den Einstellungen (`.seg`, `.s-indicator`), bei „Lebendig“ wanderndes Knotennetz und atmendes Licht (Standard seit 0.13.9), alles ohne Überschwingen oder Wippen, abschaltbar und bei „weniger Bewegung“ aus. Altes `surface`/`net` aus dem Gerät wird übernommen.
 
+**Editor-Typografie (0.13.10, 14.12.2026):** Einstellungen → Editor → „Schrift und Text“: Schriftart (Instrument Sans, Source Serif, Bricolage, System, Monospace) als Kacheln mit Vorschau, Schriftgröße 14 bis 20 px, Zeilenhöhe (eng 1,45, normal 1,7, luftig 1,95) und Textbreite (schmal 36 rem, normal 48 rem, breit 64 rem, voll) mit Live-Vorschau und „Zurücksetzen“. Gespeichert in localStorage `nodra-typo` (`lib/typography.ts`), angewendet als CSS-Variablen `--ed-font`, `--ed-size`, `--ed-lh`, `--ed-width` auf `<html>`. Wirkt nur auf Text im Editor (`.nodra-prose`, Überschriften skalieren mit); die Textbreite gilt nur ohne Papieransicht, Papier und Blätter behalten ihre Maße. Zeichnen, Export und Normen sind unberührt.
+
 **Nachtglas (0.13.3, 13.12.2026):** Neue Optik mit Dunkel als Standard (Nachtblau `#0b0e1c`, Fläche `#141830`, Akzent Violett `#8b7cff`, Zweitakzent Rosa `#ff6ba8` für Verknüpfungen). Seitenleiste, Kopfzeile, Menüs und Fenster sind mattes Glas (Klasse `glass`, Blur und Durchsicht über `--glass-blur`/`--glass-a`), dahinter liegt ein sanftes Leuchten und ein feines Knotennetz in der Akzentfarbe (`.nodra-ambient`). Einstellungen → Erscheinung: Akzentfarbe (acht feste plus „Frei“ mit Farbton-Regler, die Gegenfarbe folgt), Oberfläche (Nachtblau, Graphit, Aubergine, Tanne, Hoher Kontrast; alte Werte werden übernommen), Glas (aus, dezent, mittel, stark), Hintergrundnetz, Animationen (Aus, Dezent, Lebendig: weiche Seitenübergänge, Federn und Drücken, bewegtes Leuchten; „weniger Bewegung“ im System schaltet ab), Rundungen, Zurücksetzen. Ausgenommen sind das Zeichnen, die Normen und das Aussehen der Zeichnungen. Der Platzhalter „Animationen“ ist damit ersetzt (Registry: 4 Einträge).
 
 **Status (0.13.0, 12.12.2026):** Unter Einstellungen → Erscheinung gibt es sieben Akzentfarben (Violett, Blau, Petrol, Grün, Bernstein, Rot, Graphit, jeweils mit passender Dunkel-Fassung), die Oberfläche (Standard, warm, kühl, hoher Kontrast), Rundungen (Standard, eckig, rund) und den Schalter für die Gruppennamen der Schreibleiste (Standard aus, spart Höhe). Hell/Dunkel wechselt mit einer Kreisblende vom angetippten Knopf aus (View Transitions, sonst weiches Überblenden, bei „weniger Bewegung“ im System sofort). Alles liegt im Gerät (localStorage `nodra-look`). Das weiße Blatt nimmt die gewählte Akzentfarbe mit. Offen: freie Akzentfarbe mit Regler, Schatten, Blur, Dichte, Animationsstufen und Editor-Typografie (zwei Registry-Einträge sind ersetzt, übrig sind 5).
@@ -708,7 +710,7 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 
 **Offen:** nichts. Das Verleimen nach Norm ist in 0.12.4 gebaut (nach Markus' Bild und dem DIN-919-Plakat).
 
-**Als Nächstes:** offen ist die Editor-Typografie (V0.13), danach V1.0. Die Liste aus den Tests ist abgearbeitet (siehe unten).
+**Als Nächstes:** V1.0 (Feinschliff und Veröffentlichung). Die Liste aus den Tests ist abgearbeitet (siehe unten).
 
 ### Verbesserungen aus den Tests (12.12.2026, 0.12.1 bis 0.13.0)
 
@@ -778,7 +780,6 @@ Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Di
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Editor-Typografie | Schriftart, Größe, Zeilenhöhe und Textbreite im Editor anpassen. | V0.13 |
 | Cloud-Sync | Notizen geräteübergreifend synchronisieren. Lokal bleibt immer die Grundlage. | später |
 | Teilen | Eine Seite als Link teilen oder für gemeinsames Bearbeiten freigeben. | später |
 | Handschrift in Text | Handschrift automatisch in getippten Text umwandeln. | später |

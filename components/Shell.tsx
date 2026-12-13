@@ -23,6 +23,7 @@ import { DrawingOverlay } from "@/components/draw/DrawingOverlay";
 import { EmptyTrashDialog, FolderDialog, MoveDialog, NewWorkspaceDialog, RenameDialog, WorkspaceDialog } from "@/components/dialogs/PageDialogs";
 import { setOriginPage } from "@/lib/attachments";
 import { animateTheme, applyLook, loadLook } from "@/lib/appearance";
+import { applyTypo, loadTypo } from "@/lib/typography";
 import { ensureSeed, purgeTrash, trashDays, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { usePwaSetup } from "@/lib/pwa";
@@ -125,6 +126,7 @@ export function Shell() {
 
   useEffect(() => setupInsets(), []);
   useEffect(() => applyLook(loadLook()), []);
+  useEffect(() => applyTypo(loadTypo()), []);
   const pageKey = useUi((s) => s.view);
   const activeId = (active as { id?: string } | null | undefined)?.id;
   useEffect(() => {

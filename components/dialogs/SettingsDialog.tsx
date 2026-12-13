@@ -8,6 +8,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Check, ChevronDown, Database, Download, Eye, EyeOff, Info, Keyboard, Loader2, Palette, Sparkles, Type, type LucideIcon } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
+import { FONTS, LINES, SIZES, TYPO_DEFAULT, WIDTHS, loadTypo, saveTypo, type Typo } from "@/lib/typography";
 import { db } from "@/lib/db";
 import { CleanupPanel } from "@/components/dialogs/Cleanup";
 import { ACCENTS, BACKDROPS, GLASSES, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Look, type Motion, type Radius } from "@/lib/appearance";
@@ -381,10 +382,67 @@ function LookRows() {
   );
 }
 
+function TypoRow<T extends string | number>({ title, desc, value, options, onChange }: { title: string; desc?: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="s-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        {desc && <p className="mt-0.5 text-xs text-muted">{desc}</p>}
+      </div>
+      <div className="shrink-0 sm:w-80">
+        <Seg value={value} options={options} onChange={onChange} label={title} />
+      </div>
+    </div>
+  );
+}
+
+function TypographyRows() {
+  const [t, setT] = useState<Typo>(() => loadTypo());
+  const up = (p: Partial<Typo>) => {
+    const n = { ...t, ...p };
+    setT(n);
+    saveTypo(n);
+  };
+  const same = (Object.keys(TYPO_DEFAULT) as (keyof Typo)[]).every((k) => t[k] === TYPO_DEFAULT[k]);
+  return (
+    <>
+      <Head>Schrift und Text</Head>
+      <div className="s-card" data-testid="typo-preview">
+        <p className="mb-2 text-xs text-muted">Vorschau</p>
+        <div className="nodra-prose" style={{ minHeight: 0, paddingBottom: 0 }}>
+          <h3 style={{ marginTop: 0 }}>Werkstattnotizen</h3>
+          <p>Die Tischplatte kommt auf 2,40 m, die Zargen bleiben bei 8 cm. Leim, Zwingen und Geduld – in dieser Reihenfolge.</p>
+        </div>
+      </div>
+      <div className="s-card space-y-3" role="radiogroup" aria-label="Schriftart">
+        <div>
+          <p className="text-sm font-medium">Schriftart</p>
+          <p className="mt-0.5 text-xs text-muted">Gilt für den Text im Editor.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {FONTS.map(([k, name, stack]) => (
+            <button key={k} type="button" role="radio" aria-checked={t.font === k} onClick={() => up({ font: k })} className="rounded-xl border border-line px-2 py-2.5 text-center transition-colors aria-checked:border-accent aria-checked:bg-surface-2 hover:bg-surface-2">
+              <span className="block text-2xl leading-none" style={{ fontFamily: stack }}>Aa</span>
+              <span className="mt-1.5 block text-xs text-muted">{name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <TypoRow title="Schriftgröße" desc="In Pixeln." value={t.size} options={SIZES} onChange={(v) => up({ size: v })} />
+      <TypoRow title="Zeilenhöhe" value={t.line} options={LINES.map(([k, n]) => [k, n] as [typeof t.line, string])} onChange={(v) => up({ line: v })} />
+      <TypoRow title="Textbreite" desc="Bei Seiten ohne Papieransicht." value={t.width} options={WIDTHS.map(([k, n]) => [k, n] as [typeof t.width, string])} onChange={(v) => up({ width: v })} />
+      <div className="flex justify-end">
+        <button type="button" disabled={same} onClick={() => up(TYPO_DEFAULT)} className={ghostBtn + " disabled:opacity-40"}>Zurücksetzen</button>
+      </div>
+      <Head>Schreiben</Head>
+    </>
+  );
+}
+
 function EditorTab() {
   return (
     <>
-      <Row title="Schrift und Textbreite"><Select k="editorTypography" value="Instrument Sans, 16 px" /></Row>
+      <TypographyRows />
       <SpellRow />
       <PaperRow />
       <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften, ** für Fett."><span className="text-sm text-muted">Immer an</span></Row>

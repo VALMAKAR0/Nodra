@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.13.10",
+    "date": "2026-12-14",
+    "notes": [
+      "Editor-Typografie: unter Einstellungen → Editor lassen sich Schriftart (neu: Source Serif), Schriftgröße, Zeilenhöhe und Textbreite wählen, mit Live-Vorschau und Zurücksetzen",
+      "Überschriften skalieren mit der Schriftgröße; die Breite gilt für normale Seiten, Papieransicht und Zeichenblätter bleiben unverändert",
+      "Damit ist V0.13 (Anpassung) abgeschlossen"
+    ]
+  },
+  {
     "version": "0.13.9",
     "date": "2026-12-14",
     "notes": [

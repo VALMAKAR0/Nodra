@@ -1,9 +1,16 @@
 {
-  "version": "0.13.7",
-  "build": 27,
+  "version": "0.13.8",
+  "build": 28,
   "date": "2026-12-13",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.7/nodra-0.13.7.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.8/nodra-0.13.8.apk",
   "history": [
+    {
+      "version": "0.13.8",
+      "date": "2026-12-13",
+      "notes": [
+        "App-Symbol auf dem Homescreen: Die Icon-Dateien der Android-App haben neue Namen, damit Android und der Launcher das neue Kartenlogo neu laden und nicht das alte Symbol aus dem Zwischenspeicher zeigen"
+      ]
+    },
     {
       "version": "0.13.7",
       "date": "2026-12-13",
@@ -168,19 +175,6 @@
         "Zeichnen: Verbinder „An Fuge“ erkennen die Stoßkante zweier Teile und setzen sich mittig, Länge nach Regel, mit Warnungen",
         "Zeichnen: 15 Layer in drei Gruppen, Werkstoff-Hinweise, Furnier, Kanten, Verbinder und Positionen getrennt, jeder Layer sperrbar",
         "Einführung Zeichnen mit Schritt zu den Layern"
-      ]
-    },
-    {
-      "version": "0.11.4",
-      "date": "2026-12-10",
-      "notes": [
-        "Tags verwalten: umbenennen, zusammenführen, löschen, Farbe, Anzahl, Suchen und Sortieren",
-        "Umbenennen ändert auch die #wörter im Text, Formatierung bleibt",
-        "Tag-Farben in der Seitenleiste und unter dem Seitentitel, auch in der Sicherung",
-        "Zeichnen: „Maße ordnen“ legt Längenmaße nach DIN 406 in Reihen, kurze innen, Ketten zusammen",
-        "Zeichnen: Teil bemaßen und Maßkette rücken in die nächste freie Reihe statt übereinander",
-        "Zeichnen: doppelte Maße werden beim Ordnen gemeldet",
-        "Einführung für Zeichnen (12 Schritte) und Freihand (7 Schritte), Willkommensseite erklärt Freihand, Mindmaps und Verlauf"
       ]
     }
   ]

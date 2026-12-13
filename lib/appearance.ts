@@ -1,28 +1,36 @@
-// Aussehen: Akzentfarbe (fest oder frei), Oberfläche, Rundungen, Glas, Animationen, Hintergrundnetz. Liegt im Gerät (localStorage).
+// Aussehen: Farbwelt (Theme) mit passendem Akzent, eigener Akzent (fest oder frei), Rundungen, Glas, Hintergrund, Animationen. Liegt im Gerät (localStorage).
 
-export type Accent = "violett" | "rosa" | "blau" | "petrol" | "gruen" | "bernstein" | "rot" | "graphit" | "frei";
-export type Surface = "nacht" | "graphit" | "aubergine" | "tanne" | "kontrast";
+export type Theme = "tiefsee" | "glut" | "wald" | "ozean" | "violett" | "aubergine" | "kirsche" | "sand" | "graphit" | "kontrast";
+export type Accent = "theme" | "violett" | "rosa" | "blau" | "petrol" | "gruen" | "bernstein" | "rot" | "graphit" | "frei";
 export type Radius = "standard" | "eckig" | "rund";
 export type Glass = "aus" | "dezent" | "mittel" | "stark";
 export type Motion = "aus" | "dezent" | "lebendig";
-export type Look = { accent: Accent; hue: number; surface: Surface; radius: Radius; labels: boolean; glass: Glass; motion: Motion; net: boolean };
+/** Hintergrund der Seiten: ruhig (fast schwarz), Leuchten oder Netz aus Knoten */
+export type Backdrop = "ruhig" | "leuchten" | "netz";
+export type Look = { theme: Theme; accent: Accent; hue: number; radius: Radius; labels: boolean; glass: Glass; motion: Motion; bg: Backdrop };
 
-export const ACCENTS: [Exclude<Accent, "frei">, string, string][] = [
+/** Farbwelten: Name, Seite (dunkel), Fläche (dunkel), Akzent (dunkel), Zweitakzent (dunkel) für die Vorschau */
+export const THEMES: [Theme, string, string, string, string, string][] = [
+  ["tiefsee", "Tiefsee", "#070b0c", "#0f1d20", "#3fd6cc", "#ffb86b"],
+  ["glut", "Glut", "#0b0706", "#1f1311", "#ff6a3d", "#ffc15e"],
+  ["wald", "Wald", "#060b08", "#10201a", "#5fe3a1", "#d9f26a"],
+  ["ozean", "Ozean", "#060912", "#101a33", "#5b9dff", "#35d0c8"],
+  ["violett", "Violett", "#07060f", "#181433", "#8b7cff", "#ff6ba8"],
+  ["aubergine", "Aubergine", "#0b060d", "#211327", "#e879f9", "#ffb86b"],
+  ["kirsche", "Kirsche", "#0c0608", "#230f17", "#ff4d73", "#ffd1a8"],
+  ["sand", "Sand", "#0b0906", "#211a0e", "#f2b25b", "#e86f51"],
+  ["graphit", "Graphit", "#08090b", "#16191e", "#e4e7ee", "#8ab4ff"],
+  ["kontrast", "Hoher Kontrast", "#000000", "#0b0b0f", "#ffd60a", "#5ac8ff"],
+];
+export const ACCENTS: [Exclude<Accent, "theme" | "frei">, string, string][] = [
   ["violett", "Violett", "#8b7cff"],
   ["rosa", "Rosa", "#ff6ba8"],
-  ["blau", "Blau", "#5b8dff"],
-  ["petrol", "Petrol", "#2fbfb0"],
-  ["gruen", "Grün", "#4ade80"],
+  ["blau", "Blau", "#6ea0ff"],
+  ["petrol", "Petrol", "#35d0c8"],
+  ["gruen", "Grün", "#5fe3a1"],
   ["bernstein", "Bernstein", "#f5a524"],
-  ["rot", "Rot", "#fb5f7f"],
-  ["graphit", "Graphit", "#94a3b8"],
-];
-export const SURFACES: [Surface, string][] = [
-  ["nacht", "Nachtblau"],
-  ["graphit", "Graphit"],
-  ["aubergine", "Aubergine"],
-  ["tanne", "Tanne"],
-  ["kontrast", "Hoher Kontrast"],
+  ["rot", "Rot", "#ff5d7a"],
+  ["graphit", "Graphit", "#cbd5e1"],
 ];
 export const RADII: [Radius, string][] = [
   ["standard", "Standard"],
@@ -40,21 +48,28 @@ export const MOTIONS: [Motion, string][] = [
   ["dezent", "Dezent"],
   ["lebendig", "Lebendig"],
 ];
+export const BACKDROPS: [Backdrop, string][] = [
+  ["ruhig", "Ruhig, fast schwarz"],
+  ["leuchten", "Leuchten"],
+  ["netz", "Netz aus Knoten"],
+];
 
 const KEY = "nodra-look";
-export const LOOK_DEFAULT: Look = { accent: "violett", hue: 262, surface: "nacht", radius: "standard", labels: false, glass: "mittel", motion: "dezent", net: true };
+export const LOOK_DEFAULT: Look = { theme: "tiefsee", accent: "theme", hue: 175, radius: "standard", labels: false, glass: "mittel", motion: "dezent", bg: "ruhig" };
 
-/** alte Oberflächen (bis 0.13.2) auf die neuen abbilden */
-const OLD_SURFACE: Record<string, Surface> = { standard: "nacht", kuehl: "nacht", warm: "aubergine" };
+/** alte Oberflächen (bis 0.13.3) auf die neuen Farbwelten abbilden */
+const OLD_SURFACE: Record<string, Theme> = { nacht: "tiefsee", standard: "tiefsee", kuehl: "ozean", warm: "sand", graphit: "graphit", aubergine: "aubergine", tanne: "wald", kontrast: "kontrast" };
 
 export function loadLook(): Look {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Look> & { surface?: string };
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Look> & { surface?: string; net?: boolean };
     const l = { ...LOOK_DEFAULT, ...raw } as Look;
-    const sf = String(raw.surface ?? "");
-    if (sf in OLD_SURFACE) l.surface = OLD_SURFACE[sf]!;
-    if (!SURFACES.some(([k]) => k === l.surface)) l.surface = "nacht";
+    if (!raw.theme && raw.surface && raw.surface in OLD_SURFACE) l.theme = OLD_SURFACE[raw.surface]!;
+    if (!THEMES.some(([k]) => k === l.theme)) l.theme = LOOK_DEFAULT.theme;
+    // das frühere Standard-Violett war nie eine eigene Wahl: jetzt passt der Akzent zum Theme
+    if (!raw.theme && (raw.accent as string) === "violett") l.accent = "theme";
     if (!(l.hue >= 0 && l.hue <= 360)) l.hue = LOOK_DEFAULT.hue;
+    if (!BACKDROPS.some(([k]) => k === l.bg)) l.bg = "ruhig";
     return l;
   } catch {
     return LOOK_DEFAULT;
@@ -67,12 +82,12 @@ export function applyLook(l: Look) {
   const el = document.documentElement;
   const d = el.dataset;
   d.accent = l.accent;
-  d.surface = l.surface;
+  d.theme = l.theme;
   d.radius = l.radius;
   d.labels = l.labels ? "on" : "off";
   d.glass = l.glass;
   d.motion = l.motion;
-  d.net = l.net ? "on" : "off";
+  d.bg = l.bg;
   if (l.accent === "frei") {
     const h = Math.round(l.hue);
     const h2 = (h + 150) % 360;
@@ -89,10 +104,18 @@ export function applyLook(l: Look) {
   } else for (const k of FREE_VARS) el.style.removeProperty(k);
 }
 
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
 export function saveLook(l: Look) {
   try {
     localStorage.setItem(KEY, JSON.stringify(l));
   } catch {}
+  // Farben gleiten ineinander, statt zu springen
+  const root = document.documentElement;
+  if (root.dataset.motion !== "aus") {
+    root.classList.add("nodra-theme-fade");
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(() => root.classList.remove("nodra-theme-fade"), 520);
+  }
   applyLook(l);
   window.dispatchEvent(new Event("nodra-look"));
 }

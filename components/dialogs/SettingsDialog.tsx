@@ -10,7 +10,7 @@ import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/pla
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { db } from "@/lib/db";
 import { CleanupPanel } from "@/components/dialogs/Cleanup";
-import { ACCENTS, GLASSES, LOOK_DEFAULT, MOTIONS, RADII, SURFACES, loadLook, saveLook, type Glass, type Look, type Motion, type Radius, type Surface } from "@/lib/appearance";
+import { ACCENTS, BACKDROPS, GLASSES, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Look, type Motion, type Radius } from "@/lib/appearance";
 import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
@@ -262,10 +262,49 @@ function LookRows() {
   };
   const ring = "flex h-8 w-8 items-center justify-center rounded-full ring-offset-2 ring-offset-surface aria-checked:ring-2 aria-checked:ring-text [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10";
   const freeColor = `hsl(${Math.round(l.hue)} 90% 62%)`;
+  const cur = THEMES.find(([k]) => k === l.theme) ?? THEMES[0]!;
   return (
     <>
-      <Row title="Akzentfarbe" desc="Farbe für Knöpfe, Auswahl und Hervorhebungen. „Frei“ stellst du mit dem Regler selbst ein.">
+      <div className="border-b border-line py-3.5">
+        <p className="text-sm font-medium">Farbwelt</p>
+        <p className="mb-2.5 text-xs text-muted">Seite, Flächen und Akzent passen zusammen. Die Seiten selbst bleiben ruhig und fast schwarz.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Farbwelt" data-testid="theme">
+          {THEMES.map(([k, name, page, surf, ac, ac2]) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={l.theme === k}
+              data-theme-pick={k}
+              onClick={() => put({ theme: k })}
+              className="group flex items-center gap-2.5 rounded-xl border border-line p-2 text-left transition-[border-color,transform,box-shadow] hover:-translate-y-px hover:border-accent aria-checked:border-accent aria-checked:shadow-[0_0_0_1px_var(--accent)] [@media(pointer:coarse)]:p-2.5"
+            >
+              <span className="relative h-9 w-12 shrink-0 overflow-hidden rounded-md border border-white/10" style={{ background: page }} aria-hidden="true">
+                <span className="absolute inset-x-1 bottom-1 top-3 rounded-[3px]" style={{ background: surf }} />
+                <span className="absolute left-1.5 top-1 h-1.5 w-5 rounded-full" style={{ background: ac }} />
+                <span className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full" style={{ background: ac2 }} />
+              </span>
+              <span className="min-w-0 text-sm leading-tight">{name}</span>
+              {l.theme === k && <Check size={14} className="ml-auto shrink-0 text-accent" />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Row title="Akzentfarbe" desc={`Standard ist der passende Akzent der Farbwelt ${cur[1]}. Eigene Farbe oder „Frei“ mit Regler überschreibt ihn.`}>
         <div className="flex max-w-[16rem] flex-wrap justify-end gap-1.5" role="radiogroup" aria-label="Akzentfarbe" data-testid="accent">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={l.accent === "theme"}
+            aria-label="Passend zur Farbwelt"
+            title="Passend zur Farbwelt"
+            data-accent-pick="theme"
+            onClick={() => put({ accent: "theme" })}
+            className={ring}
+            style={{ background: `linear-gradient(135deg, ${cur[4]} 50%, ${cur[5]} 50%)` }}
+          >
+            {l.accent === "theme" && <Check size={14} className="text-black/70" />}
+          </button>
           {ACCENTS.map(([k, label, c]) => (
             <button key={k} type="button" role="radio" aria-checked={l.accent === k} aria-label={label} title={label} data-accent-pick={k} onClick={() => put({ accent: k })} className={ring} style={{ background: c }}>
               {l.accent === k && <Check size={14} className="text-black/70" />}
@@ -302,9 +341,9 @@ function LookRows() {
           />
         </Row>
       )}
-      <Row title="Oberfläche" desc="Grundton der Flächen, Linien und des Hintergrunds.">
-        <Pick value={l.surface} data-testid="surface" onChange={(e) => put({ surface: e.target.value as Surface })}>
-          {SURFACES.map(([k, t]) => (
+      <Row title="Hintergrund" desc="Ruhig lässt die Seiten fast schwarz. Leuchten und Netz legen ein sanftes Licht beziehungsweise ein Knotennetz dahinter.">
+        <Pick value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
+          {BACKDROPS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
         </Pick>
@@ -316,13 +355,7 @@ function LookRows() {
           ))}
         </Pick>
       </Row>
-      <Row title="Hintergrundnetz" desc="Feines Netz aus Knoten und sanftes Leuchten hinter den Seiten.">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" data-testid="net" checked={l.net} onChange={(e) => put({ net: e.target.checked })} className="h-4 w-4 accent-[var(--accent)]" />
-          Anzeigen
-        </label>
-      </Row>
-      <Row title="Animationen" desc="Dezent blendet Seiten und Fenster weich ein. Lebendig fügt Federn, Drücken und bewegtes Leuchten hinzu. Das Zeichnen ist davon nicht betroffen.">
+      <Row title="Animationen" desc="Dezent blendet Seiten, Karten und Fenster weich ein. Lebendig fügt Federn, gestaffeltes Erscheinen, Drücken und bewegtes Leuchten hinzu. Das Zeichnen ist davon nicht betroffen.">
         <Pick value={l.motion} data-testid="motion" onChange={(e) => put({ motion: e.target.value as Motion })}>
           {MOTIONS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
@@ -342,7 +375,7 @@ function LookRows() {
           Anzeigen
         </label>
       </Row>
-      <Row title="Aussehen zurücksetzen" desc="Zurück zu Nachtblau, Violett, mittlerem Glas und dezenten Animationen.">
+      <Row title="Aussehen zurücksetzen" desc="Zurück zu Tiefsee mit passendem Akzent, ruhigem Hintergrund, mittlerem Glas und dezenten Animationen.">
         <button type="button" data-testid="look-reset" className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface2" onClick={() => put({ ...LOOK_DEFAULT })}>
           Zurücksetzen
         </button>

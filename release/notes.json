@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.13.4",
+    "date": "2026-12-13",
+    "notes": [
+      "Zehn Farbwelten statt nur Violett: Tiefsee (neu, Standard), Glut, Wald, Ozean, Violett, Aubergine, Kirsche, Sand, Graphit und Hoher Kontrast; Akzent und Zweitakzent passen jeweils zur Welt",
+      "Die Seiten bleiben ruhig und fast schwarz; Leuchten oder das Knotennetz gibt es nur noch, wenn du sie unter „Hintergrund“ wählst",
+      "Akzentfarbe: „Passend zur Farbwelt“ ist der Standard, dazu acht feste Farben und „Frei“ mit Regler. Farbwechsel gleiten weich ineinander",
+      "Neues Icon: ein N aus vier verbundenen Knoten mit warmem Knoten in der Mitte, in Launcher, Startbildschirm, Ladebildschirm und Logo; das Logo in der Seitenleiste folgt der Akzentfarbe und zeichnet sich beim Darüberfahren neu",
+      "Mehr Bewegung: Karten steigen gestaffelt auf und heben sich beim Berühren, Seitentitel und Text blenden nacheinander ein, Fenster dunkeln den Hintergrund weich ab, Hauptknöpfe leuchten und federn",
+      "Mehr Pfiff: Auswahl und Schreibmarke in der Akzentfarbe, feine Bildlaufleisten, Verknüpfungen im Zweitakzent",
+      "Das Zeichnen, die Normen und das Aussehen der Zeichnungen sind unverändert"
+    ]
+  },
+  {
     "version": "0.13.3",
     "date": "2026-12-13",
     "notes": [

@@ -188,7 +188,7 @@ export function Shell() {
         <OnlineToast />
         <Topbar />
         <div className="flex min-h-0 flex-1">
-          <main ref={mainRef} className="min-w-0 flex-1">
+          <main ref={mainRef} className="nodra-page min-w-0 flex-1">
             {!active && <div className="h-full" aria-busy="true" />}
             {active && view === "library" && <Library />}
             {active && view === "editor" && <EditorView />}

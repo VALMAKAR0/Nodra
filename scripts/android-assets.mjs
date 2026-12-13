@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -27,14 +27,27 @@ async function png(svgOrHtml, w, h, out, transparent = false) {
   await page.screenshot({ path: out, omitBackground: transparent });
 }
 
+// Das Icon liegt unter eigenen Namen (nodra_icon*) als drawable, nicht mehr als mipmap/ic_launcher:
+// Android und die Launcher merken sich Icons nach Ressource, ein neuer Name zwingt sie zum Neuladen.
 const densities = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
 for (const [d, s] of Object.entries(densities)) {
-  const dir = join(res, `mipmap-${d}`);
-  await png(legacy, s, s, join(dir, "ic_launcher.png"), true);
-  await png(round, s, s, join(dir, "ic_launcher_round.png"), true);
-  await png(foreground, Math.round((s * 108) / 48), Math.round((s * 108) / 48), join(dir, "ic_launcher_foreground.png"), true);
-  await png(background, Math.round((s * 108) / 48), Math.round((s * 108) / 48), join(dir, "ic_launcher_background.png"), false);
+  const dir = join(res, `drawable-${d}`);
+  mkdirSync(dir, { recursive: true });
+  const big = Math.round((s * 108) / 48);
+  await png(legacy, s, s, join(dir, "nodra_icon.png"), true);
+  await png(round, s, s, join(dir, "nodra_icon_round.png"), true);
+  await png(foreground, big, big, join(dir, "nodra_icon_fg.png"), true);
+  await png(background, big, big, join(dir, "nodra_icon_bg.png"), false);
 }
+const adaptive = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/nodra_icon_bg"/>
+    <foreground android:drawable="@drawable/nodra_icon_fg"/>
+</adaptive-icon>
+`;
+mkdirSync(join(res, "drawable-anydpi-v26"), { recursive: true });
+writeFileSync(join(res, "drawable-anydpi-v26/nodra_icon.xml"), adaptive);
+writeFileSync(join(res, "drawable-anydpi-v26/nodra_icon_round.xml"), adaptive);
 
 const splashDirs = readdirSync(res).filter((n) => n.startsWith("drawable") && statSync(join(res, n)).isDirectory());
 const sizes = {

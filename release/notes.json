@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.13.8",
+    "date": "2026-12-13",
+    "notes": [
+      "App-Symbol auf dem Homescreen: Die Icon-Dateien der Android-App haben neue Namen, damit Android und der Launcher das neue Kartenlogo neu laden und nicht das alte Symbol aus dem Zwischenspeicher zeigen"
+    ]
+  },
+  {
     "version": "0.13.7",
     "date": "2026-12-13",
     "notes": [

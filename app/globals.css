@@ -75,9 +75,12 @@ h3,
   letter-spacing: -0.02em;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* in der base-Schicht, damit Tailwind-Klassen wie outline-none sie überstimmen können */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 .scroll-thin::-webkit-scrollbar {

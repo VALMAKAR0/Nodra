@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.13.6",
+    "date": "2026-12-13",
+    "notes": [
+      "KI-Chat: Deine Frage erscheint jetzt als Sprechblase über der Antwort und das Eingabefeld wird nach dem Senden leer",
+      "Eckiger weißer Rahmen in Suche, Befehlsleiste und Chat behoben: Eingabefelder zeigen jetzt nur noch ihren eigenen, abgerundeten Fokus"
+    ]
+  },
+  {
     "version": "0.13.5",
     "date": "2026-12-13",
     "notes": [

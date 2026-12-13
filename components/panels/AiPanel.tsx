@@ -46,6 +46,8 @@ export function AiPanel() {
   const [cfg, setCfg] = useState<AiSettings>(() => loadAi());
   const [step, setStep] = useState<Step>({ s: "idle" });
   const [ask, setAsk] = useState("");
+  /** die zuletzt gesendete Frage, bleibt über der Antwort sichtbar */
+  const [asked, setAsked] = useState<string | null>(null);
   const [paste, setPaste] = useState("");
   const [sel, setSel] = useState(0);
   const [done, setDone] = useState<string | null>(null);
@@ -77,6 +79,9 @@ export function AiPanel() {
     src.current = s;
     if (task !== "frage" && !s.text.trim()) return setStep({ s: "error", task, msg: ed ? "Die Seite ist leer." : "Öffne zuerst eine Textseite." });
     const prompt = buildPrompt(task, task === "frage" && !ed ? "" : s.text, ask);
+    // Frage wie im Chat: erscheint über der Antwort, das Eingabefeld wird leer
+    setAsked(task === "frage" ? ask.trim() : null);
+    if (task === "frage") setAsk("");
     if (cfg.provider === "bruecke") return setStep({ s: "bridge", task, text: bridgeText(prompt), sent: false });
     if (cfg.provider === "api") {
       if (!apiKey()) return setStep({ s: "error", task, msg: "Für die Claude API fehlt der Schlüssel. Trag ihn unter Einstellungen → KI ein." });
@@ -198,6 +203,12 @@ export function AiPanel() {
             );
           })}
         </div>
+
+        {asked && step.s !== "idle" && (
+          <div className="flex justify-end" data-testid="ai-asked">
+            <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-surface2 px-3 py-2 text-sm">{asked}</p>
+          </div>
+        )}
 
         {step.s === "confirm" && (
           <div className="rounded-lg border border-line p-3 text-sm" data-testid="ai-confirm">

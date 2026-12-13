@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.13.7",
+    "date": "2026-12-13",
+    "notes": [
+      "Neues Logo: drei Glaskarten, auf der vordersten ein feines Knotennetz mit warmem Leuchtknoten; weiche Verläufe, ohne Körnung und ohne Vignette, mittig im Rahmen",
+      "Das Logo ist neu in Launcher, Startbildschirm, Ladebildschirm, Seitenleiste und Favicon; es bleibt in jeder Farbwelt gleich",
+      "Ladebildschirm: die Karten blenden nacheinander ein, dann zeichnen sich die Linien und der Knoten leuchtet zuletzt auf, ohne Wippen"
+    ]
+  },
+  {
     "version": "0.13.6",
     "date": "2026-12-13",
     "notes": [

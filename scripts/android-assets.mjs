@@ -6,15 +6,15 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const root = new URL("..", import.meta.url).pathname;
 const res = join(root, "android/app/src/main/res");
 const glyph = readFileSync(join(root, "assets/glyph.svg.txt"), "utf8");
-const BG = "#17181c";
+const BG = "#171a27";
 const SPLASH = "#09090a";
 
-const defs = `<defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#34373f"/><stop offset=".5" stop-color="#17181c"/><stop offset="1" stop-color="#0a0a0c"/></linearGradient><radialGradient id="gl" cx=".88" cy=".92" r=".7"><stop offset="0" stop-color="#ffb86b" stop-opacity=".12"/><stop offset="1" stop-color="#ffb86b" stop-opacity="0"/></radialGradient><radialGradient id="hl" cx=".2" cy=".1" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+const defs = `<defs><linearGradient id="g" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#242839"/><stop offset="0.55" stop-color="#171a27"/><stop offset="1" stop-color="#12141e"/></linearGradient><radialGradient id="gl" cx=".5" cy=".5" r=".48"><stop offset="0" stop-color="#8fa0ff" stop-opacity=".24"/><stop offset="1" stop-color="#8fa0ff" stop-opacity="0"/></radialGradient><radialGradient id="hl" cx=".2" cy=".1" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".05"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
 const wrap = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs}${inner}</svg>`;
 const legacy = wrap(`<rect width="100" height="100" rx="24" fill="url(#g)"/><rect width="100" height="100" rx="24" fill="url(#gl)"/><rect width="100" height="100" rx="24" fill="url(#hl)"/>${glyph}`);
-const round = wrap(`<circle cx="50" cy="50" r="50" fill="url(#g)"/><circle cx="50" cy="50" r="50" fill="url(#gl)"/><circle cx="50" cy="50" r="50" fill="url(#hl)"/><g transform="translate(50 50) scale(.9) translate(-50 -50)">${glyph}</g>`);
+const round = wrap(`<circle cx="50" cy="50" r="50" fill="url(#g)"/><circle cx="50" cy="50" r="50" fill="url(#gl)"/><circle cx="50" cy="50" r="50" fill="url(#hl)"/><g transform="translate(50 50) scale(.88) translate(-50 -50)">${glyph}</g>`);
 const background = wrap(`<rect width="100" height="100" fill="url(#g)"/><rect width="100" height="100" fill="url(#gl)"/><rect width="100" height="100" fill="url(#hl)"/>`);
-const foreground = wrap(`<g transform="translate(50 50) scale(.72) translate(-50 -50)">${glyph}</g>`);
+const foreground = wrap(`<g transform="translate(50 50) scale(.75) translate(-50 -50)">${glyph}</g>`);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

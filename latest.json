@@ -1,9 +1,22 @@
 {
-  "version": "0.13.3",
-  "build": 23,
+  "version": "0.13.4",
+  "build": 24,
   "date": "2026-12-13",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.3/nodra-0.13.3.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.4/nodra-0.13.4.apk",
   "history": [
+    {
+      "version": "0.13.4",
+      "date": "2026-12-13",
+      "notes": [
+        "Zehn Farbwelten statt nur Violett: Tiefsee (neu, Standard), Glut, Wald, Ozean, Violett, Aubergine, Kirsche, Sand, Graphit und Hoher Kontrast; Akzent und Zweitakzent passen jeweils zur Welt",
+        "Die Seiten bleiben ruhig und fast schwarz; Leuchten oder das Knotennetz gibt es nur noch, wenn du sie unter „Hintergrund“ wählst",
+        "Akzentfarbe: „Passend zur Farbwelt“ ist der Standard, dazu acht feste Farben und „Frei“ mit Regler. Farbwechsel gleiten weich ineinander",
+        "Neues Icon: ein N aus vier verbundenen Knoten mit warmem Knoten in der Mitte, in Launcher, Startbildschirm, Ladebildschirm und Logo; das Logo in der Seitenleiste folgt der Akzentfarbe und zeichnet sich beim Darüberfahren neu",
+        "Mehr Bewegung: Karten steigen gestaffelt auf und heben sich beim Berühren, Seitentitel und Text blenden nacheinander ein, Fenster dunkeln den Hintergrund weich ab, Hauptknöpfe leuchten und federn",
+        "Mehr Pfiff: Auswahl und Schreibmarke in der Akzentfarbe, feine Bildlaufleisten, Verknüpfungen im Zweitakzent",
+        "Das Zeichnen, die Normen und das Aussehen der Zeichnungen sind unverändert"
+      ]
+    },
     {
       "version": "0.13.3",
       "date": "2026-12-13",
@@ -182,24 +195,6 @@
         "Alle Daten sichern und einspielen (Einstellungen → Daten & Sync), zusammenführen oder ersetzen",
         "In der App: Exporte und Sicherungen landen unter Dokumente/Nodra, Dateien öffnen über Teilen",
         "Updates kommen jetzt direkt aus dem Nodra-Repo"
-      ]
-    },
-    {
-      "version": "0.11.0",
-      "date": "2026-12-09",
-      "notes": [
-        "Ordner wie bei Google Drive: verschachtelt, Seiten per Ziehen oder Menü hinein",
-        "Workspaces umbenennen, sortieren und löschen",
-        "Verlinkung mit [[Seite]], unter jeder Seite „Verlinkt von“",
-        "Tags unter dem Titel oder als #wort im Text, Filter in Seitenleiste und Bibliothek",
-        "Volltextsuche über Titel, Text und Tags, auch mit Strg+K",
-        "Bibliothek filtern und sortieren, Seiten archivieren",
-        "Weißes Blatt: Textseite wie Papier, auch im dunklen Design",
-        "Zeichnungen und andere Blöcke lassen sich löschen, Tippen daneben hebt die Auswahl auf",
-        "Mehr Abstand zur Statusleiste, zusätzlich einstellbar",
-        "Zeichnen: schmalere Leisten, Reiter „Aufgabe“ für Text und Fotos",
-        "Zeichnen: Abrundungen bleiben beim Radius ändern verbunden, Längen strecken die Kontur",
-        "Updates direkt in der App mit Patchnotes"
       ]
     }
   ]

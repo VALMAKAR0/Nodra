@@ -1,9 +1,17 @@
 {
-  "version": "0.13.5",
-  "build": 25,
+  "version": "0.13.6",
+  "build": 26,
   "date": "2026-12-13",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.5/nodra-0.13.5.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.6/nodra-0.13.6.apk",
   "history": [
+    {
+      "version": "0.13.6",
+      "date": "2026-12-13",
+      "notes": [
+        "KI-Chat: Deine Frage erscheint jetzt als Sprechblase über der Antwort und das Eingabefeld wird nach dem Senden leer",
+        "Eckiger weißer Rahmen in Suche, Befehlsleiste und Chat behoben: Eingabefelder zeigen jetzt nur noch ihren eigenen, abgerundeten Fokus"
+      ]
+    },
     {
       "version": "0.13.5",
       "date": "2026-12-13",
@@ -179,22 +187,6 @@
         "Zeichnen: Dübel als Umriss mit Bohrung, Länge und Luft einstellbar, Mitte auf die Fuge",
         "Zeichnen: Furnier nur mit Holzart, Dicke und Faserrichtung neben der Linie",
         "Zeichnen: Seiten für Furnier und Kanten in einer Skizze einzeln antippen, auf dem Blatt orange markiert"
-      ]
-    },
-    {
-      "version": "0.11.2",
-      "date": "2026-12-09",
-      "notes": [
-        "Zeichnen: Rundung oder Fase löschen schließt die Ecke wieder",
-        "Zeichnen: Linien in einer Flucht werden eine Linie, an Abzweigen wird geteilt",
-        "Zeichnen: Auswahl reicht bei Berührung, neu mit Lasso",
-        "Zeichnen: Spurpunkte höchstens 3 (einstellbar), Anzeige oben links zum Löschen",
-        "Zeichnen: Furnierlinie beginnt an der Kante, Anleimer und Kanten werden eingezeichnet",
-        "Zeichnen: DIN-Übersicht mit allen Linien, Maßen, Werkstoffen, Verbindern und Symbolen",
-        "Fotos in der Aufgabe lassen sich bearbeiten",
-        "Zurück-Geste schließt Menüs, Fenster und Werkzeuge, bevor sie die Seite wechselt",
-        "Fang- und Zeichen-Einstellungen bleiben gespeichert",
-        "Icon aufgefrischt, neuer Ladebildschirm"
       ]
     }
   ]

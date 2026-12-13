@@ -1,9 +1,18 @@
 {
-  "version": "0.13.6",
-  "build": 26,
+  "version": "0.13.7",
+  "build": 27,
   "date": "2026-12-13",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.6/nodra-0.13.6.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.7/nodra-0.13.7.apk",
   "history": [
+    {
+      "version": "0.13.7",
+      "date": "2026-12-13",
+      "notes": [
+        "Neues Logo: drei Glaskarten, auf der vordersten ein feines Knotennetz mit warmem Leuchtknoten; weiche Verläufe, ohne Körnung und ohne Vignette, mittig im Rahmen",
+        "Das Logo ist neu in Launcher, Startbildschirm, Ladebildschirm, Seitenleiste und Favicon; es bleibt in jeder Farbwelt gleich",
+        "Ladebildschirm: die Karten blenden nacheinander ein, dann zeichnen sich die Linien und der Knoten leuchtet zuletzt auf, ohne Wippen"
+      ]
+    },
     {
       "version": "0.13.6",
       "date": "2026-12-13",
@@ -172,21 +181,6 @@
         "Zeichnen: Teil bemaßen und Maßkette rücken in die nächste freie Reihe statt übereinander",
         "Zeichnen: doppelte Maße werden beim Ordnen gemeldet",
         "Einführung für Zeichnen (12 Schritte) und Freihand (7 Schritte), Willkommensseite erklärt Freihand, Mindmaps und Verlauf"
-      ]
-    },
-    {
-      "version": "0.11.3",
-      "date": "2026-12-10",
-      "notes": [
-        "Freihand: Fläche in jeder Seite und eigene Freihand-Seiten, mit Stift, Marker, Radierer, Lasso, Formen, Farben, Hintergrund",
-        "Mindmaps: als Block oder eigene Seite, Knoten mit Seiten verlinken (zählt als Rückverweis), Layout beidseitig, nach rechts oder frei",
-        "Seitenverlauf: alle 10 Minuten ein Stand, Stand sichern, ansehen und wiederherstellen",
-        "Offline-Anzeige in der Statusleiste und Hinweis beim Verbindungswechsel",
-        "Zeichnen: Hinweise kleiner und nach Norm, Text mittig am Ende der Hinweislinie, an Kanten ohne Pfeil (einstellbar)",
-        "Zeichnen: Hinweise werden automatisch frei gelegt, Knopf „Hinweise ordnen“",
-        "Zeichnen: Dübel als Umriss mit Bohrung, Länge und Luft einstellbar, Mitte auf die Fuge",
-        "Zeichnen: Furnier nur mit Holzart, Dicke und Faserrichtung neben der Linie",
-        "Zeichnen: Seiten für Furnier und Kanten in einer Skizze einzeln antippen, auf dem Blatt orange markiert"
       ]
     }
   ]

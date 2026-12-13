@@ -10,12 +10,16 @@ type Props = {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl";
+  /** Inhalt ohne Innenabstand (der Inhalt füllt den Rahmen selbst) */
+  flush?: boolean;
+  /** feste Höhe, damit der Rahmen beim Wechsel des Inhalts nicht springt */
+  tall?: boolean;
 };
 
-const widths = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl" };
+const widths = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl", xl: "max-w-5xl" };
 
-export function Dialog({ title, onClose, children, footer, size = "md" }: Props) {
+export function Dialog({ title, onClose, children, footer, size = "md", flush = false, tall = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   const closeRef = useRef(onClose);
@@ -44,7 +48,8 @@ export function Dialog({ title, onClose, children, footer, size = "md" }: Props)
         aria-modal="true"
         aria-label={title}
         className={
-          "pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line glass-raised shadow-[var(--shadow)] outline-none sm:rounded-2xl " +
+          "pop relative flex w-full flex-col overflow-hidden rounded-t-2xl border border-line glass-raised shadow-[var(--shadow)] outline-none sm:rounded-2xl " +
+          (tall ? "h-[min(50rem,92dvh)] " : "max-h-[92dvh] ") +
           widths[size]
         }
       >
@@ -54,7 +59,7 @@ export function Dialog({ title, onClose, children, footer, size = "md" }: Props)
             <X size={18} />
           </button>
         </div>
-        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className={"scroll-thin min-h-0 flex-1 overflow-y-auto " + (flush ? "" : "px-5 py-4")}>{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3.5">{footer}</div>}
       </div>
     </div>

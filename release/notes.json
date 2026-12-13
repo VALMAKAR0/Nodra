@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.13.9",
+    "date": "2026-12-14",
+    "notes": [
+      "Einstellungen neu gestaltet: größeres Fenster mit Seitenleiste samt Symbolen und gleitender Markierung, Kopfbereich je Bereich, Einstellungen als Karten, Gruppen wie „Farben“, „Oberfläche“ und „Bewegung“",
+      "Umschalter gleiten jetzt (Design, Blattvorlage, Abstand oben), Schalter laufen weich, Bereiche steigen beim Wechsel nacheinander auf",
+      "Mehr Bewegung in der App ohne Wippen: Seitenleiste gleitet beim Erscheinen ein, Knöpfe geben beim Tippen nach, Karten heben sich, Ladeplatzhalter schimmern; bei „Lebendig“ wandert das Knotennetz langsam und das Licht atmet",
+      "„Lebendig“ ist die neue Voreinstellung; wer noch „Dezent“ hatte, wird einmalig umgestellt (unter Erscheinung wieder änderbar)",
+      "Glas wieder deutlicher: durchscheinender, stärker weichgezeichnet, mit feinem Schimmer von oben und etwas mehr Licht hinter den Leisten"
+    ]
+  },
+  {
     "version": "0.13.8",
     "date": "2026-12-13",
     "notes": [

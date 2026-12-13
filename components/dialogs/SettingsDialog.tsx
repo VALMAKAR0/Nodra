@@ -3,9 +3,9 @@
 import { Select as Pick } from "@/components/ui/Select";
 import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
 import { comboLabel, comboOf, KEY_ACTIONS, keyOf, loadKeys, saveKeys } from "@/components/editor/textExtras";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, ChevronDown, Download, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Database, Download, Eye, EyeOff, Info, Keyboard, Loader2, Palette, Sparkles, Type, type LucideIcon } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { db } from "@/lib/db";
@@ -25,18 +25,37 @@ import { canShare, saveFile, shareFile } from "@/lib/saveFile";
 import { API_MODELS, apiKey, LOCAL_MODELS, loadAi, PROVIDERS, saveAi, setApiKey, type AiSettings, type ApiModel, type LocalSize } from "@/lib/ai/settings";
 import { gpuInfo, localCached, localDelete, localEngine, runApi, type GpuInfo } from "@/lib/ai/run";
 
-const tabs: { id: SettingsTab; label: string }[] = [
-  { id: "erscheinung", label: "Erscheinung" },
-  { id: "editor", label: "Editor" },
-  { id: "tasten", label: "Tasten" },
-  { id: "ki", label: "KI" },
-  { id: "daten", label: "Daten & Sync" },
-  { id: "ueber", label: "Über" },
+const tabs: { id: SettingsTab; label: string; desc: string; icon: LucideIcon }[] = [
+  { id: "erscheinung", label: "Erscheinung", desc: "Farben, Glas, Bewegung und Aussehen der App.", icon: Palette },
+  { id: "editor", label: "Editor", desc: "Schrift, Blatt und Schreiben.", icon: Type },
+  { id: "tasten", label: "Tasten", desc: "Tastenkürzel im Editor selbst belegen.", icon: Keyboard },
+  { id: "ki", label: "KI", desc: "Assistent, Modell und Kosten.", icon: Sparkles },
+  { id: "daten", label: "Daten & Sync", desc: "Speicher, Sicherung und Papierkorb.", icon: Database },
+  { id: "ueber", label: "Über", desc: "Version, Updates und Beispieldaten.", icon: Info },
 ];
+
+/** Umschalter mit gleitendem Daumen; attr setzt zusätzlich ein data-Attribut je Knopf (für Tests) */
+function Seg<T extends string | number>({ value, options, onChange, label, attr }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string; attr?: string }) {
+  const i = Math.max(0, options.findIndex(([k]) => k === value));
+  return (
+    <div className="seg" role="radiogroup" aria-label={label} style={{ "--n": options.length, "--i": i } as CSSProperties}>
+      <span className="seg-thumb" aria-hidden="true" />
+      {options.map(([k, t]) => (
+        <button key={String(k)} type="button" role="radio" aria-checked={k === value} {...(attr ? { [attr]: String(k) } : {})} onClick={() => onChange(k)} className="seg-btn">
+          {t}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Head({ children }: { children: ReactNode }) {
+  return <h4 className="s-head">{children}</h4>;
+}
 
 function Row({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-line py-3.5 last:border-0">
+    <div className="s-card flex items-center justify-between gap-4">
       <div className="min-w-0">
         <p className="text-sm font-medium">{title}</p>
         {desc && <p className="mt-0.5 text-xs text-muted">{desc}</p>}
@@ -73,9 +92,9 @@ function SpellRow() {
         aria-checked={on}
         aria-label="Rechtschreibprüfung"
         onClick={() => set(!on)}
-        className={"relative h-7 w-12 rounded-full transition-colors " + (on ? "bg-accent" : "bg-line")}
+        className="s-switch"
       >
-        <span className={"absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all " + (on ? "left-[22px]" : "left-0.5")} />
+        <span className="s-knob" />
       </button>
     </Row>
   );
@@ -89,9 +108,9 @@ function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: (
       aria-checked={on}
       aria-label={label}
       onClick={onClick}
-      className={"relative h-7 w-12 rounded-full transition-colors " + (on ? "bg-accent" : "bg-line")}
+      className="s-switch"
     >
-      <span className={"absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all " + (on ? "left-[22px]" : "left-0.5")} />
+      <span className="s-knob" />
     </button>
   );
 }
@@ -101,23 +120,15 @@ function TopGapRow() {
   useEffect(() => setV(readTopExtra()), []);
   return (
     <Row title="Abstand oben" desc="Mehr Platz unter der Statusleiste des Tablets, falls sie etwas verdeckt.">
-      <div className="flex rounded-md border border-line bg-bg p-0.5" role="radiogroup" aria-label="Abstand oben">
-        {TOP_EXTRA.map((px) => (
-          <button
-            key={px}
-            type="button"
-            role="radio"
-            aria-checked={v === px}
-            onClick={() => {
-              setTopExtra(px);
-              setV(px);
-            }}
-            className={"rounded px-2.5 py-1.5 text-sm " + (v === px ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}
-          >
-            {px === 0 ? "Auto" : `+${px}`}
-          </button>
-        ))}
-      </div>
+      <Seg
+        label="Abstand oben"
+        value={v}
+        options={TOP_EXTRA.map((px) => [px, px === 0 ? "Auto" : `+${px}`] as [number, string])}
+        onChange={(px) => {
+          setTopExtra(px);
+          setV(px);
+        }}
+      />
     </Row>
   );
 }
@@ -141,13 +152,7 @@ function SheetRow() {
   return (
     <Row title="Blattvorlage für Textseiten" desc="Standard für alle Seiten ohne eigene Wahl. Je Seite änderbar unter „Seite“ in der Leiste.">
       <div className="flex flex-wrap items-center gap-1.5" data-testid="sheet-default">
-        <div className="flex rounded-md border border-line bg-bg p-0.5" role="radiogroup" aria-label="Blattvorlage">
-          {SHEET_BGS.map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={d.bg === k} data-bg={k} onClick={() => put({ ...d, bg: k })} className={"rounded px-2.5 py-1.5 text-sm " + (d.bg === k ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <Seg label="Blattvorlage" attr="data-bg" value={d.bg} options={SHEET_BGS.map(([k, l]) => [k, l] as [typeof d.bg, string])} onChange={(k) => put({ ...d, bg: k })} />
         <Toggle on={d.paged} label="In Seiten" onClick={() => put({ ...d, paged: !d.paged })} />
         <span className="text-xs text-muted">In Seiten</span>
       </div>
@@ -228,21 +233,9 @@ function Erscheinung() {
   ];
   return (
     <>
+      <Head>Grundlage</Head>
       <Row title="Design" desc="Hell, Dunkel oder wie dein Gerät.">
-        <div className="flex rounded-md border border-line bg-bg p-0.5" role="radiogroup" aria-label="Design">
-          {opts.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              role="radio"
-              aria-checked={theme === o.id}
-              onClick={() => setTheme(o.id)}
-              className={"rounded px-3 py-1.5 text-sm " + (theme === o.id ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
+        <Seg label="Design" value={theme} options={opts.map((o) => [o.id, o.label] as [Theme, string])} onChange={(v) => setTheme(v)} />
       </Row>
       <PaperRow />
       <SheetRow />
@@ -265,7 +258,8 @@ function LookRows() {
   const cur = THEMES.find(([k]) => k === l.theme) ?? THEMES[0]!;
   return (
     <>
-      <div className="border-b border-line py-3.5">
+      <Head>Farben</Head>
+      <div className="s-card">
         <p className="text-sm font-medium">Farbwelt</p>
         <p className="mb-2.5 text-xs text-muted">Graphit und Kohle sind neutral, die anderen geben nur dem Akzent Farbe. Flächen bleiben abgestufte Grautöne, Dokumente immer fast schwarz.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Farbwelt" data-testid="theme">
@@ -341,6 +335,7 @@ function LookRows() {
           />
         </Row>
       )}
+      <Head>Oberfläche</Head>
       <Row title="Hintergrund" desc="Gilt für Startseite, Bibliothek und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben immer fast schwarz.">
         <Pick value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
           {BACKDROPS.map(([k, t]) => (
@@ -351,13 +346,6 @@ function LookRows() {
       <Row title="Glas" desc="Wie stark Seitenleiste, Kopfzeile, Menüs und Fenster den Hintergrund durchscheinen lassen. Aus ist am schonendsten für den Akku.">
         <Pick value={l.glass} data-testid="glass" onChange={(e) => put({ glass: e.target.value as Glass })}>
           {GLASSES.map(([k, t]) => (
-            <option key={k} value={k}>{t}</option>
-          ))}
-        </Pick>
-      </Row>
-      <Row title="Animationen" desc="Dezent blendet Seiten, Karten und Fenster weich ein. Lebendig macht die Übergänge länger und gestaffelt und lässt das Licht langsam wandern, ohne Wippen. Das Zeichnen ist davon nicht betroffen.">
-        <Pick value={l.motion} data-testid="motion" onChange={(e) => put({ motion: e.target.value as Motion })}>
-          {MOTIONS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
         </Pick>
@@ -375,7 +363,16 @@ function LookRows() {
           Anzeigen
         </label>
       </Row>
-      <Row title="Aussehen zurücksetzen" desc="Zurück zu Graphit mit passendem Akzent, Knotennetz, mittlerem Glas und dezenten Animationen.">
+      <Head>Bewegung</Head>
+      <Row title="Animationen" desc="Dezent blendet Seiten, Karten und Fenster weich ein. Lebendig staffelt die Einblendungen, lässt Leisten nachgeben, das Knotennetz langsam wandern und das Licht atmen, ohne Wippen. Das Zeichnen ist davon nicht betroffen.">
+        <Pick value={l.motion} data-testid="motion" onChange={(e) => put({ motion: e.target.value as Motion })}>
+          {MOTIONS.map(([k, t]) => (
+            <option key={k} value={k}>{t}</option>
+          ))}
+        </Pick>
+      </Row>
+      <Head>Zurücksetzen</Head>
+      <Row title="Aussehen zurücksetzen" desc="Zurück zu Graphit mit passendem Akzent, Knotennetz, mittlerem Glas und lebendigen Animationen.">
         <button type="button" data-testid="look-reset" className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface2" onClick={() => put({ ...LOOK_DEFAULT })}>
           Zurücksetzen
         </button>
@@ -439,7 +436,7 @@ function KiTab() {
 
   return (
     <>
-      <div className="space-y-2 border-b border-line pb-4" role="radiogroup" aria-label="Weg der KI">
+      <div className="s-card space-y-2" role="radiogroup" aria-label="Weg der KI">
         <p className="text-sm font-medium">Welche KI</p>
         {PROVIDERS.map((p) => (
           <button key={p.id} type="button" role="radio" aria-checked={cfg.provider === p.id} data-provider={p.id} onClick={() => (up({ provider: p.id }), setMsg(null))} className={"block w-full rounded-lg border px-3 py-2.5 text-left " + (cfg.provider === p.id ? "border-accent bg-accent-soft" : "border-line hover:bg-surface2")}>
@@ -449,13 +446,13 @@ function KiTab() {
         ))}
       </div>
       {cfg.provider === "bruecke" && (
-        <p className="border-b border-line py-3.5 text-xs leading-relaxed text-muted">
+        <p className="s-card text-xs leading-relaxed text-muted">
           Nodra schreibt die Anfrage fertig (mit Format für Lernkarten, Quiz usw.). Am Tablet öffnet „An die Claude-App schicken“ das Teilen-Menü, am PC wird sie kopiert und claude.ai geöffnet. Die Antwort kopierst du zurück, Nodra macht daraus Text, Lernkarten, Quiz, Tags oder eine Mindmap. Läuft über dein Abo, nichts wird extra berechnet.
         </p>
       )}
       {cfg.provider === "lokal" && (
         <>
-          <div className="space-y-1.5 border-b border-line py-3.5" role="radiogroup" aria-label="Modellgröße">
+          <div className="s-card space-y-1.5" role="radiogroup" aria-label="Modellgröße">
             <p className="text-sm font-medium">Modell</p>
             {(Object.keys(LOCAL_MODELS) as LocalSize[]).map((k) => (
               <label key={k} className="flex items-start gap-2.5 py-1 text-sm">
@@ -484,7 +481,7 @@ function KiTab() {
       )}
       {cfg.provider === "api" && (
         <>
-          <div className="space-y-2 border-b border-line py-3.5">
+          <div className="s-card space-y-2">
             <p className="text-sm font-medium">API-Schlüssel</p>
             <div className="flex gap-2">
               <input
@@ -853,33 +850,38 @@ function UeberTab() {
 
 export function SettingsDialog() {
   const { setDialog, settingsTab, setSettingsTab } = useUi();
+  const idx = Math.max(0, tabs.findIndex((t) => t.id === settingsTab));
+  const cur = tabs[idx]!;
   return (
-    <Dialog title="Einstellungen" size="lg" onClose={() => setDialog(null)}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
-        <div role="tablist" aria-label="Bereiche" className="no-scrollbar -mx-1 flex shrink-0 gap-1 overflow-x-auto sm:w-40 sm:flex-col sm:overflow-visible">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={settingsTab === t.id}
-              onClick={() => setSettingsTab(t.id)}
-              className={
-                "whitespace-nowrap rounded-md px-3 py-2 text-left text-sm " +
-                (settingsTab === t.id ? "bg-accent-soft font-medium text-accent" : "text-muted hover:bg-surface2 hover:text-text")
-              }
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="min-w-0 flex-1" role="tabpanel">
-          {settingsTab === "erscheinung" && <Erscheinung />}
-          {settingsTab === "editor" && <EditorTab />}
-          {settingsTab === "tasten" && <KeysTab />}
-          {settingsTab === "ki" && <KiTab />}
-          {settingsTab === "daten" && <DatenTab />}
-          {settingsTab === "ueber" && <UeberTab />}
+    <Dialog title="Einstellungen" size="xl" flush tall onClose={() => setDialog(null)}>
+      <div className="flex min-h-full flex-col sm:flex-row">
+        <nav className="shrink-0 border-b border-line bg-surface/40 sm:w-60 sm:border-b-0 sm:border-r" aria-label="Bereiche">
+          <div role="tablist" aria-label="Bereiche" className="no-scrollbar relative flex gap-1 overflow-x-auto p-2 sm:sticky sm:top-0 sm:flex-col sm:overflow-visible sm:p-3" style={{ "--i": idx } as CSSProperties}>
+            <span className="s-indicator hidden sm:block" aria-hidden="true" />
+            {tabs.map((t) => {
+              const Icon = t.icon;
+              return (
+                <button key={t.id} type="button" role="tab" aria-selected={settingsTab === t.id} onClick={() => setSettingsTab(t.id)} className="s-tab">
+                  <Icon size={18} />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+        <div className="min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-6" role="tabpanel">
+          <div key={settingsTab} className="s-panel">
+            <header className="mb-1">
+              <h3 className="font-display text-2xl font-semibold tracking-tight">{cur.label}</h3>
+              <p className="mt-1 text-sm text-muted">{cur.desc}</p>
+            </header>
+            {settingsTab === "erscheinung" && <Erscheinung />}
+            {settingsTab === "editor" && <EditorTab />}
+            {settingsTab === "tasten" && <KeysTab />}
+            {settingsTab === "ki" && <KiTab />}
+            {settingsTab === "daten" && <DatenTab />}
+            {settingsTab === "ueber" && <UeberTab />}
+          </div>
         </div>
       </div>
     </Dialog>

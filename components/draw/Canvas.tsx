@@ -849,7 +849,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
     <div
       ref={box}
       data-testid="draw-canvas"
-      className="relative h-full w-full touch-none select-none overflow-hidden bg-[#e9e9ef] dark:bg-[#1a1a22]"
+      className="relative h-full w-full touch-none select-none overflow-hidden bg-[#e9e9ef] dark:bg-[#0a0d19]"
       style={{ cursor: space.current ? "grab" : tool === "select" ? "default" : cur && cur.type !== "touch" ? "none" : "crosshair" }}
       onPointerDown={onDown}
       onPointerMove={onMove}

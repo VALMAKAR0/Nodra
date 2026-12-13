@@ -38,6 +38,7 @@ import { useEditorStore } from "@/store/editor";
 export function Shell() {
   const { view, dialog, theme, setTheme, setDialog, setSidebarCollapsed, setSpellcheck } = useUi();
   const { active } = useWorkspaces();
+  const mainRef = useRef<HTMLElement>(null);
   usePwaSetup();
   usePageIndexSync();
   const panel = useUi((s) => s.panel);
@@ -124,6 +125,15 @@ export function Shell() {
 
   useEffect(() => setupInsets(), []);
   useEffect(() => applyLook(loadLook()), []);
+  const pageKey = useUi((s) => s.view);
+  const activeId = (active as { id?: string } | null | undefined)?.id;
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    el.classList.remove("nodra-view");
+    void el.offsetWidth;
+    el.classList.add("nodra-view");
+  }, [pageKey, activeId]);
 
   useEffect(() => {
     const t = setTimeout(() => void useUpdate.getState().check(), 1500);
@@ -171,14 +181,14 @@ export function Shell() {
   }, [setDialog]);
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-surface pt-[var(--top-gap)]">
+    <div className="nodra-ambient flex h-dvh overflow-hidden pt-[var(--top-gap)]">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <UpdateBanner />
         <OnlineToast />
         <Topbar />
         <div className="flex min-h-0 flex-1">
-          <main className="min-w-0 flex-1">
+          <main ref={mainRef} className="min-w-0 flex-1">
             {!active && <div className="h-full" aria-busy="true" />}
             {active && view === "library" && <Library />}
             {active && view === "editor" && <EditorView />}

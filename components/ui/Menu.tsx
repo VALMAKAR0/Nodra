@@ -115,7 +115,7 @@ export function Menu({ trigger, items, label, className, align = "left", width =
           }}
           onTouchStart={(e) => e.stopPropagation()}
           style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
-          className="pop fixed z-[80] rounded-xl border border-line bg-surface p-1.5 shadow-[var(--shadow)]"
+          className="pop fixed z-[80] rounded-xl border border-line glass p-1.5 shadow-[var(--shadow)]"
         >
           {items.map((item, i) =>
             "divider" in item ? (

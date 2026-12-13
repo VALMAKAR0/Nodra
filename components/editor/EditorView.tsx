@@ -130,7 +130,7 @@ function TitleInput({ id, title }: { id: string; title: string }) {
           e.currentTarget.blur();
         }
       }}
-      className="w-full bg-transparent text-3xl font-bold tracking-tight outline-none placeholder:text-muted"
+      className="font-display w-full bg-transparent text-4xl font-bold tracking-tight outline-none placeholder:text-muted"
     />
   );
 }

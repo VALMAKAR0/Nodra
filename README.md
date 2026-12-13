@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.13.2 (V0.2 bis V0.12 gebaut, dazu die Verbesserungen aus den Tests und der größte Teil der Anpassung V0.13). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.13.3 (V0.2 bis V0.12 gebaut, dazu die Verbesserungen aus den Tests und der größte Teil der Anpassung V0.13). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 13.12.2026 (0.13.2). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Mit 0.12.1 bis 0.13.0 kamen die Verbesserungen aus den Tests mit Testern (sechs Pakete, siehe „Verbesserungen aus den Tests“) und von V0.13 Akzentfarbe, Oberfläche und Rundungen. Offen in V0.13: Animationsstufen und Editor-Typografie. Der erste Prototyp wurde verworfen.
+**Stand:** 13.12.2026 (0.13.3). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Mit 0.12.1 bis 0.13.0 kamen die Verbesserungen aus den Tests mit Testern (sechs Pakete, siehe „Verbesserungen aus den Tests“) und von V0.13 Akzentfarbe, Oberfläche und Rundungen. Offen in V0.13: Animationsstufen und Editor-Typografie. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -205,7 +205,7 @@ An jeder Stelle, hinter der später eine Funktion steckt, öffnet ein Klick ein 
 | Akzent weich | #f0e9fe | #2a2142 |
 | Warnung | #dc2626 | #f87171 |
 
-Schrift: Inter (lokal eingebunden, damit die APK ohne Internet gut aussieht). Radien 8/12/16 px. Popup: Kante links in Akzentfarbe, Version als Badge in „Akzent weich", auf schmalen Bildschirmen als Fenster am unteren Rand.
+Schrift (seit 0.13.3): Bricolage Grotesque für Titel, Instrument Sans für Oberfläche und Text (beide lokal eingebunden, damit die APK ohne Internet gut aussieht, vorher Inter). Radien 10/14/20 px. Popup: Kante links in Akzentfarbe, Version als Badge in „Akzent weich", auf schmalen Bildschirmen als Fenster am unteren Rand.
 
 #### Technische Basis
 
@@ -680,6 +680,8 @@ Noch nicht geprüft: die KI auf dem Gerät mit echtem Modell (die Testumgebung h
 
 Theme (Hell, Dunkel, System, Custom), frei wählbare Akzentfarbe mit Intensität und Sättigung, UI-Feinheiten (Rundungen, Schatten, Blur, Transparenz, Rahmen, Sidebar- und Editor-Breite, Dichte), Animationsstufen (aus, reduziert, normal, dynamisch), Editor-Typografie (Schriftart, -größe, Zeilenhöhe, maximale Breite, Absatzabstand, Code-Theme).
 
+**Nachtglas (0.13.3, 13.12.2026):** Neue Optik mit Dunkel als Standard (Nachtblau `#0b0e1c`, Fläche `#141830`, Akzent Violett `#8b7cff`, Zweitakzent Rosa `#ff6ba8` für Verknüpfungen). Seitenleiste, Kopfzeile, Menüs und Fenster sind mattes Glas (Klasse `glass`, Blur und Durchsicht über `--glass-blur`/`--glass-a`), dahinter liegt ein sanftes Leuchten und ein feines Knotennetz in der Akzentfarbe (`.nodra-ambient`). Einstellungen → Erscheinung: Akzentfarbe (acht feste plus „Frei“ mit Farbton-Regler, die Gegenfarbe folgt), Oberfläche (Nachtblau, Graphit, Aubergine, Tanne, Hoher Kontrast; alte Werte werden übernommen), Glas (aus, dezent, mittel, stark), Hintergrundnetz, Animationen (Aus, Dezent, Lebendig: weiche Seitenübergänge, Federn und Drücken, bewegtes Leuchten; „weniger Bewegung“ im System schaltet ab), Rundungen, Zurücksetzen. Ausgenommen sind das Zeichnen, die Normen und das Aussehen der Zeichnungen. Der Platzhalter „Animationen“ ist damit ersetzt (Registry: 4 Einträge).
+
 **Status (0.13.0, 12.12.2026):** Unter Einstellungen → Erscheinung gibt es sieben Akzentfarben (Violett, Blau, Petrol, Grün, Bernstein, Rot, Graphit, jeweils mit passender Dunkel-Fassung), die Oberfläche (Standard, warm, kühl, hoher Kontrast), Rundungen (Standard, eckig, rund) und den Schalter für die Gruppennamen der Schreibleiste (Standard aus, spart Höhe). Hell/Dunkel wechselt mit einer Kreisblende vom angetippten Knopf aus (View Transitions, sonst weiches Überblenden, bei „weniger Bewegung“ im System sofort). Alles liegt im Gerät (localStorage `nodra-look`). Das weiße Blatt nimmt die gewählte Akzentfarbe mit. Offen: freie Akzentfarbe mit Regler, Schatten, Blur, Dichte, Animationsstufen und Editor-Typografie (zwei Registry-Einträge sind ersetzt, übrig sind 5).
 
 ### V1.0 — Web/PWA Release
@@ -704,7 +706,7 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 
 **Offen:** nichts. Das Verleimen nach Norm ist in 0.12.4 gebaut (nach Markus' Bild und dem DIN-919-Plakat).
 
-**Als Nächstes:** offen sind Animationsstufen und Editor-Typografie (V0.13), danach V1.0. Die Liste aus den Tests ist abgearbeitet (siehe unten).
+**Als Nächstes:** offen ist die Editor-Typografie (V0.13), danach V1.0. Die Liste aus den Tests ist abgearbeitet (siehe unten).
 
 ### Verbesserungen aus den Tests (12.12.2026, 0.12.1 bis 0.13.0)
 
@@ -774,7 +776,6 @@ Die Registry liegt im Code unter `lib/plannedFeatures.ts` und ist die Quelle. Di
 
 | Titel | Beschreibung | Version |
 |---|---|---|
-| Animationen | Die Animationsstufe von aus bis dynamisch einstellen. | V0.13 |
 | Editor-Typografie | Schriftart, Größe, Zeilenhöhe und Textbreite im Editor anpassen. | V0.13 |
 | Cloud-Sync | Notizen geräteübergreifend synchronisieren. Lokal bleibt immer die Grundlage. | später |
 | Teilen | Eine Seite als Link teilen oder für gemeinsames Bearbeiten freigeben. | später |

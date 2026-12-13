@@ -44,7 +44,7 @@ export function Dialog({ title, onClose, children, footer, size = "md" }: Props)
         aria-modal="true"
         aria-label={title}
         className={
-          "pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-[var(--shadow)] outline-none sm:rounded-2xl " +
+          "pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line glass shadow-[var(--shadow)] outline-none sm:rounded-2xl " +
           widths[size]
         }
       >

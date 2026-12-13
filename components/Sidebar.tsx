@@ -82,7 +82,7 @@ export function Sidebar() {
       <aside
         aria-label="Seitenleiste"
         className={
-          "fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-line bg-surface pt-[var(--top-gap)] transition-transform duration-200 lg:static lg:translate-x-0 lg:pt-0 " +
+          "fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-line glass pt-[var(--top-gap)] transition-transform duration-200 lg:static lg:translate-x-0 lg:pt-0 " +
           (sidebarOpen ? "translate-x-0" : "-translate-x-full") +
           (sidebarCollapsed ? " lg:hidden" : "")
         }
@@ -95,7 +95,7 @@ export function Sidebar() {
             trigger={
               <>
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block text-sm font-semibold">Nodra</span>
+                  <span className="font-display block text-base font-semibold">Nodra</span>
                   <span className="block truncate text-[11px] text-muted">{activeWs?.name ?? ""}</span>
                 </span>
                 <ChevronsUpDown size={15} className="shrink-0 text-muted" />

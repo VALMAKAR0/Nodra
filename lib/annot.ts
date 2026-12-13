@@ -41,7 +41,7 @@ export function annSvgInner(a: Ann): string {
         ? `<path d="${strokePath(it.pts)}" fill="none" stroke="${it.c}" stroke-width="${it.w}" stroke-linecap="round" stroke-linejoin="round"/>`
         : it.s
             .split("\n")
-            .map((ln, i) => `<text x="${it.x}" y="${it.y + i * it.h * 1.25}" font-size="${it.h}" fill="${it.c}" font-family="Inter, system-ui, sans-serif" dominant-baseline="hanging">${esc(ln)}</text>`)
+            .map((ln, i) => `<text x="${it.x}" y="${it.y + i * it.h * 1.25}" font-size="${it.h}" fill="${it.c}" font-family="Instrument Sans, system-ui, sans-serif" dominant-baseline="hanging">${esc(ln)}</text>`)
             .join(""),
     )
     .join("");
@@ -71,7 +71,7 @@ export async function composite(url: string, a: Ann | null, mime = "image/png"):
       ctx.stroke(new Path2D(strokePath(it.pts)));
     } else {
       ctx.fillStyle = it.c;
-      ctx.font = `${it.h}px Inter, system-ui, sans-serif`;
+      ctx.font = `${it.h}px "Instrument Sans", system-ui, sans-serif`;
       ctx.textBaseline = "top";
       it.s.split("\n").forEach((ln, i) => ctx.fillText(ln, it.x, it.y + i * it.h * 1.25));
     }

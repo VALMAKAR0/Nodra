@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.13.3",
+    "date": "2026-12-13",
+    "notes": [
+      "Neue Optik „Nachtglas“: tiefes Nachtblau, Violett mit Rosa für Verknüpfungen, Seitenleiste, Kopfzeile, Menüs und Fenster aus mattem Glas, dazu ein feines Knotennetz im Hintergrund wie im Logo",
+      "Neue Schriften: Bricolage Grotesque für Titel, Instrument Sans für alles andere (lokal eingebunden, geht offline)",
+      "Dunkel ist jetzt der Standard bei neuen Installationen; Hell gibt es weiter mit gleichem Aufbau",
+      "Aussehen einstellbar: freie Akzentfarbe mit Farbton-Regler (plus Rosa), Oberflächen Nachtblau, Graphit, Aubergine, Tanne und Hoher Kontrast, Glas aus/dezent/mittel/stark, Hintergrundnetz an/aus, Rundungen",
+      "Animationsstufen Aus, Dezent und Lebendig: Seiten und Fenster blenden weich ein, Lebendig fügt Federn, Drücken und bewegtes Leuchten hinzu; „weniger Bewegung“ im System wird beachtet",
+      "„Aussehen zurücksetzen“ in den Einstellungen",
+      "Das Zeichnen, die Normen und das Aussehen der Zeichnungen sind unverändert (das Blatt bleibt weiß)"
+    ]
+  },
+  {
     "version": "0.13.2",
     "date": "2026-12-13",
     "notes": [

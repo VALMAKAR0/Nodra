@@ -73,7 +73,7 @@ export const useUi = create<UiState>((set) => ({
   mode: "schreiben",
   ribbonOpen: true,
   layout: "cards",
-  theme: "system",
+  theme: "dark",
   sidebarOpen: false,
   sidebarCollapsed: false,
   spellcheck: true,

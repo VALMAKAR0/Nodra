@@ -10,7 +10,7 @@ import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/pla
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { db } from "@/lib/db";
 import { CleanupPanel } from "@/components/dialogs/Cleanup";
-import { ACCENTS, LOOK_DEFAULT, RADII, SURFACES, loadLook, saveLook, type Look, type Radius, type Surface } from "@/lib/appearance";
+import { ACCENTS, GLASSES, LOOK_DEFAULT, MOTIONS, RADII, SURFACES, loadLook, saveLook, type Glass, type Look, type Motion, type Radius, type Surface } from "@/lib/appearance";
 import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
@@ -248,7 +248,6 @@ function Erscheinung() {
       <SheetRow />
       <TopGapRow />
       <LookRows />
-      <Row title="Animationen"><Select k="animations" value="Normal" /></Row>
     </>
   );
 }
@@ -261,31 +260,71 @@ function LookRows() {
     setL(v);
     saveLook(v);
   };
+  const ring = "flex h-8 w-8 items-center justify-center rounded-full ring-offset-2 ring-offset-surface aria-checked:ring-2 aria-checked:ring-text [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10";
+  const freeColor = `hsl(${Math.round(l.hue)} 90% 62%)`;
   return (
     <>
-      <Row title="Akzentfarbe" desc="Farbe für Knöpfe, Auswahl und Hervorhebungen.">
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Akzentfarbe" data-testid="accent">
+      <Row title="Akzentfarbe" desc="Farbe für Knöpfe, Auswahl und Hervorhebungen. „Frei“ stellst du mit dem Regler selbst ein.">
+        <div className="flex max-w-[16rem] flex-wrap justify-end gap-1.5" role="radiogroup" aria-label="Akzentfarbe" data-testid="accent">
           {ACCENTS.map(([k, label, c]) => (
-            <button
-              key={k}
-              type="button"
-              role="radio"
-              aria-checked={l.accent === k}
-              aria-label={label}
-              title={label}
-              data-accent-pick={k}
-              onClick={() => put({ accent: k })}
-              className="flex h-8 w-8 items-center justify-center rounded-full ring-offset-2 ring-offset-surface aria-checked:ring-2 aria-checked:ring-text [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
-              style={{ background: c }}
-            >
-              {l.accent === k && <Check size={14} className="text-white" />}
+            <button key={k} type="button" role="radio" aria-checked={l.accent === k} aria-label={label} title={label} data-accent-pick={k} onClick={() => put({ accent: k })} className={ring} style={{ background: c }}>
+              {l.accent === k && <Check size={14} className="text-black/70" />}
             </button>
           ))}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={l.accent === "frei"}
+            aria-label="Frei"
+            title="Frei"
+            data-accent-pick="frei"
+            onClick={() => put({ accent: "frei" })}
+            className={ring}
+            style={{ background: l.accent === "frei" ? freeColor : "conic-gradient(from 0deg, #ff5f6d, #ffc371, #7cff8a, #4fd1ff, #8b7cff, #ff6ba8, #ff5f6d)" }}
+          >
+            {l.accent === "frei" && <Check size={14} className="text-black/70" />}
+          </button>
         </div>
       </Row>
-      <Row title="Oberfläche" desc="Grundton der Flächen und Linien.">
+      {l.accent === "frei" && (
+        <Row title="Farbton" desc="Ziehen, bis die Farbe passt. Die Gegenfarbe für Verknüpfungen folgt automatisch.">
+          <input
+            type="range"
+            min={0}
+            max={360}
+            step={1}
+            value={Math.round(l.hue)}
+            aria-label="Farbton"
+            data-testid="hue"
+            onChange={(e) => put({ hue: Number(e.target.value) })}
+            className="h-2 w-44 cursor-pointer appearance-none rounded-full [@media(pointer:coarse)]:h-3"
+            style={{ background: "linear-gradient(90deg, hsl(0 90% 62%), hsl(60 90% 62%), hsl(120 90% 62%), hsl(180 90% 62%), hsl(240 90% 62%), hsl(300 90% 62%), hsl(360 90% 62%))" }}
+          />
+        </Row>
+      )}
+      <Row title="Oberfläche" desc="Grundton der Flächen, Linien und des Hintergrunds.">
         <Pick value={l.surface} data-testid="surface" onChange={(e) => put({ surface: e.target.value as Surface })}>
           {SURFACES.map(([k, t]) => (
+            <option key={k} value={k}>{t}</option>
+          ))}
+        </Pick>
+      </Row>
+      <Row title="Glas" desc="Wie stark Seitenleiste, Kopfzeile, Menüs und Fenster den Hintergrund durchscheinen lassen. Aus ist am schonendsten für den Akku.">
+        <Pick value={l.glass} data-testid="glass" onChange={(e) => put({ glass: e.target.value as Glass })}>
+          {GLASSES.map(([k, t]) => (
+            <option key={k} value={k}>{t}</option>
+          ))}
+        </Pick>
+      </Row>
+      <Row title="Hintergrundnetz" desc="Feines Netz aus Knoten und sanftes Leuchten hinter den Seiten.">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="net" checked={l.net} onChange={(e) => put({ net: e.target.checked })} className="h-4 w-4 accent-[var(--accent)]" />
+          Anzeigen
+        </label>
+      </Row>
+      <Row title="Animationen" desc="Dezent blendet Seiten und Fenster weich ein. Lebendig fügt Federn, Drücken und bewegtes Leuchten hinzu. Das Zeichnen ist davon nicht betroffen.">
+        <Pick value={l.motion} data-testid="motion" onChange={(e) => put({ motion: e.target.value as Motion })}>
+          {MOTIONS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
         </Pick>
@@ -303,6 +342,11 @@ function LookRows() {
           Anzeigen
         </label>
       </Row>
+      <Row title="Aussehen zurücksetzen" desc="Zurück zu Nachtblau, Violett, mittlerem Glas und dezenten Animationen.">
+        <button type="button" data-testid="look-reset" className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface2" onClick={() => put({ ...LOOK_DEFAULT })}>
+          Zurücksetzen
+        </button>
+      </Row>
     </>
   );
 }
@@ -310,7 +354,7 @@ function LookRows() {
 function EditorTab() {
   return (
     <>
-      <Row title="Schrift und Textbreite"><Select k="editorTypography" value="Inter, 16 px" /></Row>
+      <Row title="Schrift und Textbreite"><Select k="editorTypography" value="Instrument Sans, 16 px" /></Row>
       <SpellRow />
       <PaperRow />
       <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften, ** für Fett."><span className="text-sm text-muted">Immer an</span></Row>

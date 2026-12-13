@@ -25,7 +25,6 @@ export const features = {
 
 
   // V0.13 Appearance
-  animations: f("Animationen", "Die Animationsstufe von aus bis dynamisch einstellen.", "V0.13"),
   editorTypography: f("Editor-Typografie", "Schriftart, Größe, Zeilenhöhe und Textbreite im Editor anpassen.", "V0.13"),
 
   // später

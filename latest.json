@@ -1,9 +1,17 @@
 {
-  "version": "0.13.1",
-  "build": 21,
-  "date": "2026-12-12",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.1/nodra-0.13.1.apk",
+  "version": "0.13.2",
+  "build": 22,
+  "date": "2026-12-13",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.2/nodra-0.13.2.apk",
   "history": [
+    {
+      "version": "0.13.2",
+      "date": "2026-12-13",
+      "notes": [
+        "Mehrere Maßstäbe: jede Zeichnung lässt sich wieder entfernen, auch die erste (Maßstab-Knopf antippen, „Diese Zeichnung entfernen“, bei vorhandenen Objekten mit Rückfrage)",
+        "Neuer Augen-Knopf neben den Maßstäben zeigt alle Zeichnungen eines Blatts gleich stark, damit man die ganze Zeichnung sieht; ausgeschaltet sind die nicht aktiven blass"
+      ]
+    },
     {
       "version": "0.13.1",
       "date": "2026-12-12",

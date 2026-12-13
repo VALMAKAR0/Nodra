@@ -1,9 +1,18 @@
 {
-  "version": "0.13.9",
-  "build": 29,
+  "version": "0.13.10",
+  "build": 30,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.9/nodra-0.13.9.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.10/nodra-0.13.10.apk",
   "history": [
+    {
+      "version": "0.13.10",
+      "date": "2026-12-14",
+      "notes": [
+        "Editor-Typografie: unter Einstellungen → Editor lassen sich Schriftart (neu: Source Serif), Schriftgröße, Zeilenhöhe und Textbreite wählen, mit Live-Vorschau und Zurücksetzen",
+        "Überschriften skalieren mit der Schriftgröße; die Breite gilt für normale Seiten, Papieransicht und Zeichenblätter bleiben unverändert",
+        "Damit ist V0.13 (Anpassung) abgeschlossen"
+      ]
+    },
     {
       "version": "0.13.9",
       "date": "2026-12-14",
@@ -161,18 +170,6 @@
         "Bruchdarstellung: Lücke kürzt lange Teile, das Maß zeigt die echte Länge",
         "Maßstab umrechnen mit Vorschau",
         "Bearbeitungsfenster verschiebbar, Lupe einstellbar (Lage, Abstand, Stärke)"
-      ]
-    },
-    {
-      "version": "0.12.1",
-      "date": "2026-12-12",
-      "notes": [
-        "Auswahlfelder neu: antippen öffnet, nochmal antippen schließt",
-        "Bild abwählen wählt kein anderes Bild mehr, kein Sprung ans Seitenende",
-        "Freihand sperrt das Schreiben, damit das Tablet malt",
-        "Maß-Fenster: „Oben/Rechts wandert“ passt zur Bewegung",
-        "Lupe zeigt auch beim Verschieben etwas, nur ein Zeiger bei Maus am Tablet",
-        "Strg+Z/Y im Text auch ohne Fokus, Strg+C/V/X und Entf in Freihand"
       ]
     }
   ]

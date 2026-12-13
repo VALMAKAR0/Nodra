@@ -6,10 +6,10 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const root = new URL("..", import.meta.url).pathname;
 const res = join(root, "android/app/src/main/res");
 const glyph = readFileSync(join(root, "assets/glyph.svg.txt"), "utf8");
-const BG = "#0b2527";
-const SPLASH = "#070b0c";
+const BG = "#17181c";
+const SPLASH = "#09090a";
 
-const defs = `<defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#1a4f50"/><stop offset=".5" stop-color="#0b2527"/><stop offset="1" stop-color="#050f11"/></linearGradient><radialGradient id="gl" cx=".88" cy=".92" r=".7"><stop offset="0" stop-color="#ffb86b" stop-opacity=".30"/><stop offset="1" stop-color="#ffb86b" stop-opacity="0"/></radialGradient><radialGradient id="hl" cx=".2" cy=".1" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+const defs = `<defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#34373f"/><stop offset=".5" stop-color="#17181c"/><stop offset="1" stop-color="#0a0a0c"/></linearGradient><radialGradient id="gl" cx=".88" cy=".92" r=".7"><stop offset="0" stop-color="#ffb86b" stop-opacity=".12"/><stop offset="1" stop-color="#ffb86b" stop-opacity="0"/></radialGradient><radialGradient id="hl" cx=".2" cy=".1" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
 const wrap = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs}${inner}</svg>`;
 const legacy = wrap(`<rect width="100" height="100" rx="24" fill="url(#g)"/><rect width="100" height="100" rx="24" fill="url(#gl)"/><rect width="100" height="100" rx="24" fill="url(#hl)"/>${glyph}`);
 const round = wrap(`<circle cx="50" cy="50" r="50" fill="url(#g)"/><circle cx="50" cy="50" r="50" fill="url(#gl)"/><circle cx="50" cy="50" r="50" fill="url(#hl)"/><g transform="translate(50 50) scale(.9) translate(-50 -50)">${glyph}</g>`);

@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.13.5",
+    "date": "2026-12-13",
+    "notes": [
+      "Neutral als Standard: neue Farbwelten Graphit (Standard) und Kohle ohne starke Farbe; bei den anderen Farbwelten ist nur noch der Akzent bunt, die Flächen sind abgestufte Grautöne",
+      "Mehr Tiefe: Dokument, Hintergrund, Leisten, Karten, Menüs und Fenster haben je eine eigene Grau-Stufe, dazu feinere Schatten und Kanten; Hauptknöpfe leuchten nicht mehr in Farbe",
+      "Dokumente (Seiten und Zeichnungen) bleiben immer fast schwarz; Startseite, Bibliothek und Suche dürfen einen Hintergrund haben, Standard ist ein feines Knotennetz (unter „Hintergrund“ änderbar)",
+      "Animationen ohne Wippen: keine Federn mehr, alles gleitet weich aus; „Lebendig“ ist nur noch länger und gestaffelt",
+      "Neues Logo ohne Buchstaben: ein Dreieck aus drei Knoten in Graphit und Silber mit einem warmen Knoten oben, in Launcher, Startbildschirm, Ladebildschirm und Seitenleiste; es bleibt in jeder Farbwelt gleich"
+    ]
+  },
+  {
     "version": "0.13.4",
     "date": "2026-12-13",
     "notes": [

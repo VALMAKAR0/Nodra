@@ -267,7 +267,7 @@ function LookRows() {
     <>
       <div className="border-b border-line py-3.5">
         <p className="text-sm font-medium">Farbwelt</p>
-        <p className="mb-2.5 text-xs text-muted">Seite, Flächen und Akzent passen zusammen. Die Seiten selbst bleiben ruhig und fast schwarz.</p>
+        <p className="mb-2.5 text-xs text-muted">Graphit und Kohle sind neutral, die anderen geben nur dem Akzent Farbe. Flächen bleiben abgestufte Grautöne, Dokumente immer fast schwarz.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Farbwelt" data-testid="theme">
           {THEMES.map(([k, name, page, surf, ac, ac2]) => (
             <button
@@ -341,7 +341,7 @@ function LookRows() {
           />
         </Row>
       )}
-      <Row title="Hintergrund" desc="Ruhig lässt die Seiten fast schwarz. Leuchten und Netz legen ein sanftes Licht beziehungsweise ein Knotennetz dahinter.">
+      <Row title="Hintergrund" desc="Gilt für Startseite, Bibliothek und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben immer fast schwarz.">
         <Pick value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
           {BACKDROPS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
@@ -355,7 +355,7 @@ function LookRows() {
           ))}
         </Pick>
       </Row>
-      <Row title="Animationen" desc="Dezent blendet Seiten, Karten und Fenster weich ein. Lebendig fügt Federn, gestaffeltes Erscheinen, Drücken und bewegtes Leuchten hinzu. Das Zeichnen ist davon nicht betroffen.">
+      <Row title="Animationen" desc="Dezent blendet Seiten, Karten und Fenster weich ein. Lebendig macht die Übergänge länger und gestaffelt und lässt das Licht langsam wandern, ohne Wippen. Das Zeichnen ist davon nicht betroffen.">
         <Pick value={l.motion} data-testid="motion" onChange={(e) => put({ motion: e.target.value as Motion })}>
           {MOTIONS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
@@ -375,7 +375,7 @@ function LookRows() {
           Anzeigen
         </label>
       </Row>
-      <Row title="Aussehen zurücksetzen" desc="Zurück zu Tiefsee mit passendem Akzent, ruhigem Hintergrund, mittlerem Glas und dezenten Animationen.">
+      <Row title="Aussehen zurücksetzen" desc="Zurück zu Graphit mit passendem Akzent, Knotennetz, mittlerem Glas und dezenten Animationen.">
         <button type="button" data-testid="look-reset" className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface2" onClick={() => put({ ...LOOK_DEFAULT })}>
           Zurücksetzen
         </button>

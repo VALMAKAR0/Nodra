@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const root = new URL("..", import.meta.url).pathname;
 const glyph = readFileSync(join(root, "assets/glyph.svg.txt"), "utf8");
 
-const defs = `<defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#1a4f50"/><stop offset=".5" stop-color="#0b2527"/><stop offset="1" stop-color="#050f11"/></linearGradient><radialGradient id="gl" cx=".88" cy=".92" r=".7"><stop offset="0" stop-color="#ffb86b" stop-opacity=".30"/><stop offset="1" stop-color="#ffb86b" stop-opacity="0"/></radialGradient><radialGradient id="hl" cx=".2" cy=".1" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+const defs = `<defs><linearGradient id="g" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#34373f"/><stop offset=".5" stop-color="#17181c"/><stop offset="1" stop-color="#0a0a0c"/></linearGradient><radialGradient id="gl" cx=".88" cy=".92" r=".7"><stop offset="0" stop-color="#ffb86b" stop-opacity=".12"/><stop offset="1" stop-color="#ffb86b" stop-opacity="0"/></radialGradient><radialGradient id="hl" cx=".2" cy=".1" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
 const wrap = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${defs}${inner}</svg>`;
 const scaled = (s) => `<g transform="translate(50 50) scale(${s}) translate(-50 -50)">${glyph}</g>`;
 

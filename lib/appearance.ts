@@ -1,25 +1,26 @@
 // Aussehen: Farbwelt (Theme) mit passendem Akzent, eigener Akzent (fest oder frei), Rundungen, Glas, Hintergrund, Animationen. Liegt im Gerät (localStorage).
 
-export type Theme = "tiefsee" | "glut" | "wald" | "ozean" | "violett" | "aubergine" | "kirsche" | "sand" | "graphit" | "kontrast";
+export type Theme = "graphit" | "kohle" | "tiefsee" | "ozean" | "wald" | "violett" | "glut" | "kirsche" | "sand" | "aubergine" | "kontrast";
 export type Accent = "theme" | "violett" | "rosa" | "blau" | "petrol" | "gruen" | "bernstein" | "rot" | "graphit" | "frei";
 export type Radius = "standard" | "eckig" | "rund";
 export type Glass = "aus" | "dezent" | "mittel" | "stark";
 export type Motion = "aus" | "dezent" | "lebendig";
-/** Hintergrund der Seiten: ruhig (fast schwarz), Leuchten oder Netz aus Knoten */
+/** Hintergrund von Startseite und Bibliothek: ruhig (flach), Leuchten oder Netz aus Knoten. Dokumente bleiben immer ruhig und fast schwarz. */
 export type Backdrop = "ruhig" | "leuchten" | "netz";
 export type Look = { theme: Theme; accent: Accent; hue: number; radius: Radius; labels: boolean; glass: Glass; motion: Motion; bg: Backdrop };
 
 /** Farbwelten: Name, Seite (dunkel), Fläche (dunkel), Akzent (dunkel), Zweitakzent (dunkel) für die Vorschau */
 export const THEMES: [Theme, string, string, string, string, string][] = [
-  ["tiefsee", "Tiefsee", "#070b0c", "#0f1d20", "#3fd6cc", "#ffb86b"],
-  ["glut", "Glut", "#0b0706", "#1f1311", "#ff6a3d", "#ffc15e"],
-  ["wald", "Wald", "#060b08", "#10201a", "#5fe3a1", "#d9f26a"],
-  ["ozean", "Ozean", "#060912", "#101a33", "#5b9dff", "#35d0c8"],
-  ["violett", "Violett", "#07060f", "#181433", "#8b7cff", "#ff6ba8"],
-  ["aubergine", "Aubergine", "#0b060d", "#211327", "#e879f9", "#ffb86b"],
-  ["kirsche", "Kirsche", "#0c0608", "#230f17", "#ff4d73", "#ffd1a8"],
-  ["sand", "Sand", "#0b0906", "#211a0e", "#f2b25b", "#e86f51"],
-  ["graphit", "Graphit", "#08090b", "#16191e", "#e4e7ee", "#8ab4ff"],
+  ["graphit", "Graphit", "#09090a", "#1c1d1f", "#e8eaf0", "#8fb0ff"],
+  ["kohle", "Kohle", "#080808", "#1b1b1b", "#ececec", "#b4b8c2"],
+  ["tiefsee", "Tiefsee", "#080a0a", "#192122", "#4fcfc6", "#e8b36b"],
+  ["ozean", "Ozean", "#08090a", "#191c22", "#6ea0ff", "#4fcfc6"],
+  ["wald", "Wald", "#080a09", "#1a211e", "#62d99f", "#cfe66b"],
+  ["violett", "Violett", "#09090a", "#1c1c21", "#9486ff", "#ff7ab0"],
+  ["glut", "Glut", "#0a0909", "#211c1a", "#ff7a4d", "#ffc15e"],
+  ["kirsche", "Kirsche", "#0a0809", "#211a1c", "#ff5c80", "#ffd1a8"],
+  ["sand", "Sand", "#0a0909", "#211f1a", "#e9b162", "#e67e5f"],
+  ["aubergine", "Aubergine", "#0a080a", "#201a21", "#df80f0", "#ffb86b"],
   ["kontrast", "Hoher Kontrast", "#000000", "#0b0b0f", "#ffd60a", "#5ac8ff"],
 ];
 export const ACCENTS: [Exclude<Accent, "theme" | "frei">, string, string][] = [
@@ -49,16 +50,16 @@ export const MOTIONS: [Motion, string][] = [
   ["lebendig", "Lebendig"],
 ];
 export const BACKDROPS: [Backdrop, string][] = [
-  ["ruhig", "Ruhig, fast schwarz"],
+  ["ruhig", "Ruhig"],
   ["leuchten", "Leuchten"],
   ["netz", "Netz aus Knoten"],
 ];
 
 const KEY = "nodra-look";
-export const LOOK_DEFAULT: Look = { theme: "tiefsee", accent: "theme", hue: 175, radius: "standard", labels: false, glass: "mittel", motion: "dezent", bg: "ruhig" };
+export const LOOK_DEFAULT: Look = { theme: "graphit", accent: "theme", hue: 215, radius: "standard", labels: false, glass: "mittel", motion: "dezent", bg: "netz" };
 
 /** alte Oberflächen (bis 0.13.3) auf die neuen Farbwelten abbilden */
-const OLD_SURFACE: Record<string, Theme> = { nacht: "tiefsee", standard: "tiefsee", kuehl: "ozean", warm: "sand", graphit: "graphit", aubergine: "aubergine", tanne: "wald", kontrast: "kontrast" };
+const OLD_SURFACE: Record<string, Theme> = { nacht: "graphit", standard: "graphit", kuehl: "ozean", warm: "sand", graphit: "graphit", aubergine: "aubergine", tanne: "wald", kontrast: "kontrast" };
 
 export function loadLook(): Look {
   try {

@@ -1,9 +1,20 @@
 {
-  "version": "0.13.4",
-  "build": 24,
+  "version": "0.13.5",
+  "build": 25,
   "date": "2026-12-13",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.4/nodra-0.13.4.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.5/nodra-0.13.5.apk",
   "history": [
+    {
+      "version": "0.13.5",
+      "date": "2026-12-13",
+      "notes": [
+        "Neutral als Standard: neue Farbwelten Graphit (Standard) und Kohle ohne starke Farbe; bei den anderen Farbwelten ist nur noch der Akzent bunt, die Flächen sind abgestufte Grautöne",
+        "Mehr Tiefe: Dokument, Hintergrund, Leisten, Karten, Menüs und Fenster haben je eine eigene Grau-Stufe, dazu feinere Schatten und Kanten; Hauptknöpfe leuchten nicht mehr in Farbe",
+        "Dokumente (Seiten und Zeichnungen) bleiben immer fast schwarz; Startseite, Bibliothek und Suche dürfen einen Hintergrund haben, Standard ist ein feines Knotennetz (unter „Hintergrund“ änderbar)",
+        "Animationen ohne Wippen: keine Federn mehr, alles gleitet weich aus; „Lebendig“ ist nur noch länger und gestaffelt",
+        "Neues Logo ohne Buchstaben: ein Dreieck aus drei Knoten in Graphit und Silber mit einem warmen Knoten oben, in Launcher, Startbildschirm, Ladebildschirm und Seitenleiste; es bleibt in jeder Farbwelt gleich"
+      ]
+    },
     {
       "version": "0.13.4",
       "date": "2026-12-13",
@@ -184,17 +195,6 @@
         "Zurück-Geste schließt Menüs, Fenster und Werkzeuge, bevor sie die Seite wechselt",
         "Fang- und Zeichen-Einstellungen bleiben gespeichert",
         "Icon aufgefrischt, neuer Ladebildschirm"
-      ]
-    },
-    {
-      "version": "0.11.1",
-      "date": "2026-12-09",
-      "notes": [
-        "Willkommen-Ordner für neue Nutzer: Anleitung, Lernzettel und Beispiel-Zeichnung (Korpus nach DIN 919)",
-        "Beispielseiten jederzeit neu anlegen: Einstellungen → Über",
-        "Alle Daten sichern und einspielen (Einstellungen → Daten & Sync), zusammenführen oder ersetzen",
-        "In der App: Exporte und Sicherungen landen unter Dokumente/Nodra, Dateien öffnen über Teilen",
-        "Updates kommen jetzt direkt aus dem Nodra-Repo"
       ]
     }
   ]

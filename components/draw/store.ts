@@ -165,6 +165,8 @@ export type DrawState = {
   hist: Record<string, { past: DrawingDoc[]; future: DrawingDoc[] }>;
   /** Ziehen verschiebt die ganze Zeichnung auf dem Blatt (Versatz), nicht ihre Objekte */
   moveDraw: boolean;
+  /** alle Zeichnungen eines Blatts gleich stark zeigen (sonst sind die nicht aktiven blass) */
+  showAll: boolean;
 };
 
 const initialOpts = (): Opts => ({
@@ -221,6 +223,9 @@ type Actions = {
   moveSheet: (i: number, d: -1 | 1) => void;
   /** weitere Zeichnung mit eigenem Maßstab auf dem aktuellen Blatt */
   addDrawing: (scale: [number, number]) => void;
+  /** eine Zeichnung vom Blatt nehmen (auch die erste, wenn es noch weitere gibt) */
+  removeDrawing: (i: number) => void;
+  setShowAll: (v: boolean) => void;
   /** ganze Zeichnung auf dem Blatt verschieben (Versatz in mm) */
   setDrawOff: (off: [number, number]) => void;
   /** Auswahl in eine andere Zeichnung desselben Blatts verschieben: gleiche Stelle auf dem Papier, echte Größe */
@@ -297,6 +302,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   active: 0,
   hist: {},
   moveDraw: false,
+  showAll: typeof window !== "undefined" && (() => { try { return localStorage.getItem("nodra-draw-showall") === "1"; } catch { return false; } })(),
 
   load: (book) =>
     set({
@@ -415,6 +421,48 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const all = [...sheets.slice(0, end), ns, ...sheets.slice(end)];
     set({ sheets: all, active: end, hist: { ...s.hist, [cur.id]: { past: s.past, future: s.future } }, doc: ns, past: [], future: [], sel: [], pts: [], picks: [], chain: null, moveDraw: false, rev: s.rev + 1 });
     get().flash(`Neue Zeichnung ${fmtScale(scale)} auf diesem Blatt. Mit „Verschieben“ an die richtige Stelle ziehen.`, 5500, true);
+  },
+  setShowAll: (v) => {
+    try {
+      localStorage.setItem("nodra-draw-showall", v ? "1" : "0");
+    } catch {}
+    set({ showAll: v });
+  },
+  removeDrawing: (i) => {
+    const s = get();
+    const all0 = get().book().sheets;
+    const gone = all0[i];
+    if (!gone) return;
+    const rid = rootOf(gone);
+    if (all0.filter((x) => rootOf(x) === rid).length < 2) return;
+    let sheets: SheetDoc[];
+    let promoted: string | null = null;
+    if (gone.host) sheets = all0.filter((x) => x.id !== gone.id);
+    else {
+      // erste Zeichnung entfernt: die nächste wird zum Blatt
+      const first = all0.find((x) => x.host === gone.id)!;
+      promoted = first.id;
+      sheets = all0
+        .filter((x) => x.id !== gone.id)
+        .map((x) => {
+          if (x.id === first.id) {
+            const { host: _h, ...rest } = x;
+            return { ...rest, name: gone.name } as SheetDoc;
+          }
+          return x.host === gone.id ? { ...x, host: first.id } : x;
+        });
+    }
+    const curId = all0[s.active]!.id;
+    const same = curId !== gone.id;
+    const keepId = same ? curId : (gone.host ?? promoted)!;
+    const active = Math.max(0, sheets.findIndex((x) => x.id === keepId));
+    const base = sheets[active]!;
+    const h = s.hist[base.id] ?? { past: [], future: [] };
+    const { host: _h, ...rest } = s.doc as SheetDoc;
+    const doc = same ? ({ ...rest, id: base.id, name: base.name, ...(base.host ? { host: base.host } : {}) } as SheetDoc) : base;
+    set({ sheets, active, doc, past: same ? s.past : h.past, future: same ? s.future : h.future, sel: same ? s.sel : [], pts: [], picks: [], chain: null, moveDraw: false, rev: s.rev + 1 });
+    get().flash(`Zeichnung ${fmtScale(gone.sheet.scale)} entfernt.`, 3500, true);
+    window.dispatchEvent(new Event("nodra-draw-fit"));
   },
   setDrawOff: (off) => {
     const s = get();

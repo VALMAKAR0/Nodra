@@ -58,9 +58,9 @@ const Scene = memo(function Scene({ doc, sel, hover, minW, hidden, scaleTxt, dx 
 });
 
 /** andere Zeichnungen auf demselben Blatt: nur zum Ansehen, blass */
-const Others = memo(function Others({ docs, minW }: { docs: DrawingDoc[]; minW: number }) {
+const Others = memo(function Others({ docs, minW, full }: { docs: DrawingDoc[]; minW: number; full: boolean }) {
   return (
-    <g opacity={0.38} pointerEvents="none" data-testid="other-drawings">
+    <g opacity={full ? 1 : 0.38} pointerEvents="none" data-testid="other-drawings">
       {docs.map((d, i) => {
         const xf = sheetXf(d.sheet);
         return (
@@ -875,7 +875,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
           <rect x={0} y={0} width={W} height={H} fill="#fff" style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.18))" }} />
           {showGrid && <rect x={xf.ox} y={0} width={W - xf.ox} height={xf.H - xf.oy} fill="url(#nodra-grid)" />}
           <g id="nodra-scene">
-            {others.length > 0 && <Others docs={others} minW={minW} />}
+            {others.length > 0 && <Others docs={others} minW={minW} full={st.showAll} />}
             <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} scaleTxt={scaleTxt} dx={dOff?.x} dy={dOff?.y} />
             {live?.ents.map((e) => <EntView key={"lv" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.4} />)}
           </g>
@@ -1005,7 +1005,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
       {showLoupe && scr && cursorP && (
         <Loupe x={cur!.sx} y={cur!.sy} paper={toPaper(xf, cursorP)} z={view.z} marker={marker} w={size.w} h={size.h} D={beh.loupeSize} mag={beh.loupeMag} pos={beh.loupePos} gap={beh.loupeDist}>
           <rect x={0} y={0} width={W} height={H} fill="#fff" />
-          {others.length > 0 && <Others docs={others} minW={minW} />}
+          {others.length > 0 && <Others docs={others} minW={minW} full={st.showAll} />}
           <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} scaleTxt={scaleTxt} />
           {live?.ents.map((e) => <EntView key={"ll" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.4} />)}
           {pv.map((e) => <EntView key={"lp" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.2} />)}

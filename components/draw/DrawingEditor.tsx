@@ -2345,13 +2345,19 @@ function ScaleChips() {
   const scale = useDraw((s) => s.doc.sheet?.scale);
   const hasSel = useDraw((s) => s.sel.length > 0);
   const moveDraw = useDraw((s) => s.moveDraw);
+  const showAll = useDraw((s) => s.showAll);
+  const hasEnts = useDraw((s) => s.doc.ents?.length > 0);
   const st = useDraw.getState;
   const [menu, setMenu] = useState<{ kind: "chip" | "add"; x: number; y: number } | null>(null);
+  const [ask, setAsk] = useState(false);
   useEffect(() => {
     if (!menu) return;
     const close = (e: PointerEvent) => !(e.target as HTMLElement).closest?.("[data-scale-menu]") && setMenu(null);
     window.addEventListener("pointerdown", close);
     return () => window.removeEventListener("pointerdown", close);
+  }, [menu]);
+  useEffect(() => {
+    if (!menu) setAsk(false);
   }, [menu]);
   const cur = sheets[active];
   if (!cur || !scale) return null;
@@ -2379,6 +2385,19 @@ function ScaleChips() {
           {fmtScale(scaleOf(i))}
         </button>
       ))}
+      {grp.length > 1 && (
+        <button
+          type="button"
+          data-testid="show-all"
+          aria-label="Alle Zeichnungen gleich stark anzeigen"
+          aria-pressed={showAll}
+          title="Alle Zeichnungen gleich stark anzeigen"
+          className={"inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9 " + (showAll ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
+          onClick={() => st().setShowAll(!showAll)}
+        >
+          {showAll ? <Eye size={14} /> : <EyeOff size={14} />}
+        </button>
+      )}
       <button
         type="button"
         data-testid="add-scale"
@@ -2430,11 +2449,33 @@ function ScaleChips() {
                       Auswahl nach {fmtScale(scaleOf(i))}
                     </button>
                   ))}
-                {cur.host && (
-                  <button type="button" role="menuitem" className={item + " !text-danger"} data-testid="del-drawing" onClick={() => { setMenu(null); st().delSheet(active); }}>
-                    Diese Zeichnung entfernen
-                  </button>
-                )}
+                {grp.length > 1 &&
+                  (ask ? (
+                    <div className="flex items-center gap-1 p-1">
+                      <button type="button" role="menuitem" className="flex-1 rounded-md bg-danger px-2 py-2 text-sm font-medium text-white" data-testid="del-drawing-yes" onClick={() => { setMenu(null); st().removeDrawing(active); }}>
+                        Ja, entfernen
+                      </button>
+                      <button type="button" role="menuitem" className="flex-1 rounded-md border border-line px-2 py-2 text-sm text-text hover:bg-surface2" onClick={() => setAsk(false)}>
+                        Abbrechen
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={item + " !text-danger"}
+                      data-testid="del-drawing"
+                      onClick={() => {
+                        if (hasEnts) setAsk(true);
+                        else {
+                          setMenu(null);
+                          st().removeDrawing(active);
+                        }
+                      }}
+                    >
+                      Diese Zeichnung entfernen
+                    </button>
+                  ))}
               </>
             )}
           </div>,

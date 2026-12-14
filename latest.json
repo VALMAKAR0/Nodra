@@ -1,9 +1,17 @@
 {
-  "version": "0.13.15",
-  "build": 35,
+  "version": "0.14.0",
+  "build": 36,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.15/nodra-0.13.15.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.14.0/nodra-0.14.0.apk",
   "history": [
+    {
+      "version": "0.14.0",
+      "date": "2026-12-14",
+      "notes": [
+        "Neuer Reiter „Liste“ im Zeichner: Die Stückliste steht neben der Zeichnung. Aus Positionsnummern und Verbindern füllen, von Hand ergänzen, als CSV laden oder aufs Blatt legen",
+        "Damit ist V0.14 (Fundament) fertig: Tests im Projekt, Rückmeldung, Was ist neu, Sicherung mit Seitenverlauf und Erinnerung"
+      ]
+    },
     {
       "version": "0.13.15",
       "date": "2026-12-14",
@@ -138,18 +146,6 @@
       "notes": [
         "Mehrere Maßstäbe: jede Zeichnung lässt sich wieder entfernen, auch die erste (Maßstab-Knopf antippen, „Diese Zeichnung entfernen“, bei vorhandenen Objekten mit Rückfrage)",
         "Neuer Augen-Knopf neben den Maßstäben zeigt alle Zeichnungen eines Blatts gleich stark, damit man die ganze Zeichnung sieht; ausgeschaltet sind die nicht aktiven blass"
-      ]
-    },
-    {
-      "version": "0.13.1",
-      "date": "2026-12-12",
-      "notes": [
-        "Mehrere Maßstäbe auf einem Blatt: unten rechts neben den Blatt-Reitern zeigt jede Zeichnung ihren Maßstab als Knopf",
-        "Der Knopf mit dem Maßstab-Symbol legt eine weitere Zeichnung mit eigenem Maßstab an, zum Beispiel Hauptzeichnung 1:10 und Teilschnitt 1:1",
-        "Antippen eines Maßstab-Knopfs wechselt die Zeichnung, die anderen stehen blass im Hintergrund",
-        "Aktiven Maßstab antippen: Zeichnung verschieben (ganze Zeichnung ziehen), Maßstab ändern, Auswahl in eine andere Zeichnung schieben, Zeichnung entfernen",
-        "Schriftfeld zeigt alle Maßstäbe, zum Beispiel „1:10 / 1:1“; PDF, PNG, SVG und Export zeigen alle Zeichnungen",
-        "Grenzen: Fang und Auswahl wirken nur in der aktiven Zeichnung, Maße über zwei Zeichnungen gibt es nicht, DXF enthält nur die gewählte Zeichnung, Verschieben zwischen Zeichnungen leert deren Rückgängig-Verlauf"
       ]
     }
   ]

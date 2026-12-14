@@ -1,9 +1,20 @@
 {
-  "version": "0.16.1",
-  "build": 42,
+  "version": "0.16.2",
+  "build": 43,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.16.1/nodra-0.16.1.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.16.2/nodra-0.16.2.apk",
   "history": [
+    {
+      "version": "0.16.2",
+      "date": "2026-12-14",
+      "notes": [
+        "Fokusmodus: nur der Text, Leisten und Seitenleiste sind weg. Ein Knopf oben (oder Strg+Umschalt+F, oder der Befehl in der Suche) schaltet ihn ein, Esc, „Fokus beenden“ oder Zurück beendet ihn",
+        "Überschriften lassen sich einklappen: ein kleiner Pfeil hinter der Überschrift blendet den Abschnitt aus und zeigt, wie viele Blöcke darunter stehen. Der Text selbst bleibt unverändert, und wer hineinspringt (Suchen, Pfeiltasten), klappt ihn wieder auf",
+        "Textbausteine: Datum, Uhrzeit, Tagesvorlage und Materialliste gibt es nach „/“ unter „Bausteine“, eigene legst du in den Einstellungen unter Editor an (mit Platzhaltern für Datum, Wochentag, Uhrzeit und Kalenderwoche)",
+        "Die Seite merkt sich, wie weit du gescrollt hast, und springt beim Zurückkommen wieder dorthin",
+        "Auf dem Handy sind Titel und Text bündig, die Schreibleiste zeigt mit einem weichen Rand, dass sie seitlich weitergeht, die Statusleiste nennt die Lesezeit, und beim Ziehen von Dateien über die Seite erscheint eine Ablagefläche"
+      ]
+    },
     {
       "version": "0.16.1",
       "date": "2026-12-14",
@@ -128,15 +139,6 @@
       "date": "2026-12-13",
       "notes": [
         "App-Symbol auf dem Homescreen: Die Icon-Dateien der Android-App haben neue Namen, damit Android und der Launcher das neue Kartenlogo neu laden und nicht das alte Symbol aus dem Zwischenspeicher zeigen"
-      ]
-    },
-    {
-      "version": "0.13.7",
-      "date": "2026-12-13",
-      "notes": [
-        "Neues Logo: drei Glaskarten, auf der vordersten ein feines Knotennetz mit warmem Leuchtknoten; weiche Verläufe, ohne Körnung und ohne Vignette, mittig im Rahmen",
-        "Das Logo ist neu in Launcher, Startbildschirm, Ladebildschirm, Seitenleiste und Favicon; es bleibt in jeder Farbwelt gleich",
-        "Ladebildschirm: die Karten blenden nacheinander ein, dann zeichnen sich die Linien und der Knoten leuchtet zuletzt auf, ohne Wippen"
       ]
     }
   ]

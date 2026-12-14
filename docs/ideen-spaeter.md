@@ -61,6 +61,48 @@ Reihenfolge-Vorschlag: Stückliste → Vorlagen und Daily Notes → PDF annotier
 
 ---
 
+## Mehr Ideen zum Bauen (14.12.2026, zweite Runde)
+
+**Zeichnen (nur lesend oder als Zusatz, Logik und DIN bleiben unangetastet)**
+- Zeichnungs-Prüfer: zeigt Hinweise, aber ändert nichts. Fehlt ein Maß? Ist das Schriftfeld leer? Stimmt die Maßkette (Summe der Teilmaße gleich Gesamtmaß)? Gibt es Widersprüche? Gut für die Berufsschule.
+- Kachel-Druck: große Zeichnungen 1:1 auf mehrere A4-Seiten verteilen, mit Klebemarken zum Zusammensetzen (PDF 1:1 gibt es schon).
+- Verbindungs-Assistent: Zinken, Zapfen, Dübel, Schlitz und Zapfen aus Parametern erzeugen, danach normal bearbeitbar.
+- Parametrischer Korpus: Breite, Höhe, Tiefe, Plattenstärke eingeben, daraus Zeichnung, Stückliste und Zuschnitt.
+- Foto vermessen: Strecke bekannter Länge auf einem Foto markieren, danach Maße im Foto abgreifen (Raum, Werkstück, Einbausituation).
+- Zeitraffer: die Zeichnung Schritt für Schritt abspielen, für Präsentationen und zum Lernen.
+- DXF-Import, nicht nur Export; Kantenliste für Anleimer und ABS.
+
+**Schule und Ausbildung**
+- Prüfungs-Countdown (Gesellenprüfung, Klausuren) mit Lernplan, der rückwärts rechnet.
+- Berichtsheft-Assistent: aus Stichworten des Tages einen Wochenbericht formulieren (KI), mit Vorlage und Export.
+- Notenrechner und Stundenplan, Erinnerungen (Benachrichtigung) für Abgaben.
+- Quiz aus den eigenen Notizen, mit Fortschritt je Fach.
+- Foto von Tafel oder Skript zu Text (OCR), danach in die Seite einfügen.
+
+**Notizen und Organisation**
+- Gespeicherte Suchen als Smart-Ordner (zum Beispiel „alle Zeichnungen mit Tag #Schule“).
+- Kanban-Seite (Spalten und Karten), Tabellen mit einfachen Formeln, Diagramm-Block.
+- Mehrere Seiten nebeneinander oder in Tabs, Seiten als Bildschirm-Widgets (Android).
+- Zitat- und Quellenblock, Zeitleiste für Projekte.
+- Tag-Hierarchie (#Schule/Möbelbau), Kürzel für häufige Texte.
+- Entwurf wiederherstellen nach Absturz, „zuletzt gelöscht“ direkt in der Seite.
+- Stoppuhr und Lernintervalle (Pomodoro) in der Seitenleiste.
+
+**KI**
+- KI liest eine Zeichnung und erklärt sie oder fragt nach fehlenden Angaben (zusammen mit dem Zeichnungs-Prüfer).
+- Fachbegriffe erklären (markieren, Frage stellen), Texte vereinfachen oder kürzen.
+- Seiten automatisch zusammenfassen und verschlagworten (mit Bestätigung).
+
+**App und Bedienung**
+- „Was ist neu“ nach jedem Update (die Notizen aus `release/notes.json` zeigen).
+- Tastenkürzel-Übersicht (Strg+/), mehr Befehle in der Befehlspalette.
+- App-Sperre (PIN oder Fingerabdruck) und einzelne Seiten verschlüsseln.
+- Mehrere Dateien per Ziehen und Ablegen importieren.
+- Installationshinweis für iOS (PWA zum Home-Bildschirm), Barrierefreiheit (Screenreader, Kontrast).
+- Desktop-Programm (Tauri) für den PC.
+
+---
+
 ## V1.1 — Tasks & Productivity
 Aufgaben (unabhängig oder verknüpft mit Seiten/Blöcken), Priorität, Fälligkeitsdatum, Status, Unteraufgaben, Labels, Filter/Sortierung, „Heute“/„Überfällig“/„Demnächst“.
 Quick Capture: schnelle Notiz ohne volles Öffnen der App, später Share-Sheet-Anbindung.

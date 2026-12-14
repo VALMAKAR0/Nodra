@@ -692,6 +692,8 @@ Theme (Hell, Dunkel, System, Custom), frei wählbare Akzentfarbe mit Intensität
 
 Notes, Rich Editor, Blocks, Links, Backlinks, Tags, Suche, Offline, Yjs-Grundlage, Freihand, Mindmaps, Technisches Zeichnen, Import/Export, Claude, PWA, Customization. Eine vollwertige Web-App, bevor Mobile überhaupt angefasst wird.
 
+**Vor V1.0 (Plan vom 14.12.2026):** 1. Die Playwright-Tests (Zeichnen, Maßstäbe, Farbwelten, Einstellungen) ins Repo holen und in der CI laufen lassen. 2. Tablet-Test: Glas-Leistung, Stift, Touch-Bewegung, Homescreen-Icon. 3. Ladezeit prüfen (KI und PDF erst bei Gebrauch laden), „Was ist neu“ nach Updates, „Problem melden“. 4. Sicherung vollständiger machen (Seitenverlauf, Erinnerung an die letzte Sicherung). Danach die Werkstatt-Funktionen in dieser Reihenfolge: Stückliste, Vorlagen und Daily Notes, PDF annotieren. Alle Ideen stehen in [`docs/ideen-spaeter.md`](docs/ideen-spaeter.md).
+
 ---
 
 ### Danach: Mobile

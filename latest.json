@@ -1,9 +1,20 @@
 {
-  "version": "0.17.1",
-  "build": 46,
+  "version": "0.18.0",
+  "build": 47,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.17.1/nodra-0.17.1.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.18.0/nodra-0.18.0.apk",
   "history": [
+    {
+      "version": "0.18.0",
+      "date": "2026-12-14",
+      "notes": [
+        "Handy: Unten steht eine Leiste mit Start, Suche, Schnellnotiz und Seiten, erreichbar mit dem Daumen. Sie verschwindet, wenn die Tastatur aufgeht und im Fokusmodus",
+        "Schnellnotiz: Der Knopf in der Mitte öffnet die Tagesnotiz, setzt den Cursor ans Ende und beginnt eine neue Zeile mit der Uhrzeit, zum Beispiel „14:05 Brett 18 mm besorgen“. Die Uhrzeit lässt sich in den Einstellungen unter Editor abschalten. Auch in der Suche nach Befehlen zu finden",
+        "Schreibleiste über der Tastatur: Überschrift, Fett, Aufzählung, Nummerierung, Checkliste, Einrücken, Ausrücken, Tabelle und Foto aufnehmen, dazu „Tastatur schließen“. Die Leiste folgt der Tastatur, der Cursor bleibt, wo er ist",
+        "Foto aufnehmen: Der Kamera-Knopf in der Schreibleiste legt das Bild direkt an die Cursorstelle",
+        "Mitschreiben am Handy: Die Schrift ist etwas größer (folgt deiner Einstellung), im Fokusmodus noch einmal etwas größer und mit mehr Zeilenabstand. Die Fußzeile mit der Wortzahl rückt über die untere Leiste"
+      ]
+    },
     {
       "version": "0.17.1",
       "date": "2026-12-14",
@@ -133,16 +144,6 @@
       "notes": [
         "Für Entwickler: automatische Tests (Start, Einstellungen, Roadmap, Zeichnen) liegen jetzt im Projekt und laufen bei jedem Push auf GitHub",
         "In der App ändert sich nichts"
-      ]
-    },
-    {
-      "version": "0.13.11",
-      "date": "2026-12-14",
-      "notes": [
-        "Zeichnen: Die Werkzeugleiste lässt sich jetzt über einen Knopf in der Kopfzeile oben, links oder rechts festmachen, für mehr Platz am Blatt",
-        "Zeichnen: Die Hinweisleiste unten ist kompakter, zeigt bei Werkzeugen mit mehreren Schritten, wo man gerade ist, und hat „Abbrechen“ mit Esc-Hinweis rechts",
-        "Zeichnen: Das Menü am Blatt-Reiter und am Maßstab öffnet sauber nach oben, statt erst nach unten zu hängen und dann zu springen",
-        "Roadmap in den Einstellungen (Über) neu: alle Versionen bis V1.6 mit ihren Punkten, die aktuelle aufgeklappt"
       ]
     }
   ]

@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { assert, open, openSettings } from "./helpers.mjs";
+
+const newest = JSON.parse(readFileSync(new URL("../../release/notes.json", import.meta.url), "utf8"))[0].version;
 
 const SUPA = "**/rest/v1/feedback";
 
@@ -59,7 +62,7 @@ export const tests = {
     await page.evaluate(() => localStorage.setItem("nodra-seen-version", "0.13.10"));
     await page.reload();
     await page.getByTestId("whatsnew").waitFor({ timeout: 6000 });
-    assert.ok((await page.getByTestId("whatsnew").innerText()).includes("0.13.11"));
+    assert.ok((await page.getByTestId("whatsnew").innerText()).includes(newest), "die neueste Version steht in der Liste");
     await page.getByTestId("whatsnew-ok").click();
     await page.reload();
     await page.getByRole("button", { name: "Einstellungen" }).waitFor();

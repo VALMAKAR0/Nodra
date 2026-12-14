@@ -26,6 +26,7 @@ import { useEditorStore } from "@/store/editor";
 import { insertSlashBelow } from "@/lib/blocks";
 import { insertDrawing } from "@/components/editor/drawingNode";
 import { DrawingPage } from "@/components/draw/DrawingPage";
+import { KeyboardBar } from "@/components/editor/KeyboardBar";
 import { insertFreehand } from "@/components/editor/freehandNode";
 import { FreehandPage } from "@/components/free/FreehandPage";
 import { insertMindmap } from "@/components/editor/mindmapNode";
@@ -418,6 +419,7 @@ export function EditorView() {
       {page.kind === "text" && <FindBar />}
       {page.kind === "text" && <SelectionMenu />}
       {page.kind === "text" && <ImageHost />}
+      {page.kind === "text" && <KeyboardBar />}
       <div ref={scroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto" onPointerDown={clearNodeSelection}>
         <article
           ref={sheetRef}

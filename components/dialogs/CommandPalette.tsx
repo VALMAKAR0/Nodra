@@ -6,6 +6,7 @@ import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
 import { searchPages } from "@/components/views/SearchView";
 import { openDay } from "@/lib/daily";
+import { quickNote } from "@/lib/quickNote";
 import { newPageAndOpen } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
@@ -38,6 +39,7 @@ export function CommandPalette() {
     void newPageAndOpen(active.id, "text", title);
   };
   const all: Command[] = [
+    { label: "Schnellnotiz (an die Tagesnotiz anhängen)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void quickNote(active.id); } } },
     { label: "Heute (Tagesnotiz mit Aufgaben)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void openDay(active.id); } } },
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },

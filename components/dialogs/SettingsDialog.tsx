@@ -3,6 +3,7 @@
 import { Select as Pick } from "@/components/ui/Select";
 import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
 import { loadSnippets, saveSnippets, type Snippet } from "@/lib/snippets";
+import { loadQuickTime, saveQuickTime } from "@/lib/quickNote";
 import { comboLabel, comboOf, KEY_ACTIONS, keyOf, loadKeys, saveKeys } from "@/components/editor/textExtras";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -475,12 +476,23 @@ function SnippetRows() {
   );
 }
 
+function QuickRow() {
+  const [on, setOn] = useState(true);
+  useEffect(() => setOn(loadQuickTime()), []);
+  return (
+    <Row title="Schnellnotiz mit Uhrzeit" desc="Die Schnellnotiz hängt eine neue Zeile an die Tagesnotiz an und beginnt sie mit der Uhrzeit.">
+      <Toggle on={on} label="Schnellnotiz mit Uhrzeit" onClick={() => { setOn(!on); saveQuickTime(!on); }} />
+    </Row>
+  );
+}
+
 function EditorTab() {
   return (
     <>
       <TypographyRows />
       <SpellRow />
       <PaperRow />
+      <QuickRow />
       <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften, ** für Fett."><span className="text-sm text-muted">Immer an</span></Row>
       <SnippetRows />
     </>

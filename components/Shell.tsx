@@ -40,6 +40,8 @@ import { UpdateBanner, UpdateDialog } from "@/components/UpdateUi";
 import { Minimize2 } from "lucide-react";
 import { BackupBanner } from "@/components/BackupBanner";
 import { ReportReminder } from "@/components/report/ReportReminder";
+import { BottomBar } from "@/components/BottomBar";
+import { usePhoneView } from "@/lib/phoneView";
 import { OnlineToast } from "@/components/OfflineStatus";
 import { installBack, runBack, setBackFallback, useBack } from "@/lib/back";
 import { useEditorStore } from "@/store/editor";
@@ -53,6 +55,7 @@ export function Shell() {
   const panel = useUi((s) => s.panel);
   const sidebarOpen = useUi((s) => s.sidebarOpen);
   const focus = useUi((s) => s.focus);
+  const phone = usePhoneView();
 
   // Zurück-Geste: offene Ebenen schließen, zuletzt vorherige Ansicht
   useEffect(() => {
@@ -225,7 +228,7 @@ export function Shell() {
   }, [setDialog]);
 
   return (
-    <div className="nodra-ambient flex h-dvh overflow-clip pt-[var(--top-gap)]">
+    <div className={"nodra-ambient flex h-dvh overflow-clip pt-[var(--top-gap)] " + (focus ? "is-focus " : "") + (phone && !focus ? "has-bb" : "")}>
       {!focus && <Sidebar />}
       <div className="flex min-w-0 flex-1 flex-col">
         {!focus && (
@@ -258,6 +261,7 @@ export function Shell() {
           </main>
           <SidePanel />
         </div>
+        <BottomBar />
       </div>
 
       {dialog === "palette" && <CommandPalette />}

@@ -44,12 +44,13 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Am Handy lesbar (erledigt, 0.17.0):** Breite Tabellen scrollen sauber, mit festgehaltener erster Spalte.
 
 ## V0.18 — Handy (in Arbeit)
-- **Handy-Ansicht:** Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt.
-- **Schnellnotiz:** Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb.
-- **Mitschreib-Ansicht:** Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen.
+- **Handy-Ansicht (erledigt, 0.18.0):** Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt.
+- **Schnellnotiz (erledigt, 0.18.0):** Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb.
+- **Mitschreib-Ansicht (erledigt, 0.18.0):** Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen.
 - **Zeichnung nur ansehen (erledigt, 0.17.1):** Am Handy bleibt alles sichtbar (Zeichnung, Stückliste, Material, Aufgabe), aber ohne Zeichenwerkzeuge, Menüs und Anklicken von Linien. Die App ist dort aufs Schreiben ausgelegt; Freihand bleibt möglich.
 - **Android-Verknüpfungen:** Langer Druck aufs Icon: Neue Notiz, Tagesnotiz. Teilen an Nodra aus anderen Apps.
-- **Foto und Sprache:** Foto oder Sprachnotiz direkt in die Seite.
+- **Foto (erledigt, 0.18.0):** Der Kamera-Knopf über der Tastatur legt ein Foto direkt in die Seite.
+- **Sprachnotiz:** Aufnahme als Audiodatei in der Seite; Sprache-zu-Text nur mit einem Android-Plugin.
 
 ## V1.0 — Veröffentlichung (geplant)
 - **Feinschliff:** Alles aus V0.14 bis V0.18 rund machen, Tablet und Handy prüfen, als vollwertige Web-App und APK veröffentlichen.

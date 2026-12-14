@@ -83,12 +83,13 @@ export const roadmap: RoadmapStep[] = [
     name: "Handy",
     state: "jetzt",
     items: [
-      i("Handy-Ansicht", "Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt."),
-      i("Schnellnotiz", "Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb."),
-      i("Mitschreib-Ansicht", "Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen."),
+      i("Handy-Ansicht (erledigt, 0.18.0)", "Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt."),
+      i("Schnellnotiz (erledigt, 0.18.0)", "Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb."),
+      i("Mitschreib-Ansicht (erledigt, 0.18.0)", "Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen."),
       i("Zeichnung nur ansehen (erledigt, 0.17.1)", "Am Handy bleibt alles sichtbar (Zeichnung, Stückliste, Material, Aufgabe), aber ohne Zeichenwerkzeuge, Menüs und Anklicken von Linien. Die App ist dort aufs Schreiben ausgelegt; Freihand bleibt möglich."),
       i("Android-Verknüpfungen", "Langer Druck aufs Icon: Neue Notiz, Tagesnotiz. Teilen an Nodra aus anderen Apps."),
-      i("Foto und Sprache", "Foto oder Sprachnotiz direkt in die Seite."),
+      i("Foto (erledigt, 0.18.0)", "Der Kamera-Knopf über der Tastatur legt ein Foto direkt in die Seite."),
+      i("Sprachnotiz", "Aufnahme als Audiodatei in der Seite; Sprache-zu-Text nur mit einem Android-Plugin."),
     ],
   },
   {

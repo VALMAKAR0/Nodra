@@ -613,3 +613,12 @@ main [aria-busy="true"] { background: linear-gradient(100deg, transparent 30%, c
 [data-motion="lebendig"] .nodra-ambient::before { animation: nodra-glow-drift 24s ease-in-out infinite alternate, nodra-breathe 9s ease-in-out infinite alternate; }
 [data-motion="aus"] main [aria-busy="true"], [data-motion="aus"] aside nav button { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { main [aria-busy="true"], aside nav button, .nodra-ambient::after { animation: none !important; } }
+
+/* Handy: untere Leiste trägt den Abstand zum Rand, die Fußzeile des Editors braucht ihn dann nicht doppelt */
+.has-bb main footer { padding-bottom: 0; }
+/* Mitschreiben am Handy: etwas größere Schrift, im Fokusmodus noch mehr Luft */
+@media (max-width: 639px) {
+  .nodra-prose { font-size: calc(var(--ed-size, 1rem) * 1.0625); }
+  .is-focus .nodra-prose { font-size: calc(var(--ed-size, 1rem) * 1.1875); line-height: calc(var(--ed-lh, 1.7) + 0.1); }
+  .is-focus .nodra-col { padding-top: 3.25rem; }
+}

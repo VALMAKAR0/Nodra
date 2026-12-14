@@ -6,7 +6,7 @@ import { pointName } from "@/lib/draw/part";
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, FlipVertical2, Grid3x3,
+  ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, Divide, DraftingCompass, ListChecks, Eye, EyeOff, FileDown, FlipHorizontal2, FlipVertical2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Unlink, BetweenHorizontalStart, ZoomIn, Droplets, DoorOpen, Slice, Spline,
   Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Lasso, SquareDashed, LayoutDashboard, Combine, Rows3,
   PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardList, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
@@ -28,7 +28,7 @@ import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolI
 import { download, safeName, toPdf, toPng, toSvg } from "@/lib/draw/export";
 import { toDxf } from "@/lib/draw/dxf";
 import { add, entBox, fmtNum, mirror as mirrorEnt, mul, norm, parseNum, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
-import { dimDrive, explode, filletNeighbours, followConnected, joinedSegs, refillet } from "@/lib/draw/ops";
+import { dimDrive, divideLine, explode, filletNeighbours, followConnected, joinedSegs, refillet } from "@/lib/draw/ops";
 import { dimText, dimValue, FRAME, sheetSize, sheetXf, tbKind, tbSize } from "@/lib/draw/render";
 import { SNAP_LABEL } from "@/lib/draw/snap";
 import { TaskPanel } from "@/components/draw/TaskPanel";
@@ -1964,6 +1964,7 @@ function Props() {
         </div>
       )}
       {(one?.t === "line" || one?.t === "circle" || one?.t === "arc" || one?.t === "poly") && <GeoFields key={one.id} e={one} />}
+      {ents.some((e) => e.t === "line") && <DivideLines lines={ents.filter((e): e is Extract<Ent, { t: "line" }> => e.t === "line")} />}
       <PartTools ents={ents} />
       <Placement ents={ents} />
       {one?.t === "dim" && <DimDrive key={one.id} e={one} />}
@@ -2175,6 +2176,42 @@ function Props() {
       </>
       )}
     </MovablePanel>
+  );
+}
+
+/** Gewählte Linien in gleich lange Stücke teilen; so viele Linien, wie man angibt */
+function DivideLines({ lines }: { lines: Extract<Ent, { t: "line" }>[] }) {
+  const [n, setN] = useState("2");
+  const k = Math.round(parseNum(n) ?? 0);
+  const ok = k >= 2 && k <= 200;
+  const go = () => {
+    if (!ok) return;
+    const pieces = lines.flatMap((l) => divideLine(l, k));
+    useDraw.getState().change(pieces, lines.map((l) => l.id), pieces.map((p) => p.id));
+    useDraw.getState().flash(`${lines.length === 1 ? "Linie" : `${lines.length} Linien`} in ${k} gleiche Teile geteilt.`, 2500, true);
+  };
+  return (
+    <div className="mb-2 flex items-end gap-2" data-testid="divide">
+      <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-[11px] font-medium text-muted">
+        Teilen in … gleiche Stücke
+        <input
+          aria-label="Anzahl der Stücke"
+          data-testid="divide-n"
+          inputMode="numeric"
+          className={inputCls + " w-full text-right font-mono"}
+          value={n}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setN(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") go();
+          }}
+        />
+      </label>
+      <button type="button" data-testid="divide-go" disabled={!ok} className={chipCls(false) + " shrink-0 disabled:opacity-40"} onClick={go}>
+        <Divide size={14} /> Teilen
+      </button>
+    </div>
   );
 }
 
@@ -3337,6 +3374,8 @@ const HW_KINDS: [HwKind, string][] = [
 function ToolStrip({ cat, onBom, side }: { cat: Cat; onBom: () => void; side?: "links" | "rechts" }) {
   const st = useDraw.getState;
   const hasSel = useDraw((s) => s.sel.length > 0);
+  const multi = useDraw((s) => s.multi);
+  const rectCenter = useDraw((s) => s.opts.rectCenter);
   const beh = useDraw((s) => s.beh);
   const cls = side
     ? "scroll-thin flex w-[70px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden bg-surface py-1.5 [&_.nodra-sep]:mx-0 [&_.nodra-sep]:my-1 [&_.nodra-sep]:h-px [&_.nodra-sep]:w-9 [@media(pointer:coarse)]:w-[76px] " + (side === "links" ? "border-r border-line" : "border-l border-line")
@@ -3349,6 +3388,7 @@ function ToolStrip({ cat, onBom, side }: { cat: Cat; onBom: () => void; side?: "
           <ToolBtn id="erase" icon={Eraser} label="Löschen" />
           <ToolBtn id="piece" icon={Scissors} label="Stück löschen" />
           <Sep />
+          <StripBtn icon={ListChecks} label="Mehrfach" testid="sel-multi" active={multi} onClick={() => st().set({ multi: !multi })} />
           <StripBtn icon={beh.shape === "lasso" ? Lasso : SquareDashed} label={beh.shape === "lasso" ? "Lasso" : "Rahmen"} testid="sel-shape" active={beh.shape === "lasso"} onClick={() => st().setBeh({ shape: beh.shape === "lasso" ? "rect" : "lasso" })} />
           <div className="flex shrink-0 flex-col items-center gap-0.5 px-1">
             <Select aria-label="Auswahl wählt" data-testid="sel-box" className="h-7 rounded-md border border-line bg-surface px-1 text-xs text-text [@media(pointer:coarse)]:h-8" value={beh.box} onChange={(e) => st().setBeh({ box: e.target.value as typeof beh.box })}>
@@ -3375,6 +3415,7 @@ function ToolStrip({ cat, onBom, side }: { cat: Cat; onBom: () => void; side?: "
           <ToolBtn id="offset" icon={Columns2} label="Parallele" />
           <ToolBtn id="text" icon={Type} label="Text" />
           <Sep />
+          <StripBtn icon={Crosshair} label="Von Mitte" testid="rect-center" active={rectCenter} onClick={() => st().setOpts({ rectCenter: !rectCenter })} />
           <div className="flex shrink-0 flex-col items-center gap-0.5">
             <LineTypePicker />
             <span className="text-[10px] leading-none text-muted">Linienart</span>

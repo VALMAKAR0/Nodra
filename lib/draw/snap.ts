@@ -108,6 +108,8 @@ export function snap(doc: DrawingDoc, raw: P, tol: number, st: SnapSettings, opt
           const j = i + 1 < n ? i + 1 : e.closed ? 0 : -1;
           if (st.mid && j >= 0) consider([(e.pts[i]![0] + e.pts[j]![0]) / 2, (e.pts[i]![1] + e.pts[j]![1]) / 2], "mid");
         }
+        // Rechteck: auch die Mitte der Fläche
+        if (st.mid && e.closed && n === 4) consider([(e.pts[0]![0] + e.pts[2]![0]) / 2, (e.pts[0]![1] + e.pts[2]![1]) / 2], "mid");
       } else if (e.t === "circle" || e.t === "arc") {
         if (st.cen) consider(e.c, "cen");
         if (st.quad) for (let q = 0; q < 4; q++) {

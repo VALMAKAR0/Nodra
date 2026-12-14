@@ -107,6 +107,7 @@ export const roadmap: RoadmapStep[] = [
       i("Zeichner: Abzweigung, Greifen, Spiegeln (erledigt, 1.0.6)", "Linie auf Linie teilt sie in zwei; Auswahl direkt verschieben und spiegeln ohne Werkzeugwechsel."),
       i("Zeichner: flüssig auch auf schwachen Geräten (erledigt, 1.0.7)", "Ziehen vieler Objekte ohne Hängen, keine Punkt-Reste an Endpunkten."),
       i("Zeichner und Schreiben überarbeitet (erledigt, 1.0.8)", "Linie einzeln, Parallele unter Zeichnen, Lasso wie Freihand, Eigenschaften mit Vorschau; Tab nur für die Cursorzeile, Strg+B nur fett."),
+      i("Zeichner: Mitten, Teilen, Mehrfach (erledigt, 1.0.9)", "Mittelpunkte sichtbar, Rechteck von der Mitte, Linien in n Stücke teilen, Mehrfachauswahl-Schalter, Fanghinweise nicht unter dem Finger."),
     ],
   },
   {

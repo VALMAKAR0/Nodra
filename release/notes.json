@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.9",
+    "date": "2026-12-14",
+    "notes": [
+      "Zeichnen: Beim Ziehen mit dem Finger stehen Fanghinweis („waagrecht …“) und Länge/Winkel nicht mehr neben dem Finger, sondern mittig am Rand auf der Seite, die der Finger nicht verdeckt – größer und gut lesbar.",
+      "Zeichnen: Mittelpunkte werden als Raute gezeigt, wenn eine Linie, Polylinie oder ein Rechteck gewählt ist oder man darüber fährt; bei Rechtecken auch die Mitte der Fläche. Alle Mitten lassen sich fangen.",
+      "Zeichnen: Rechteck von der Mitte aus ziehen – Knopf „Von Mitte“ bei Zeichnen: erster Punkt ist die Mitte, zweiter eine Ecke (auch mit getippten Maßen).",
+      "Zeichnen: Linien in gleich lange Stücke teilen – Linie wählen, im Eigenschaften-Feld die Anzahl eintragen, „Teilen“. Auch mehrere gewählte Linien auf einmal; die Stücke bleiben getrennte Linien.",
+      "Zeichnen: Schalter „Mehrfach“ bei Auswahl – Antippen fügt Objekte zur Auswahl hinzu oder nimmt sie wieder weg, ohne Umschalttaste."
+    ]
+  },
+  {
     "version": "1.0.8",
     "date": "2026-12-14",
     "notes": [

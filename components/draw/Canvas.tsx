@@ -227,8 +227,10 @@ function preview(s: ToolState, cur: P): Ent[] {
     case "poly":
       return pts.length ? [{ id: "pv", t: "poly", pts: [...pts, cur], closed: false, lt }] : [];
     case "rect": {
-      const a = pts[0];
-      return a ? [{ id: "pv", t: "poly", pts: [a, [cur[0], a[1]], cur, [a[0], cur[1]]], closed: true, lt }] : [];
+      const c = pts[0];
+      if (!c) return [];
+      const a: P = o.rectCenter ? [2 * c[0] - cur[0], 2 * c[1] - cur[1]] : c;
+      return [{ id: "pv", t: "poly", pts: [a, [cur[0], a[1]], cur, [a[0], cur[1]]], closed: true, lt }];
     }
     case "circle":
       return pts.length ? [{ id: "pv", t: "circle", c: pts[0]!, r: Math.max(1e-6, dist(cur, pts[0]!)), lt }] : [];
@@ -621,7 +623,7 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
       setCur(null);
       return;
     }
-    const p: Press = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "tool", additive: e.shiftKey || e.ctrlKey || e.metaKey };
+    const p: Press = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "tool", additive: e.shiftKey || e.ctrlKey || e.metaKey || s.multi };
     if (s.tool === "select") {
       const tolS = tolPx(e.pointerType);
       const g = grips(s.doc, s.sel).find((gr) => {
@@ -1010,6 +1012,7 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
           return <rect key={g.id + g.key} data-grip={g.key} x={q[0] - 5} y={q[1] - 5} width={10} height={10} fill="#fff" stroke={ACC} strokeWidth={1.5} rx={1.5} />;
         })}
         {tool === "select" && sel.length === 1 && <PointNames e={doc.ents.find((x) => x.id === sel[0])} toScreen={toScreen} />}
+        {tool === "select" && <MidMarks ents={[...new Set([...(sel.length <= 6 ? sel : []), ...(hover ? [hover] : [])])].map((id) => doc.ents.find((x) => x.id === id)).filter((x): x is Ent => !!x)} toScreen={toScreen} />}
         {st.refP && (() => {
           const q = toScreen(st.refP);
           return (
@@ -1075,15 +1078,33 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
         </button>
       )}
       {tbEdit && <TitleInput f={tbEdit} view={view} onDone={() => setTbEdit(null)} />}
-      {marker && scr && (cur?.snap.label || SNAP_LABEL[marker]) && (
-        <div data-testid="snap-label" className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>
-          {cur?.snap.label || SNAP_LABEL[marker]}
+      {cur?.type === "touch" && scr && ((marker && (cur.snap.label || SNAP_LABEL[marker])) || info) ? (
+        // Finger verdeckt, was daneben steht: Hinweise mittig an den Rand, auf die Seite, die der Finger nicht berührt
+        <div data-testid="touch-hints" className="pointer-events-none absolute left-1/2 z-10 flex max-w-[92%] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5" style={scr[1] < size.h / 2 ? { bottom: 10 } : { top: 10 }}>
+          {marker && (cur.snap.label || SNAP_LABEL[marker]) && (
+            <span data-testid="snap-label" className="rounded-md bg-[#16a34a] px-2.5 py-1 text-[13px] font-medium text-white shadow">
+              {cur.snap.label || SNAP_LABEL[marker]}
+            </span>
+          )}
+          {info && (
+            <span data-testid="live-info" className="rounded-md bg-[#111]/85 px-2.5 py-1 font-mono text-[13px] text-white shadow">
+              {info}
+            </span>
+          )}
         </div>
-      )}
-      {info && scr && (
-        <div data-testid="live-info" className="pointer-events-none absolute rounded-md bg-[#111]/80 px-2 py-0.5 font-mono text-[11px] text-white" style={{ left: scr[0] + 14, top: scr[1] - 30 }}>
-          {info}
-        </div>
+      ) : (
+        <>
+          {marker && scr && (cur?.snap.label || SNAP_LABEL[marker]) && (
+            <div data-testid="snap-label" className="pointer-events-none absolute rounded bg-[#16a34a] px-1.5 py-0.5 text-[10px] font-medium text-white" style={{ left: scr[0] + 10, top: scr[1] + 10 }}>
+              {cur?.snap.label || SNAP_LABEL[marker]}
+            </div>
+          )}
+          {info && scr && (
+            <div data-testid="live-info" className="pointer-events-none absolute rounded-md bg-[#111]/80 px-2 py-0.5 font-mono text-[11px] text-white" style={{ left: scr[0] + 14, top: scr[1] - 30 }}>
+              {info}
+            </div>
+          )}
+        </>
       )}
       {showLoupe && scr && cursorP && (
         <Loupe x={cur!.sx} y={cur!.sy} paper={toPaper(xf, cursorP)} z={view.z} marker={marker} w={size.w} h={size.h} D={beh.loupeSize} mag={beh.loupeMag} pos={beh.loupePos} gap={beh.loupeDist}>
@@ -1099,6 +1120,32 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
 }
 
 const EMPTY = new Set<string>();
+
+/** Mittelpunkte der Kanten einer gewählten oder überfahrenen Linie, Polylinie oder eines Rechtecks als Raute */
+function MidMarks({ ents, toScreen }: { ents: Ent[]; toScreen: (p: P) => P }) {
+  const marks: P[] = [];
+  for (const e of ents) {
+    if (e.t === "line") marks.push([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2]);
+    else if (e.t === "poly" && e.pts.length <= 13) {
+      const n = e.pts.length;
+      for (let i = 0; i < n; i++) {
+        const j = i + 1 < n ? i + 1 : e.closed ? 0 : -1;
+        if (j >= 0) marks.push([(e.pts[i]![0] + e.pts[j]![0]) / 2, (e.pts[i]![1] + e.pts[j]![1]) / 2]);
+      }
+      // Rechteck: auch seine Mitte
+      if (e.closed && n === 4) marks.push([(e.pts[0]![0] + e.pts[2]![0]) / 2, (e.pts[0]![1] + e.pts[2]![1]) / 2]);
+    }
+  }
+  if (!marks.length) return null;
+  return (
+    <g data-testid="mid-marks" pointerEvents="none">
+      {marks.map((m, i) => {
+        const q = toScreen(m);
+        return <path key={i} d={`M${q[0]} ${q[1] - 6}L${q[0] + 6} ${q[1]}L${q[0]} ${q[1] + 6}L${q[0] - 6} ${q[1]}Z`} fill="#fff" stroke="#16a34a" strokeWidth={2} />;
+      })}
+    </g>
+  );
+}
 
 /** Namen der Punkte einer gewählten Linie (A, B) oder Polylinie (A, B, C …) direkt am Punkt */
 function PointNames({ e, toScreen }: { e: Ent | undefined; toScreen: (p: P) => P }) {
@@ -1132,7 +1179,10 @@ function liveInfo(s: ToolState, cur: P): string | null {
     if (a < 0) a += 360;
     return `${f(d)} mm · ${f(a)}°`;
   }
-  if (s.tool === "rect" && last) return `${f(Math.abs(cur[0] - last[0]))} × ${f(Math.abs(cur[1] - last[1]))} mm`;
+  if (s.tool === "rect" && last) {
+    const k = s.opts.rectCenter ? 2 : 1;
+    return `${f(Math.abs(cur[0] - last[0]) * k)} × ${f(Math.abs(cur[1] - last[1]) * k)} mm`;
+  }
   if ((s.tool === "circle" || (s.tool === "arc" && s.pts.length === 1)) && last) return `R ${f(dist(s.pts[0]!, cur))} mm`;
   if (s.tool === "rotate" && s.phase === "run" && last) {
     let a = (angOf(sub(cur, last)) * 180) / Math.PI;
@@ -1244,7 +1294,8 @@ function typedPoint(s: ToolState, cur: P | null): P | null {
       const w = t.B ?? (cur ? Math.abs(cur[0] - last[0]) : undefined);
       const h = t.H ?? (cur ? Math.abs(cur[1] - last[1]) : undefined);
       if (w === undefined || h === undefined) return null;
-      return [last[0] + sx * w, last[1] + sy * h];
+      const k = s.opts.rectCenter ? 0.5 : 1;
+      return [last[0] + sx * w * k, last[1] + sy * h * k];
     }
     case "circle": {
       const r = t.R ?? (t.D !== undefined ? t.D / 2 : undefined);

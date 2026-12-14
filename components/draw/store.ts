@@ -37,6 +37,8 @@ export type Opts = {
   filletR: number;
   chamferD: number;
   offsetD: number;
+  /** Rechteck von der Mitte aus ziehen */
+  rectCenter: boolean;
   arrN: number;
   arrDx: number;
   arrDy: number;
@@ -171,6 +173,8 @@ export type DrawState = {
   moveDraw: boolean;
   /** Ziehen irgendwo verschiebt die Auswahl direkt (Knopf „Verschieben“ in den Eigenschaften) */
   grab: boolean;
+  /** Mehrfachauswahl: Antippen fügt hinzu oder nimmt weg, ohne Umschalttaste */
+  multi: boolean;
   /** alle Zeichnungen eines Blatts gleich stark zeigen (sonst sind die nicht aktiven blass) */
   showAll: boolean;
 };
@@ -188,6 +192,7 @@ const initialOpts = (): Opts => ({
   filletR: 5,
   chamferD: 3,
   offsetD: 10,
+  rectCenter: false,
   arrN: 3,
   arrDx: 50,
   arrDy: 0,
@@ -310,6 +315,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   hist: {},
   moveDraw: false,
   grab: false,
+  multi: false,
   showAll: typeof window !== "undefined" && (() => { try { return localStorage.getItem("nodra-draw-showall") === "1"; } catch { return false; } })(),
 
   load: (book) =>
@@ -1208,8 +1214,10 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
     case "rect":
       if (!s.pts.length) return set({ pts: [p] });
       {
-        const a = s.pts[0]!;
-        if (Math.abs(p[0] - a[0]) < 1e-9 || Math.abs(p[1] - a[1]) < 1e-9) return;
+        const c = s.pts[0]!;
+        if (Math.abs(p[0] - c[0]) < 1e-9 || Math.abs(p[1] - c[1]) < 1e-9) return;
+        // von der Mitte: erster Punkt ist die Mitte, der zweite eine Ecke
+        const a: P = o.rectCenter ? [2 * c[0] - p[0], 2 * c[1] - p[1]] : c;
         get().change([{ id: eid(), t: "poly", pts: [a, [p[0], a[1]], p, [a[0], p[1]]], closed: true, lt: o.lt }]);
         set({ pts: [] });
       }
@@ -1721,7 +1729,8 @@ function runNumeric(get: G, set: S, v: Record<string, number>) {
       if (!last || v.B === undefined || v.H === undefined) return;
       const sx = cur && cur[0] < last[0] ? -1 : 1;
       const sy = cur && cur[1] < last[1] ? -1 : 1;
-      const p: P = [last[0] + sx * v.B, last[1] + sy * v.H];
+      const k = s.opts.rectCenter ? 0.5 : 1;
+      const p: P = [last[0] + sx * v.B * k, last[1] + sy * v.H * k];
       return get().click(p, p, tol);
     }
     case "circle": {
@@ -1819,7 +1828,7 @@ export function prompt(s: ToolState): string {
     case "poly":
       return n ? "Nächsten Punkt tippen. „Fertig“ oder „Schließen“ beendet." : "Startpunkt tippen";
     case "rect":
-      return n ? "Gegenüberliegende Ecke tippen oder Maße eingeben" : "Erste Ecke tippen";
+      return s.opts.rectCenter ? (n ? "Eine Ecke tippen oder Maße eingeben (ab Mitte)" : "Mitte des Rechtecks tippen") : n ? "Gegenüberliegende Ecke tippen oder Maße eingeben" : "Erste Ecke tippen";
     case "circle":
       return n ? "Radius tippen oder eingeben" : "Mittelpunkt tippen";
     case "arc":

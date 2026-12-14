@@ -126,4 +126,51 @@ export const tests = {
     await page.waitForTimeout(250);
     assert.equal(await page.getByTestId("ghost").count(), 0, "Vorschau verschwindet nach dem Übernehmen");
   },
+  "Rechteck ab Mitte: erster Punkt ist die Mitte": async (page, base) => {
+    const bb = await setup(page, base);
+    await page.keyboard.press("r");
+    await page.locator("[data-testid=rect-center]").click();
+    assert.match(await page.getByTestId("prompt").innerText(), /Mitte/);
+    await page.mouse.click(bb.x + 500, bb.y + 400);
+    await page.mouse.click(bb.x + 560, bb.y + 440);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 500, bb.y + 360); // obere Kante: 40 px über der Mitte
+    const box = await page.locator("[data-testid=draw-canvas] g[data-ent]").first().boundingBox();
+    // Mitte des Rechtecks liegt beim ersten Klick
+    assert.ok(Math.abs(box.x + box.width / 2 - (bb.x + 500)) < 4, "waagrecht um die Mitte");
+    assert.ok(Math.abs(box.y + box.height / 2 - (bb.y + 400)) < 4, "senkrecht um die Mitte");
+    assert.ok(Math.abs(box.width - 120) < 6 && Math.abs(box.height - 80) < 6, `Größe ${box.width}×${box.height}`);
+  },
+  "Mittelpunkt der gewählten Linie ist als Raute sichtbar": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [500, 300]);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 350, bb.y + 300);
+    assert.equal(await page.locator("[data-testid=mid-marks] path").count(), 1);
+  },
+  "Linie in gleiche Stücke teilen": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [600, 300]);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 450, bb.y + 300);
+    await page.getByTestId("divide-n").fill("4");
+    await page.getByTestId("divide-go").click();
+    await page.waitForTimeout(250);
+    assert.equal(await count(page), 4, "vier Linien, nicht wieder zu einer verbunden");
+    assert.match(await page.getByTestId("props").innerText(), /4 Objekte/, "alle Stücke sind danach gewählt");
+  },
+  "Mehrfach-Schalter: Antippen fügt zur Auswahl hinzu": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [400, 300]);
+    await line(page, bb, [300, 400], [400, 400]);
+    await page.keyboard.press("s");
+    await page.locator("[data-testid=drawing-editor] [data-cat=auswahl]:visible").click();
+    await page.getByTestId("sel-multi").click();
+    await page.mouse.click(bb.x + 350, bb.y + 300);
+    await page.mouse.click(bb.x + 350, bb.y + 400);
+    assert.match(await page.getByTestId("props").innerText(), /2 Objekte/);
+    await page.mouse.click(bb.x + 350, bb.y + 400); // nochmal antippen nimmt wieder weg
+    assert.match(await page.getByTestId("props").innerText(), /Linie/);
+  },
 };

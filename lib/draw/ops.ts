@@ -748,3 +748,14 @@ export function splitOverlap(doc: DrawingDoc, ne: LineEnt): { add: LineEnt[]; re
   }
   return null;
 }
+
+/** Linie in n gleich lange Linien teilen; die erste behält die Kennung, die Stücke bleiben getrennt (br) */
+export function divideLine(l: LineEnt, n: number): LineEnt[] {
+  const k = Math.max(2, Math.min(200, Math.round(n)));
+  const out: LineEnt[] = [];
+  for (let i = 0; i < k; i++) {
+    const at = (t: number): P => (t <= 0 ? l.a : t >= 1 ? l.b : [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t]);
+    out.push({ ...l, id: i === 0 ? l.id : eid(), a: at(i / k), b: at((i + 1) / k), br: true });
+  }
+  return out;
+}

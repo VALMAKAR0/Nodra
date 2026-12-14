@@ -1,9 +1,17 @@
 {
-  "version": "0.13.14",
-  "build": 34,
+  "version": "0.13.15",
+  "build": 35,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.14/nodra-0.13.14.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.15/nodra-0.13.15.apk",
   "history": [
+    {
+      "version": "0.13.15",
+      "date": "2026-12-14",
+      "notes": [
+        "Erinnerung an die Sicherung: Wenn die letzte mehr als 14 Tage her ist und es etwas zu sichern gibt, zeigt Nodra oben einen Hinweis mit „Jetzt sichern“. Ausblenden gilt eine Woche",
+        "Geprüft: Texte und Zeichnungen werden laufend gespeichert und beim Verlassen der App sofort geschrieben; die KI und der PDF-Export laden erst bei Gebrauch"
+      ]
+    },
     {
       "version": "0.13.14",
       "date": "2026-12-14",
@@ -142,21 +150,6 @@
         "Aktiven Maßstab antippen: Zeichnung verschieben (ganze Zeichnung ziehen), Maßstab ändern, Auswahl in eine andere Zeichnung schieben, Zeichnung entfernen",
         "Schriftfeld zeigt alle Maßstäbe, zum Beispiel „1:10 / 1:1“; PDF, PNG, SVG und Export zeigen alle Zeichnungen",
         "Grenzen: Fang und Auswahl wirken nur in der aktiven Zeichnung, Maße über zwei Zeichnungen gibt es nicht, DXF enthält nur die gewählte Zeichnung, Verschieben zwischen Zeichnungen leert deren Rückgängig-Verlauf"
-      ]
-    },
-    {
-      "version": "0.13.0",
-      "date": "2026-12-12",
-      "notes": [
-        "Seitenleiste: eigene Reihenfolge oder sortiert nach Name, Änderung, Datum oder Art",
-        "Ordner ziehen: in andere Ordner (Unterordner) oder davor einsortieren, in Seitenleiste und Bibliothek",
-        "Bibliothek: eigene Reihenfolge per Ziehen, Mehrfachauswahl zum gesammelten Verschieben oder Löschen",
-        "Ordner löschen zeigt vorher, was mitgeht; Seiten behalten im Papierkorb ihren Ordner, Wiederherstellen holt ihn zurück",
-        "Papierkorb leert sich nach 30 Tagen (7, 14, 90 oder nie einstellbar)",
-        "Anhänge aufräumen mit Vorschau und Herkunft, je Eintrag wischen: links löschen, rechts behalten",
-        "Tags verwalten neu gestaltet, Tags lassen sich dort direkt anlegen",
-        "Aussehen: sieben Akzentfarben, Oberfläche (Standard, warm, kühl, hoher Kontrast), Rundungen, Gruppennamen der Leiste abschaltbar",
-        "Hell/Dunkel wechselt mit einer Kreisblende"
       ]
     }
   ]

@@ -1,9 +1,18 @@
 {
-  "version": "0.14.2",
-  "build": 39,
+  "version": "0.15.0",
+  "build": 40,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.14.2/nodra-0.14.2.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.15.0/nodra-0.15.0.apk",
   "history": [
+    {
+      "version": "0.15.0",
+      "date": "2026-12-14",
+      "notes": [
+        "Reiter „Liste“ hat drei neue Ansichten: Material (Dichte, Gewicht, Plattenformat, Preis, Kosten je Werkstoff), Kanten (Meter Anleimer und ABS je Art) und Platten (Vorschlag, wie die Teile auf die Platten kommen, mit Skizze, Sägeschnitt und Rand einstellbar)",
+        "Alles lässt sich als PDF speichern, einzeln oder als ein Heft mit Stückliste, Zuschnitt, Material, Kanten und Plattenplänen",
+        "Die Plattenaufteilung ist ein Vorschlag im Streifenverfahren und beachtet die Faser; die Zeichnung bleibt unverändert"
+      ]
+    },
     {
       "version": "0.14.2",
       "date": "2026-12-14",
@@ -127,19 +136,6 @@
         "Dokumente (Seiten und Zeichnungen) bleiben immer fast schwarz; Startseite, Bibliothek und Suche dürfen einen Hintergrund haben, Standard ist ein feines Knotennetz (unter „Hintergrund“ änderbar)",
         "Animationen ohne Wippen: keine Federn mehr, alles gleitet weich aus; „Lebendig“ ist nur noch länger und gestaffelt",
         "Neues Logo ohne Buchstaben: ein Dreieck aus drei Knoten in Graphit und Silber mit einem warmen Knoten oben, in Launcher, Startbildschirm, Ladebildschirm und Seitenleiste; es bleibt in jeder Farbwelt gleich"
-      ]
-    },
-    {
-      "version": "0.13.4",
-      "date": "2026-12-13",
-      "notes": [
-        "Zehn Farbwelten statt nur Violett: Tiefsee (neu, Standard), Glut, Wald, Ozean, Violett, Aubergine, Kirsche, Sand, Graphit und Hoher Kontrast; Akzent und Zweitakzent passen jeweils zur Welt",
-        "Die Seiten bleiben ruhig und fast schwarz; Leuchten oder das Knotennetz gibt es nur noch, wenn du sie unter „Hintergrund“ wählst",
-        "Akzentfarbe: „Passend zur Farbwelt“ ist der Standard, dazu acht feste Farben und „Frei“ mit Regler. Farbwechsel gleiten weich ineinander",
-        "Neues Icon: ein N aus vier verbundenen Knoten mit warmem Knoten in der Mitte, in Launcher, Startbildschirm, Ladebildschirm und Logo; das Logo in der Seitenleiste folgt der Akzentfarbe und zeichnet sich beim Darüberfahren neu",
-        "Mehr Bewegung: Karten steigen gestaffelt auf und heben sich beim Berühren, Seitentitel und Text blenden nacheinander ein, Fenster dunkeln den Hintergrund weich ab, Hauptknöpfe leuchten und federn",
-        "Mehr Pfiff: Auswahl und Schreibmarke in der Akzentfarbe, feine Bildlaufleisten, Verknüpfungen im Zweitakzent",
-        "Das Zeichnen, die Normen und das Aussehen der Zeichnungen sind unverändert"
       ]
     }
   ]

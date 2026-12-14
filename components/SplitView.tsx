@@ -126,7 +126,7 @@ function SplitSide({ id, drag }: { id: string; drag: boolean }) {
     <div className="flex h-full min-w-0 flex-1 flex-col" data-testid="split-side">
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-surface pl-3 pr-1.5">
         {page && <KindIcon kind={page.kind} note={page.note} size={15} className="shrink-0 text-muted" />}
-        <span className="min-w-0 flex-1 truncate text-sm font-medium" data-testid="split-title">{page?.title || "Ohne Titel"}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium" data-testid="split-title">{page ? page.title || "Ohne Titel" : ""}</span>
         {items.length > 0 && (
           <Menu label="Andere Seite rechts zeigen" className={iconBtn + " !h-8 !w-8"} trigger={<ChevronDown size={15} />} items={items} align="right" width={260} />
         )}

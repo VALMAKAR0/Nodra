@@ -540,7 +540,9 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     }),
   commit: (doc) =>
     set((s) => {
-      const d = reassoc(s.doc, normalizeLines(s.doc, doc, s.beh));
+      let d = reassoc(s.doc, normalizeLines(s.doc, doc, s.beh));
+      // Linien ohne Länge sind nur Punkte auf dem Blatt: beim nächsten Speichern verschwinden sie
+      if (d.ents.some(isDot)) d = { ...d, ents: d.ents.filter((e) => !isDot(e)) };
       const ids = new Set(d.ents.map((e) => e.id));
       return { doc: d, sel: s.sel.filter((id) => ids.has(id)), past: [...s.past.slice(-199), s.doc], future: [], rev: s.rev + 1 };
     }),
@@ -999,6 +1001,8 @@ const boxHit = (a: number[], b: number[], pad: number) => a[0]! <= b[2]! + pad &
 const loopKey = (l: P[][]) => l.map((x) => x.map((p) => `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)}`).join(";")).join("|");
 
 /** Schraffur folgt Kanten: betroffene Schraffuren aus dem Saatpunkt neu berechnen */
+const isDot = (e: Ent) => e.t === "line" && dist(e.a, e.b) < 0.01;
+
 function reassoc(prev: DrawingDoc, next: DrawingDoc): DrawingDoc {
   if (prev === next || !next.sheet) return next;
   const before = new Map(prev.ents.map((e) => [e.id, e]));
@@ -1185,7 +1189,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
   }
   switch (s.tool) {
     case "line":
-      if (s.pts.length && dist(p, s.pts[0]!) < 1e-9) return;
+      if (s.pts.length && dist(p, s.pts[0]!) < 0.01) return;
       if (s.pts.length) {
         const ne: LineEnt = { id: eid(), t: "line", a: s.pts[0]!, b: p, lt: o.lt };
         // liegt die neue Linie ganz auf einer vorhandenen, wird diese geteilt: an dem Punkt entsteht eine Abzweigung

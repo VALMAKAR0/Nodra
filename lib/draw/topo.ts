@@ -73,6 +73,8 @@ const passes = (l: LineEnt, X: P) => {
   const L2 = dot(d, d);
   if (L2 < 1e-12) return false;
   const t = dot(sub(X, l.a), d) / L2;
+  // nicht an den Enden: sonst entstehen winzige Stücke, die als Punkte auf dem Blatt stehen
+  if (near(l.a, X) || near(l.b, X)) return false;
   return t > 1e-6 && t < 1 - 1e-6 && dist([l.a[0] + d[0] * t, l.a[1] + d[1] * t], X) < TOL;
 };
 
@@ -113,7 +115,10 @@ export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): Dra
   const prevIds = new Set(prev.ents.map((e) => e.id));
   let guard = 0;
   let work = spots.slice();
+  // Zeitgrenze: auf schwachen Geräten lieber unvollständig aufräumen als hängen
+  const t0 = Date.now();
   while (work.length && guard++ < 400) {
+    if ((guard & 15) === 0 && Date.now() - t0 > 300) break;
     const X = work.pop()!;
     if (o.cross) {
       const at = ents.filter((e): e is LineEnt => e.t === "line" && !EXEMPT.has(e.lt) && (near(e.a, X) || near(e.b, X) || passes(e, X)));
@@ -180,6 +185,8 @@ export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): Dra
       ents = ents.filter((e) => e.id !== gone.id).map((e) => (e.id === keep.id ? merged : e));
     }
   }
+  // Linien ohne Länge, die hier neu entstanden sind, gibt es nicht (sie wären nur Punkte)
+  if (ents.some((e) => e.t === "line" && len(e) < TOL && !prevIds.has(e.id))) ents = ents.filter((e) => !(e.t === "line" && len(e) < TOL && !prevIds.has(e.id)));
   return ents === next.ents ? next : { ...next, ents };
 }
 

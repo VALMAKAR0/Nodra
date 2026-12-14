@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.7",
+    "date": "2026-12-14",
+    "notes": [
+      "Zeichnen: Verschieben vieler Objekte (ganze Möbel) hängt nicht mehr – beim Ziehen wird pro Bild nur einmal gerechnet, die Flächenberechnung hat eine Zeitgrenze und findet Teile schneller.",
+      "Zeichnen: Es entstehen keine winzigen Linienstücke („Punkte“ an Endpunkten) mehr, wenn ein Linienende fast, aber nicht ganz auf einer anderen Linie liegt. Vorhandene Punkte verschwinden beim nächsten Bearbeiten.",
+      "Schwächere Geräte: weniger Rechenarbeit beim Greifen und Ziehen, Aufräumen der Linien bricht nach 0,3 Sekunden ab statt zu blockieren."
+    ]
+  },
+  {
     "version": "1.0.6",
     "date": "2026-12-14",
     "notes": [

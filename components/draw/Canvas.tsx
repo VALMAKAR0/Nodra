@@ -359,6 +359,9 @@ type Press = {
   lasso?: number[];
   /** Knopf „Verschieben“: Ziehen irgendwo verschiebt die Auswahl ohne Basispunkt */
   grab?: boolean;
+  /** letzte Zeigerposition, wird höchstens einmal pro Bild verrechnet */
+  next?: [number, number, string];
+  raf?: number;
 };
 
 export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => void; viewOnly?: boolean }) {
@@ -374,6 +377,7 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
   const s0 = { beh };
   const boxTouch = (b: { x0: number; x1: number }) => (beh.box === "touch" ? true : beh.box === "inside" ? false : b.x1 < b.x0);
   const [live, setLive] = useState<{ ents: Ent[]; hide: Set<string> } | null>(null);
+  const liveNow = useRef<Ent[] | null>(null);
   const [touchActive, setTouchActive] = useState(false);
   /** laufendes Verschieben der ganzen Zeichnung (Blatt-mm) */
   const [dOff, setDOff] = useState<{ x: number; y: number } | null>(null);
@@ -655,6 +659,22 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
     }
   };
 
+  const runDrag = (p: Press) => {
+    if (!p.next || !p.base) return;
+    const [sx, sy, type] = p.next;
+    p.next = undefined;
+    const s = useDraw.getState();
+    const ids = p.ids ?? new Set(s.sel);
+    p.att ??= attachments(s.doc, ids, s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
+    // beim Greifen geht die Auswahl genau um den Weg des Zeigers, ohne an Punkte zu springen
+    const sn = p.grab ? null : doSnap(sx, sy, type, new Set([...ids, ...p.att.full]));
+    const d = sub(sn ? sn.p : toModel(sx, sy), p.base);
+    const ents = applyMove(s.doc, ids, p.att, d);
+    liveNow.current = ents;
+    setLive({ ents, hide: new Set(ents.map((x) => x.id)) });
+    if (sn) setCur({ snap: sn, sx, sy, type });
+  };
+
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (palm(e) && !pointers.current.has(e.pointerId)) return;
     const [sx, sy] = local(e);
@@ -703,15 +723,9 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
         return;
       }
       if (p.mode === "drag" && p.moved && p.base) {
-        const s = useDraw.getState();
-        const ids = p.ids ?? new Set(s.sel);
-        p.att ??= attachments(s.doc, ids, s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
-        const sn = doSnap(sx, sy, e.pointerType, new Set([...ids, ...p.att.full]));
-        // beim Greifen geht die Auswahl genau um den Weg des Zeigers, ohne an Punkte zu springen
-        const d = sub(p.grab ? toModel(sx, sy) : sn.p, p.base);
-        const ents = applyMove(s.doc, ids, p.att, d);
-        setLive({ ents, hide: new Set(ents.map((x) => x.id)) });
-        setCur({ snap: sn, sx, sy, type: e.pointerType });
+        // schwache Geräte: pro Bild nur einmal rechnen, auch wenn mehr Zeigerereignisse kommen
+        p.next = [sx, sy, e.pointerType];
+        if (!p.raf) p.raf = requestAnimationFrame(() => { p.raf = 0; runDrag(p); });
         return;
       }
     }
@@ -768,7 +782,15 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
       return;
     }
     if (p.mode === "drag") {
-      if (p.moved && live) s.update(live.ents);
+      if (p.raf) {
+        cancelAnimationFrame(p.raf);
+        p.raf = 0;
+        p.next = [sx, sy, e.pointerType];
+        runDrag(p);
+      }
+      const ents = liveNow.current;
+      liveNow.current = null;
+      if (p.moved && ents) s.update(ents);
       else tapSelect(p, s);
       setLive(null);
       return;

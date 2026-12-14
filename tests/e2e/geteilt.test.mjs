@@ -48,7 +48,7 @@ export const tests = {
     await page.getByRole("button", { name: "Zwei Seiten nebeneinander" }).click();
     await page.getByRole("menuitem", { name: "Rechte Seite" }).click();
     await page.getByTestId("split-view").waitFor();
-    assert.match(await page.getByTestId("split-title").innerText(), /Rechte Seite/);
+    await page.getByTestId("split-title").filter({ hasText: /Rechte Seite/ }).waitFor();
     const frame = page.frameLocator("[data-testid=split-frame]");
     const side = frame.locator(".ProseMirror").first();
     await side.waitFor({ timeout: 15000 });

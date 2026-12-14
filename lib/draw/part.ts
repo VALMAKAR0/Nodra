@@ -71,7 +71,10 @@ export function partArea(doc: DrawingDoc, ids: Set<string>, scale: number): P[][
   const eps = Math.max(0.02, 0.2 / scale);
   const faces: P[][][] = [];
   const seen = new Set<string>();
+  // Zeitgrenze: bei sehr großen Teilen reichen die bis dahin gefundenen Flächen
+  const t0 = Date.now();
   for (const g of geos) {
+    if (Date.now() - t0 > 400) break;
     for (const c of geoCurves(g)) {
       const pts: [P, P] = c.k === "s" ? [c.a, c.b] : (() => {
         const ap = arcPts(c.c, c.r, c.a0, c.full ? c.a0 + Math.PI : c.a1, 0.05);
@@ -81,6 +84,8 @@ export function partArea(doc: DrawingDoc, ids: Set<string>, scale: number): P[][
       const n = perp(norm(sub(pts[1], pts[0])));
       for (const sgn of [1, -1]) {
         const seed = add(m, mul(n, eps * sgn));
+        // liegt der Punkt schon in einer gefundenen Fläche, ist sie dieselbe
+        if (faces.some((f) => inArea([f], seed, 0))) continue;
         const loops = findRegion(sub1, seed, scale);
         if (!loops || !loops.length) continue;
         const key = loops.map((l) => l.map((p) => p.map((v) => v.toFixed(3)).join(",")).sort()[0]).join("|") + ":" + loops[0]!.length;

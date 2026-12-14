@@ -20,7 +20,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Absturz-Wiederherstellung (geprüft, 0.13.15):** Texte und Zeichnungen werden laufend gespeichert und beim Verlassen oder Wegwischen der App sofort geschrieben; ein eigener Entwurfsspeicher ist nicht nötig.
 
 ## V0.15 — Stückliste und Zuschnitt (in Arbeit)
-- **Stückliste als Reiter (erledigt, 0.14.0):** Der Reiter „Liste“ neben den Zeichen-Menüs zeigt die Stückliste neben der Zeichnung: aus Positionsnummern und Verbindern füllen (nur lesend), von Hand ergänzen, als CSV laden, aufs Blatt legen. Noch offen: Teile auch ohne Positionsnummern aus den Werkstoff-Schraffuren lesen.
+- **Stückliste als Reiter (erledigt, 0.14.0):** Der Reiter „Liste“ neben den Zeichen-Menüs zeigt die Stückliste neben der Zeichnung: aus Positionsnummern und Verbindern füllen (nur lesend), von Hand ergänzen, als CSV laden, aufs Blatt legen. Teile ohne Positionsnummer werden aus den Werkstoff-Schraffuren gelesen (0.14.1).
 - **Zuschnittliste:** Teile mit Länge, Breite, Dicke, Faserrichtung und Kanten, sortiert nach Werkstoff.
 - **Export:** CSV für die Stückliste gibt es (0.14.0). Noch offen: PDF, und beides für die Zuschnittliste.
 - **Werkstoff-Datenbank:** Dichte und Plattenmaße, daraus Gewicht und Kosten je Teil.

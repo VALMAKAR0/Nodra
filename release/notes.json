@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.14.1",
+    "date": "2026-12-14",
+    "notes": [
+      "Liste: „Aus Zeichnung füllen“ liest jetzt auch Teile ohne Positionsnummer aus den Werkstoff-Schraffuren (Werkstoff, Maße, Menge). Teile, die in mehreren Ansichten vorkommen, zählen dabei mehrfach, deshalb bitte kurz prüfen"
+    ]
+  },
+  {
     "version": "0.14.0",
     "date": "2026-12-14",
     "notes": [

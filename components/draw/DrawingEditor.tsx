@@ -2669,7 +2669,25 @@ function BomEditor({ onClose, inline }: { onClose: () => void; inline?: boolean 
         cur.n += Math.max(1, e.n ?? 1);
         fasts.set(k, cur);
       }
-    if (!info.size && !fasts.size) return useDraw.getState().flash("Noch keine Positionsnummern oder Verbinder. Werkzeug „Position“ unter Werkstoff.");
+    // Teile ohne Positionsnummer: Werkstoff-Schraffuren, die keine Position hat, nach Werkstoff und Maß zusammenzählen
+    const loose = new Map<string, { n: number; mat: string; size: string }>();
+    for (const sh of useDraw.getState().book().sheets) {
+      const numbered = new Set(sh.ents.flatMap((e) => (e.t === "pos" && e.hid ? [e.hid] : [])));
+      for (const e of sh.ents) {
+        if (e.t !== "hatch" || !e.mat || numbered.has(e.id)) continue;
+        const m = e.mat;
+        const f = panelFrame(e.loops);
+        const c = coatLabel(m.coat);
+        const mat = mainLabel(m) + (c ? ", " + c : "");
+        const r = (x: number) => fmtNum(x, 1);
+        const size = f ? (m.kind === "vollholz" ? `– × ${r(f.len)} × ${r(f.thick)}` : `${r(f.len)} × – × ${r(m.thick ?? f.thick)}`) : "";
+        const k = mat + "|" + size;
+        const cur = loose.get(k) ?? { n: 0, mat, size };
+        cur.n += 1;
+        loose.set(k, cur);
+      }
+    }
+    if (!info.size && !fasts.size && !loose.size) return useDraw.getState().flash("Noch keine Teile gefunden. Werkstoff-Schraffur anlegen oder Positionsnummern setzen (Werkzeug „Position“ unter Werkstoff).");
     const byPos = new Map(rows.map((r) => [r[0]!.trim(), r]));
     const next = [...info.keys()].sort((a, b) => a - b).map((n) => {
       const old = byPos.get(String(n));
@@ -2679,8 +2697,11 @@ function BomEditor({ onClose, inline }: { onClose: () => void; inline?: boolean 
     const fastNames = new Set(fasts.keys());
     const extra = rows.filter((r) => !info.has(Number(r[0])) && !fastNames.has(r[2] ?? "") && r.slice(1).some((x) => x.trim()));
     let pos = Math.max(0, ...next.map((r) => Number(r[0]) || 0), ...extra.map((r) => Number(r[0]) || 0));
+    const have = new Set([...next, ...extra].map((r) => (r[3] ?? "") + "|" + (r[4] ?? "")));
+    const lr = [...loose.values()].filter((v) => !have.has(v.mat + "|" + v.size)).map((v) => [String(++pos), String(v.n), "", v.mat, v.size]);
     const fr = [...fasts.entries()].map(([k, v]) => [String(++pos), String(v.n), k, v.mat, ""]);
-    setRows([...next, ...extra, ...fr]);
+    setRows([...next, ...extra, ...lr, ...fr]);
+    if (lr.length) useDraw.getState().flash(`${lr.length} ${lr.length === 1 ? "Teil" : "Teile"} ohne Positionsnummer aus den Schraffuren gelesen. Mengen zählen gleiche Flächen, ein Teil in mehreren Ansichten zählt mehrfach. Bitte prüfen und benennen.`, 7000, true);
   };
   const csv = () => {
     const q = (x: string) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
@@ -2740,7 +2761,7 @@ function BomEditor({ onClose, inline }: { onClose: () => void; inline?: boolean 
             Zeile hinzufügen
           </button>
           <button type="button" data-testid="bom-fill" className={chipCls(true)} onClick={fill}>
-            Aus Positionen füllen
+            Aus Zeichnung füllen
           </button>
           <button type="button" data-testid="bom-csv" className={chipCls(false)} onClick={csv}>
             CSV
@@ -2816,7 +2837,7 @@ function HelpDialog({ onClose, onTour }: { onClose: () => void; onTour: () => vo
           {row("Benennen", "„Benennen“ (B) und in eine Ansicht tippen: „Schnitt A–A“, „Vorderansicht“ usw. kommt mittig darunter.")}
           {row("Verbinder", "„Verbinder“ (V): Dübel, Schrauben, Nägel, Flachdübel, Domino, Topfband. Punkt an der Oberfläche, dann Richtung ins Material.")}
           {row("Furnierrichtung", "Doppelpfeil in der Ansicht (U), Sichtseite als Volllinie, Rückseite als Strichlinie.")}
-          {row("Position, Stückliste", "„Position“ (N) ins Teil tippen, dann Stelle der Nummer. In der Stückliste „Aus Positionen füllen“ übernimmt Werkstoff und Maße.")}
+          {row("Position, Stückliste", "„Position“ (N) ins Teil tippen, dann Stelle der Nummer. Im Reiter „Liste“ übernimmt „Aus Zeichnung füllen“ Werkstoff und Maße; Teile ohne Nummer werden aus den Werkstoff-Schraffuren gelesen.")}
           {row("Hinweise verschieben", "Schraffur oder Verbinder antippen, die runden Griffe an den Hinweisen ziehen.")}
           {row("Verbinder", "Eigener Reiter: Dübel (DIN 68150), Holzschrauben (DIN 7997, 7996, 7995, 97, 96, 95, 571), Spanplattenschrauben, Drahtstifte (DIN 1151, 1152), Flachdübel, Domino, Topfband, Exzenter, Konfirmat, Muffe, Bodenträger. „Maße, Norm“ stellt alles ein, „Achse“ / „Bohrbild“ wechselt die Darstellung.")}
           {row("Oberfläche", "Werkstoff → Oberfläche: Punkt auf der Kante, dann die Seite. Zeichen nach DIN EN ISO 1302 mit Text wie „geschliffen“.")}

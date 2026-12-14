@@ -102,6 +102,28 @@ export const tests = {
     await page.locator("[data-testid=tool-strip]").waitFor();
     assert.equal(await page.locator("[data-testid=bom-panel]").count(), 0);
   },
+  "Liste liest Teile ohne Positionsnummer aus den Werkstoff-Schraffuren": async (page, base) => {
+    await newDrawing(page, base);
+    const pb = await page.locator('[data-testid=draw-canvas] rect[fill="#fff"]').first().boundingBox();
+    const sc = pb.width / 297;
+    const at = (x, up) => [pb.x + x * sc, pb.y + (210 - up) * sc];
+    await page.getByRole("button", { name: /Rechteck/ }).first().click();
+    await page.mouse.click(...at(60, 100));
+    await page.mouse.click(...at(160, 130));
+    await page.locator("[data-cat=werkstoff]").first().click();
+    await page.locator("[data-testid=tool-strip]").getByRole("button", { name: /Werkstoff/ }).first().click();
+    await page.mouse.click(...at(110, 115));
+    await page.getByRole("button", { name: "Übernehmen" }).click();
+    await page.waitForTimeout(400);
+    await page.locator("[data-cat=liste]").first().click();
+    const bom = page.locator("[data-testid=bom-panel]");
+    await bom.getByTestId("bom-fill").click();
+    await page.waitForTimeout(300);
+    assert.match(await bom.getByLabel("Werkstoff Zeile 1").inputValue(), /P2/);
+    assert.match(await bom.getByLabel("Maße L × B × D Zeile 1").inputValue(), /^100 × – × 30$/);
+    assert.equal(await bom.getByLabel("Menge Zeile 1").inputValue(), "1");
+    assert.match(await page.locator("[data-testid=draw-notice]").innerText(), /ohne Positionsnummer/);
+  },
   "Mehrere Maßstäbe: anlegen, wechseln, entfernen": async (page, base) => {
     await newDrawing(page, base);
     const bb = await page.locator("[data-testid=draw-canvas]").boundingBox();

@@ -11,7 +11,7 @@ import { findJoint, JOINT_KINDS, planJoint } from "@/lib/draw/joint";
 import { areaToPolys as areaPolys, attachments, boolParts, detailCopy, gapCut, grooveRect, inArea, moveWith, partArea, partOf, selParts, type BoolOp } from "@/lib/draw/part";
 import { segDist as segDistP } from "@/lib/draw/geom";
 import pc from "polygon-clipping";
-import { drawArea, frameOn, FRAME, sheetXf, toPaper, fromPaper } from "@/lib/draw/render";
+import { drawArea, frameOn, FRAME, sheetSize, sheetXf, tbSize, toPaper, fromPaper } from "@/lib/draw/render";
 import { eid, isGeo, newSheet, rootOf, shareSheet, type Sheet, type HwKind, type FastEnt, type FastKind, type HatchEnt, type Mat, type Book, type DimEnt, type DrawingDoc, type Ent, type HatchPattern, type LineEnt, type LineType, type P, type SheetDoc, type Task } from "@/lib/draw/types";
 
 export type ToolId =
@@ -104,9 +104,13 @@ export type Behave = {
   loupeSize: number;
   loupePos: "oben" | "links" | "rechts" | "unten";
   loupeDist: number;
+  /** Klicks außerhalb des Blattes sperren */
+  limit: boolean;
+  /** Warnung, wenn Striche über den Zeichenrahmen hinaus oder ins Schriftfeld reichen */
+  warnEdge: boolean;
 };
 
-export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450, dimAuto: true, cross: true, dragPart: true, loupe: true, loupeMag: 3, loupeSize: 124, loupePos: "oben", loupeDist: 70 });
+export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450, dimAuto: true, cross: true, dragPart: true, limit: true, warnEdge: true, loupe: true, loupeMag: 3, loupeSize: 124, loupePos: "oben", loupeDist: 70 });
 
 const loadJson = <T extends object>(key: string, base: T): T => {
   try {
@@ -551,6 +555,10 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const rm = new Set(remove);
     const ents = [...s.doc.ents.filter((e) => !rm.has(e.id)), ...addE];
     get().commit({ ...s.doc, ents });
+    if (s.beh.warnEdge && addE.length) {
+      const w = edgeWarning(s.doc, addE);
+      if (w) get().flash(w, 4500);
+    }
     if (select) set({ sel: select });
     else if (remove.length) set({ sel: s.sel.filter((id) => !rm.has(id)) });
   },
@@ -565,6 +573,11 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const s = get();
     const m = new Map(upd.map((e) => [e.id, e]));
     get().commit({ ...s.doc, ents: s.doc.ents.map((e) => m.get(e.id) ?? e) });
+    if (s.beh.warnEdge) {
+      const moved = upd.filter((e) => JSON.stringify(e) !== JSON.stringify(s.doc.ents.find((x) => x.id === e.id)));
+      const w = moved.length ? edgeWarning(s.doc, moved) : null;
+      if (w) get().flash(w, 4500);
+    }
   },
   undo: () => {
     const s = get();
@@ -1078,10 +1091,88 @@ export function viewPresets(doc: DrawingDoc): string[] {
   return [...all.filter((x) => !used.has(x)), ...all.filter((x) => used.has(x))];
 }
 
+/** Werkzeuge, die neue Striche setzen: nur dort wird außerhalb des Blattes gesperrt */
+const DRAWS: ToolId[] = ["line", "poly", "rect", "circle", "arc", "text", "xline"];
+
+/** Modellpunkt in Blatt-mm (y nach oben) */
+const onSheet = (doc: DrawingDoc, p: P): P => {
+  const xf = sheetXf(doc.sheet);
+  return [xf.ox + p[0] * xf.s, xf.oy + p[1] * xf.s];
+};
+
+/** Ein Strich-Stück liegt (zum Teil) im Rechteck, mit kleinem Spielraum für Striche genau an der Kante */
+function segInRect(a: P, b: P, r: [number, number, number, number], eps = 0.05): boolean {
+  const [x0, y0, x1, y1] = [r[0] + eps, r[1] + eps, r[2] - eps, r[3] - eps];
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  for (const [pp, qq] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]] as const) {
+    if (Math.abs(pp) < 1e-12) {
+      if (qq < 0) return false;
+    } else {
+      const t = qq / pp;
+      if (pp < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+
+/** Hinweis, wenn neue oder bewegte Striche über Blatt oder Zeichenrahmen hinausgehen oder im Schriftfeld liegen */
+export function edgeWarning(doc: DrawingDoc, ents: Ent[]): string | null {
+  const sh = doc.sheet;
+  const [W, H] = sheetSize(sh);
+  const framed = frameOn(sh);
+  const x0 = framed ? FRAME.left : 0;
+  const y0 = framed ? FRAME.other : 0;
+  const x1 = framed ? W - FRAME.other : W;
+  const y1 = framed ? H - FRAME.other : H;
+  let tb: [number, number, number, number] | null = null;
+  if (framed && sh.titleBlock) {
+    const T = tbSize(sh);
+    const k = Math.min(1, (x1 - x0) / T.w, (y1 - y0) / (T.h * 2));
+    tb = [x1 - T.w * k, y0, x1, y0 + T.h * k];
+  }
+  let out = false;
+  let inTb = false;
+  for (const e of ents) {
+    if (!isGeo(e)) continue;
+    const segs: [P, P][] = [];
+    if (e.t === "line") segs.push([onSheet(doc, e.a), onSheet(doc, e.b)]);
+    else if (e.t === "poly") {
+      const q = e.pts.map((x) => onSheet(doc, x));
+      for (let i = 0; i + 1 < q.length; i++) segs.push([q[i]!, q[i + 1]!]);
+      if (e.closed && q.length > 2) segs.push([q[q.length - 1]!, q[0]!]);
+    } else {
+      const b = entBox(e);
+      const a = onSheet(doc, [b[0], b[1]]);
+      const c = onSheet(doc, [b[2], b[3]]);
+      const [lx, hx] = [Math.min(a[0], c[0]), Math.max(a[0], c[0])];
+      const [ly, hy] = [Math.min(a[1], c[1]), Math.max(a[1], c[1])];
+      segs.push([[lx, ly], [hx, ly]], [[hx, ly], [hx, hy]], [[hx, hy], [lx, hy]], [[lx, hy], [lx, ly]]);
+    }
+    for (const [a, b] of segs) {
+      for (const q of [a, b]) if (q[0] < x0 - 0.05 || q[0] > x1 + 0.05 || q[1] < y0 - 0.05 || q[1] > y1 + 0.05) out = true;
+      if (tb && segInRect(a, b, tb)) inTb = true;
+    }
+  }
+  if (inTb) return "Achtung: Der Strich liegt im Schriftfeld.";
+  if (out) return framed ? "Achtung: Der Strich ragt über den Zeichenrahmen hinaus." : "Achtung: Der Strich ragt über das Blatt hinaus.";
+  return null;
+}
+
 function runClick(get: G, set: S, p: P, raw: P, tol: number) {
   const s = get();
   const o = s.opts;
   const hit = (f?: (e: Ent) => boolean) => hitTest(s.doc, raw, tol, f);
+
+  if (s.beh.limit && DRAWS.includes(s.tool)) {
+    const u = onSheet(s.doc, p);
+    const [W, H] = sheetSize(s.doc.sheet);
+    if (u[0] < -0.05 || u[0] > W + 0.05 || u[1] < -0.05 || u[1] > H + 0.05) return get().flash("Außerhalb des Blattes wird nicht gezeichnet.");
+  }
 
   if (NEEDS_SEL.includes(s.tool) && s.phase === "pick") {
     const e = hit();

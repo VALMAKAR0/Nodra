@@ -15,7 +15,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Tablet-Test:** Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen.
 - **Schneller Start:** Schwere Teile wie KI und PDF erst laden, wenn man sie braucht.
 - **Was ist neu:** Nach einem Update zeigt Nodra die Neuerungen.
-- **Problem melden:** Fehlerprotokoll und Geräteinfo zum Kopieren.
+- **Rückmeldung: Fehler und Vorschläge:** Ein Fenster für beides. Art wählen (Fehler oder Verbesserungsvorschlag), kurz beschreiben; bei Vorschlägen optional: warum es praktisch wäre und was dafür nötig sein könnte; optional Bild, bei Fehlern Geräteinfo und Protokoll (vorher sichtbar). Erst zum Kopieren und Teilen, später direkt zu uns und mit Status zurück.
 - **Vollständige Sicherung:** Seitenverlauf mit sichern, Erinnerung an die letzte Sicherung, Speicherübersicht.
 - **Absturz-Wiederherstellung:** Ungespeicherte Entwürfe kommen zurück.
 

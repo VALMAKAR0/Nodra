@@ -270,6 +270,8 @@ function SnapMenu() {
               ["cross", "Linien an Kreuzungen teilen (nicht Maß-, Mittel- und Hilfslinien)"],
               ["dragPart", "Ziehen an einer gewählten Kante bewegt das ganze Teil mit Maßen und Angaben"],
               ["dimAuto", "Neue Maße (Teil bemaßen, Maßkette) in freie Reihen legen"],
+              ["limit", "Außerhalb des Blattes nicht zeichnen (Klicks dort werden ignoriert)"],
+              ["warnEdge", "Warnen, wenn Striche über den Zeichenrahmen hinausgehen oder im Schriftfeld liegen"],
             ] as const
           ).map(([k, l]) => (
             <label key={k} className="flex items-start gap-2.5 rounded-md px-1 py-1.5 hover:bg-surface2">
@@ -2836,9 +2838,9 @@ const TOOL_CAT: Partial<Record<ToolId, Cat>> = {
   fast: "verbinder",
 };
 
-function CatTabs({ cat, setCat, open, setOpen, className, compact }: { cat: Cat; setCat: (c: Cat) => void; open: boolean; setOpen: (o: boolean) => void; className?: string; compact?: boolean }) {
+function CatTabs({ cat, setCat, open, setOpen, className, compact, vertical }: { cat: Cat; setCat: (c: Cat) => void; open: boolean; setOpen: (o: boolean) => void; className?: string; compact?: boolean; vertical?: boolean }) {
   return (
-    <div role="tablist" aria-label="Werkzeuggruppen" className={"scroll-thin items-center gap-0.5 overflow-x-auto " + (className ?? "")}>
+    <div role="tablist" aria-label="Werkzeuggruppen" aria-orientation={vertical ? "vertical" : "horizontal"} className={"scroll-thin items-center gap-0.5 " + (vertical ? "flex-col overflow-y-auto overflow-x-hidden " : "overflow-x-auto ") + (className ?? "")}>
       {CATS.map(([k, l, Icon]) => {
         const active = cat === k && open;
         return (
@@ -2851,7 +2853,7 @@ function CatTabs({ cat, setCat, open, setOpen, className, compact }: { cat: Cat;
             aria-label={l}
             aria-selected={cat === k}
             className={
-              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-9 " +
+              (vertical ? "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 " : "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-9 ") +
               (active ? "bg-accent text-accent-contrast" : cat === k ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")
             }
             onClick={() => {
@@ -2865,8 +2867,8 @@ function CatTabs({ cat, setCat, open, setOpen, className, compact }: { cat: Cat;
               }
             }}
           >
-            <Icon size={15} />
-            {compact ? <span className="hidden @[1500px]:inline">{l}</span> : l}
+            <Icon size={vertical ? 18 : 15} />
+            {vertical ? null : compact ? <span className="hidden @[1500px]:inline">{l}</span> : l}
           </button>
         );
       })}
@@ -3443,6 +3445,14 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
 
   const catTabs = (cls: string, compact?: boolean) => <CatTabs cat={cat} setCat={setCat} open={stripOpen} setOpen={setStripOpen} className={cls} compact={compact} />;
   const side = dock === "oben" ? undefined : dock;
+  /** ganze Menüleiste (Gruppen und Werkzeuge) an der Seite */
+  const sidePanel = (where: "links" | "rechts") => (
+    <div data-testid="side-dock" data-side={where} className="flex shrink-0 bg-surface">
+      {where === "links" && <CatTabs cat={cat} setCat={setCat} open={stripOpen} setOpen={setStripOpen} vertical className={"flex w-12 shrink-0 border-r border-line py-1.5 [@media(pointer:coarse)]:w-14"} />}
+      {stripOpen && <ToolStrip cat={cat} side={where} onBom={() => setBomOpen(true)} />}
+      {where === "rechts" && <CatTabs cat={cat} setCat={setCat} open={stripOpen} setOpen={setStripOpen} vertical className={"flex w-12 shrink-0 border-l border-line py-1.5 [@media(pointer:coarse)]:w-14"} />}
+    </div>
+  );
 
   return (
     <div
@@ -3458,7 +3468,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
           </button>
         )}
         {!full && <span className="hidden min-w-0 max-w-44 shrink truncate px-1 text-sm font-semibold @[1600px]:inline">{s.doc.sheet.fields.title || title}</span>}
-        {side ? catTabs("flex min-w-0 flex-1", true) : catTabs(full ? "hidden min-w-0 flex-1 @[1180px]:flex" : "hidden min-w-0 flex-1 @[1380px]:flex")}
+        {side ? <span className="min-w-0 flex-1" /> : catTabs(full ? "hidden min-w-0 flex-1 @[1180px]:flex" : "hidden min-w-0 flex-1 @[1380px]:flex")}
         {!side && <span className={"flex-1 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")} />}
         <button
           type="button"
@@ -3518,7 +3528,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       {!side && <div className={"flex shrink-0 border-b border-line bg-surface px-1.5 py-0.5 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")}>{catTabs("flex min-w-0 flex-1")}</div>}
       {!side && stripOpen && <ToolStrip cat={cat} onBom={() => setBomOpen(true)} />}
       <div className="relative flex min-h-0 flex-1">
-        {side === "links" && stripOpen && <ToolStrip cat={cat} side="links" onBom={() => setBomOpen(true)} />}
+        {side === "links" && sidePanel("links")}
         <div className="relative min-h-0 min-w-0 flex-1">
           <Canvas onEditText={(id) => {
             const e = useDraw.getState().doc.ents.find((x) => x.id === id);
@@ -3527,7 +3537,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
           <Props />
         </div>
         {taskOpen && <TaskPanel onClose={() => setTaskOpen(false)} />}
-        {side === "rechts" && stripOpen && <ToolStrip cat={cat} side="rechts" onBom={() => setBomOpen(true)} />}
+        {side === "rechts" && sidePanel("rechts")}
       </div>
       <ContextBar />
       <StatusBar />

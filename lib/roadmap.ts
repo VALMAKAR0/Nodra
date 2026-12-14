@@ -34,7 +34,7 @@ export const roadmap: RoadmapStep[] = [
       i("Tablet-Test", "Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen."),
       i("Schneller Start", "Schwere Teile wie KI und PDF erst laden, wenn man sie braucht."),
       i("Was ist neu", "Nach einem Update zeigt Nodra die Neuerungen."),
-      i("Problem melden", "Fehlerprotokoll und Geräteinfo zum Kopieren."),
+      i("Rückmeldung: Fehler und Vorschläge", "Ein Fenster für beides. Art wählen (Fehler oder Verbesserungsvorschlag), kurz beschreiben; bei Vorschlägen optional: warum es praktisch wäre und was dafür nötig sein könnte; optional Bild, bei Fehlern Geräteinfo und Protokoll (vorher sichtbar). Erst zum Kopieren und Teilen, später direkt zu uns und mit Status zurück."),
       i("Vollständige Sicherung", "Seitenverlauf mit sichern, Erinnerung an die letzte Sicherung, Speicherübersicht."),
       i("Absturz-Wiederherstellung", "Ungespeicherte Entwürfe kommen zurück."),
     ],

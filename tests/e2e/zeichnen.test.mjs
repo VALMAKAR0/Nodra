@@ -36,6 +36,49 @@ export const tests = {
       assert.equal(await page.evaluate(() => localStorage.getItem("nodra-draw-dock")), key);
     }
   },
+  "Ganze Menüleiste wandert mit an die Seite": async (page, base) => {
+    await newDrawing(page, base);
+    await page.getByRole("button", { name: "Werkzeugleiste anheften" }).click();
+    await page.getByRole("menuitem", { name: "Links" }).click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator("[data-testid=side-dock] [role=tab]").count(), 9);
+    assert.equal(await page.locator("[data-testid=side-dock] [data-testid=tool-strip]").count(), 1);
+    assert.equal(await page.locator("[data-testid=drawing-editor] [role=tablist]").count(), 1, "oben darf keine Gruppenleiste mehr stehen");
+    await page.locator("[data-testid=side-dock] [data-cat=bemassen]").click();
+    assert.equal(await page.locator("[data-testid=side-dock] [data-cat=bemassen]").getAttribute("aria-selected"), "true");
+    await page.getByRole("button", { name: "Werkzeugleiste anheften" }).click();
+    await page.getByRole("menuitem", { name: "Rechts" }).click();
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator("[data-testid=side-dock][data-side=rechts]").count(), 1);
+  },
+  "Außerhalb des Blattes wird nicht gezeichnet, am Rahmen und im Schriftfeld kommt eine Warnung": async (page, base) => {
+    await newDrawing(page, base);
+    const pb = await page.locator('[data-testid=draw-canvas] rect[fill="#fff"]').first().boundingBox();
+    const sc = pb.width / 297;
+    const at = (x, up) => [pb.x + x * sc, pb.y + (210 - up) * sc];
+    const click = async (x, up) => page.mouse.click(...at(x, up));
+    const notice = () => page.locator("[data-testid=draw-notice]").innerText();
+    await page.getByRole("button", { name: /Linie/ }).first().click();
+    // außerhalb des Blattes: Klick wird ignoriert, es gibt keinen Startpunkt
+    await page.mouse.click(pb.x - 12, pb.y + 100);
+    assert.match(await notice(), /Außerhalb des Blattes/);
+    assert.match(await page.locator("[data-testid=prompt]").innerText(), /Startpunkt/);
+    // über den Zeichenrahmen (links bei 20 mm)
+    await click(60, 120);
+    await click(10, 120);
+    assert.match(await notice(), /Zeichenrahmen/);
+    await page.keyboard.press("Escape");
+    // ins Schriftfeld (unten rechts, 32 mm hoch)
+    await click(150, 100);
+    await click(150, 20);
+    assert.match(await notice(), /Schriftfeld/);
+    await page.keyboard.press("Escape");
+    // normal im Feld: keine Warnung
+    await page.locator("[data-testid=draw-notice]").waitFor({ state: "detached", timeout: 6000 });
+    await click(60, 100);
+    await click(120, 100);
+    assert.equal(await page.locator("[data-testid=draw-notice]").count(), 0);
+  },
   "Mehrere Maßstäbe: anlegen, wechseln, entfernen": async (page, base) => {
     await newDrawing(page, base);
     const bb = await page.locator("[data-testid=draw-canvas]").boundingBox();

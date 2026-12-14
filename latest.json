@@ -1,9 +1,17 @@
 {
-  "version": "0.14.1",
-  "build": 37,
+  "version": "0.14.2",
+  "build": 39,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.14.1/nodra-0.14.1.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.14.2/nodra-0.14.2.apk",
   "history": [
+    {
+      "version": "0.14.2",
+      "date": "2026-12-14",
+      "notes": [
+        "Reiter „Liste“ hat eine zweite Ansicht „Zuschnitt“: Teile mit Länge, Breite, Dicke, Faser und Kanten, nach Werkstoff sortiert, dazu die Fläche je Werkstoff in m² und ein CSV zum Laden",
+        "Die Zuschnittliste liest nur aus Stückliste und Schraffuren und ändert nichts an der Zeichnung"
+      ]
+    },
     {
       "version": "0.14.1",
       "date": "2026-12-14",
@@ -132,19 +140,6 @@
         "Mehr Bewegung: Karten steigen gestaffelt auf und heben sich beim Berühren, Seitentitel und Text blenden nacheinander ein, Fenster dunkeln den Hintergrund weich ab, Hauptknöpfe leuchten und federn",
         "Mehr Pfiff: Auswahl und Schreibmarke in der Akzentfarbe, feine Bildlaufleisten, Verknüpfungen im Zweitakzent",
         "Das Zeichnen, die Normen und das Aussehen der Zeichnungen sind unverändert"
-      ]
-    },
-    {
-      "version": "0.13.3",
-      "date": "2026-12-13",
-      "notes": [
-        "Neue Optik „Nachtglas“: tiefes Nachtblau, Violett mit Rosa für Verknüpfungen, Seitenleiste, Kopfzeile, Menüs und Fenster aus mattem Glas, dazu ein feines Knotennetz im Hintergrund wie im Logo",
-        "Neue Schriften: Bricolage Grotesque für Titel, Instrument Sans für alles andere (lokal eingebunden, geht offline)",
-        "Dunkel ist jetzt der Standard bei neuen Installationen; Hell gibt es weiter mit gleichem Aufbau",
-        "Aussehen einstellbar: freie Akzentfarbe mit Farbton-Regler (plus Rosa), Oberflächen Nachtblau, Graphit, Aubergine, Tanne und Hoher Kontrast, Glas aus/dezent/mittel/stark, Hintergrundnetz an/aus, Rundungen",
-        "Animationsstufen Aus, Dezent und Lebendig: Seiten und Fenster blenden weich ein, Lebendig fügt Federn, Drücken und bewegtes Leuchten hinzu; „weniger Bewegung“ im System wird beachtet",
-        "„Aussehen zurücksetzen“ in den Einstellungen",
-        "Das Zeichnen, die Normen und das Aussehen der Zeichnungen sind unverändert (das Blatt bleibt weiß)"
       ]
     }
   ]

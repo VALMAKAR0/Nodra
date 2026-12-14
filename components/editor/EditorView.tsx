@@ -125,7 +125,13 @@ function TitleInput({ id, title }: { id: string; title: string }) {
         if (!value.trim()) setValue("Ohne Titel");
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Enter") {
+          e.preventDefault();
+          // weiter im Text schreiben statt den Fokus zu verlieren
+          const ed = useEditorStore.getState().editor;
+          if (ed && !ed.isDestroyed) ed.commands.focus("start", { scrollIntoView: false });
+          else e.currentTarget.blur();
+        }
         if (e.key === "Escape") {
           setValue(title);
           e.currentTarget.blur();

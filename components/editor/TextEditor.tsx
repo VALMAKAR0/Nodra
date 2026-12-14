@@ -46,12 +46,15 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       CustomKeys,
       PageLinkSuggest.configure({ pageId: page.id }),
       Placeholder.configure({
-        placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas …"),
+        placeholder: ({ node }) => (node.type.name === "detailsSummary" ? "Titel des Toggles" : "Schreib etwas oder tippe / für Blöcke …"),
       }),
       CharacterCount,
       Collaboration.configure({ document: ydoc }),
     ],
     editorProps: {
+      // beim Tippen früh nachscrollen, damit die Zeile nicht an der unteren Kante klebt oder hinter der Tastatur landet
+      scrollThreshold: { top: 90, bottom: 150, left: 0, right: 0 },
+      scrollMargin: { top: 90, bottom: 150, left: 0, right: 0 },
       attributes: { class: "nodra-prose", lang: "de", autocapitalize: "sentences", "aria-label": "Seiteninhalt" },
       handlePaste: (view, event) => {
         const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));

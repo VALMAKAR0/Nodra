@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.16.1",
+    "date": "2026-12-14",
+    "notes": [
+      "Neuer Ladebildschirm: gut drei Sekunden, die Karten fächern auf, das Netz baut sich Kante für Kante auf, der Kern zündet, dann folgen Schriftzug und ein Ladebalken, der wirklich bis zum Ende läuft. Antippen überspringt ihn, bei „Bewegung reduzieren“ ist er kurz",
+      "Schreiben: Enter im Titel springt direkt in den Text, der Platzhalter zeigt „/“ für Blöcke, der Cursor hat die Akzentfarbe, Absätze brechen ruhiger um (Silbentrennung, ausgewogene Überschriften) und der Text scrollt früher nach, damit die Zeile nicht an der unteren Kante klebt",
+      "Behoben: Die ganze Oberfläche konnte sich beim Tippen seitlich verschieben, wenn die Schreibleiste breiter war als das Fenster"
+    ]
+  },
+  {
     "version": "0.16.0",
     "date": "2026-12-14",
     "notes": [

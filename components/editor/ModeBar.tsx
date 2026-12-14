@@ -584,7 +584,7 @@ export function ModeBar() {
         </button>
       </div>
       {ribbonOpen && (
-        <div role="tabpanel" className="scroll-thin flex gap-3 overflow-x-auto border-t border-line bg-bg/40 px-3 py-2 sm:px-5">
+        <div role="tabpanel" className="scroll-thin relative flex gap-3 overflow-x-auto border-t border-line bg-bg/40 px-3 py-2 sm:px-5">
           {mode === "schreiben" && <Schreiben />}
           {mode === "freihand" && <Freihand />}
           {mode === "zeichnen" && <Zeichnen />}

@@ -109,8 +109,18 @@ export function Shell() {
     const done = () => {
       const el = document.getElementById("nodra-splash");
       if (!el) return;
-      const wait = Math.max(0, 1350 - performance.now());
-      setTimeout(() => el.classList.add("is-done"), wait);
+      // Der Ablauf braucht etwa 3 Sekunden. Bei reduzierter Bewegung und in automatischen Tests kürzer, Antippen überspringt ihn.
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const auto = navigator.webdriver && !location.search.includes("splash");
+      const total = auto ? 0 : calm ? 700 : 3000;
+      const hide = () => el.classList.add("is-done");
+      const t = setTimeout(hide, Math.max(0, total - performance.now()));
+      el.addEventListener("pointerdown", () => {
+        if (performance.now() > 1200) {
+          clearTimeout(t);
+          hide();
+        }
+      });
     };
     setOriginPage(useUi.getState().pageId);
     const unsub = useUi.subscribe((st) => setOriginPage(st.pageId));
@@ -202,7 +212,7 @@ export function Shell() {
   }, [setDialog]);
 
   return (
-    <div className="nodra-ambient flex h-dvh overflow-hidden pt-[var(--top-gap)]">
+    <div className="nodra-ambient flex h-dvh overflow-clip pt-[var(--top-gap)]">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <UpdateBanner />

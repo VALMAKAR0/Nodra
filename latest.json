@@ -1,9 +1,19 @@
 {
-  "version": "0.13.10",
-  "build": 30,
+  "version": "0.13.11",
+  "build": 31,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.10/nodra-0.13.10.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.11/nodra-0.13.11.apk",
   "history": [
+    {
+      "version": "0.13.11",
+      "date": "2026-12-14",
+      "notes": [
+        "Zeichnen: Die Werkzeugleiste lässt sich jetzt über einen Knopf in der Kopfzeile oben, links oder rechts festmachen, für mehr Platz am Blatt",
+        "Zeichnen: Die Hinweisleiste unten ist kompakter, zeigt bei Werkzeugen mit mehreren Schritten, wo man gerade ist, und hat „Abbrechen“ mit Esc-Hinweis rechts",
+        "Zeichnen: Das Menü am Blatt-Reiter und am Maßstab öffnet sauber nach oben, statt erst nach unten zu hängen und dann zu springen",
+        "Roadmap in den Einstellungen (Über) neu: alle Versionen bis V1.6 mit ihren Punkten, die aktuelle aufgeklappt"
+      ]
+    },
     {
       "version": "0.13.10",
       "date": "2026-12-14",
@@ -156,20 +166,6 @@
         "Neues Blatt fragt Format, Maßstab, Norm, Liniengruppe und Schriftfeld, „Als Standard merken“",
         "Aufgabe neben der Zeichnung, Bild zoom- und verschiebbar, Breite ziehbar",
         "Strg+C/X/V in der Mindmap"
-      ]
-    },
-    {
-      "version": "0.12.2",
-      "date": "2026-12-12",
-      "notes": [
-        "Ganzes Teil verschieben: Maße, Verbinder, Schraffur und Zeichen am Teil wandern mit",
-        "Lage per Koordinaten mit wählbarem Bezugspunkt, Punkte auf dem Blatt benannt (A, B …), Winkel 0° waagrecht, 90° oben",
-        "Kreuzungen werden geteilt (außer Maß- und Mittellinien), abschaltbar; Stück zwischen Kreuzungen löschen und stutzen",
-        "Linienart nachträglich ändern; Teile zusammenfügen und trennen",
-        "Vereinigen, Ausschneiden, Schnittmenge; Nut einfräsen",
-        "Bruchdarstellung: Lücke kürzt lange Teile, das Maß zeigt die echte Länge",
-        "Maßstab umrechnen mit Vorschau",
-        "Bearbeitungsfenster verschiebbar, Lupe einstellbar (Lage, Abstand, Stärke)"
       ]
     }
   ]

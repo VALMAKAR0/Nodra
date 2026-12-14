@@ -2,7 +2,7 @@
 
 import { OfflineStatus } from "@/components/OfflineStatus";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, FolderOpen, Network, PenLine, Plus, Ruler, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderOpen, Network, PenLine, Plus, Ruler, X } from "lucide-react";
 import { NodeSelection } from "@tiptap/pm/state";
 import { quietSelection } from "@/components/editor/beside";
 import { FindBar } from "@/components/editor/FindBar";
@@ -20,6 +20,8 @@ import { Planned } from "@/components/ui/Planned";
 import { ghostBtn } from "@/components/ui/styles";
 import { ModeBar } from "@/components/editor/ModeBar";
 import { TextEditor } from "@/components/editor/TextEditor";
+import { neighbourDay, openDay } from "@/lib/daily";
+import { todayIso } from "@/lib/report";
 import { useEditorStore } from "@/store/editor";
 import { insertSlashBelow } from "@/lib/blocks";
 import { insertDrawing } from "@/components/editor/drawingNode";
@@ -177,6 +179,41 @@ function clearNodeSelection(e: React.PointerEvent) {
   const tr = ed.state.tr.setSelection(quietSelection(ed.state, sel.to, 1));
   ed.view.dispatch(tr);
   (document.activeElement as HTMLElement | null)?.blur?.();
+}
+
+/** Auf Tagesseiten: zum vorigen oder nächsten vorhandenen Tag springen, zurück zu heute */
+function DailyNav({ page }: { page: Page }) {
+  const open = useUi((s) => s.openPage);
+  const [prev, setPrev] = useState<Page | null>(null);
+  const [next, setNext] = useState<Page | null>(null);
+  const day = page.daily!;
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([neighbourDay(page.workspace_id, day, -1), neighbourDay(page.workspace_id, day, 1)]).then(([p, n]) => {
+      if (!alive) return;
+      setPrev(p ?? null);
+      setNext(n ?? null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [page.workspace_id, day]);
+  const btn = "inline-flex h-8 items-center gap-1 rounded-full border border-line px-2.5 text-xs font-medium text-muted transition-colors hover:border-accent hover:text-text disabled:opacity-35 disabled:hover:border-line disabled:hover:text-muted [@media(pointer:coarse)]:h-10";
+  return (
+    <div data-testid="daily-nav" className="mb-3 flex flex-wrap items-center gap-2">
+      <button type="button" className={btn} disabled={!prev} aria-label="Vorheriger Tag" data-testid="day-prev" onClick={() => prev && open(prev.id, "text")}>
+        <ChevronLeft size={14} /> Vorher
+      </button>
+      <button type="button" className={btn} disabled={!next} aria-label="Nächster Tag" data-testid="day-next" onClick={() => next && open(next.id, "text")}>
+        Nachher <ChevronRight size={14} />
+      </button>
+      {day !== todayIso() && (
+        <button type="button" className={btn} data-testid="day-today" onClick={() => void openDay(page.workspace_id)}>
+          <CalendarDays size={13} /> Heute
+        </button>
+      )}
+    </div>
+  );
 }
 
 function FolderPath({ folderId }: { folderId: string | null }) {
@@ -391,6 +428,7 @@ export function EditorView() {
         >
           {/* auf dem Handy bündig mit dem Text (der hat links Platz für den Block-Griff) */}
           <div className={page.kind === "text" ? "pl-7 sm:pl-0" : undefined}>
+            {page.daily && <DailyNav page={page} />}
             <FolderPath folderId={page.folder_id ?? null} />
             <TitleInput key={page.id} id={page.id} title={page.title} />
             <TagsRow page={page} />

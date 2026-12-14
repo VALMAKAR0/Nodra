@@ -115,10 +115,10 @@ export function Shell() {
     const done = () => {
       const el = document.getElementById("nodra-splash");
       if (!el) return;
-      // Der Ablauf braucht etwa 3 Sekunden. Bei reduzierter Bewegung und in automatischen Tests kürzer, Antippen überspringt ihn.
+      // Der Ablauf braucht gut 5 Sekunden. Bei reduzierter Bewegung und in automatischen Tests kürzer, Antippen überspringt ihn.
       const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const auto = navigator.webdriver && !location.search.includes("splash");
-      const total = auto ? 0 : calm ? 700 : 3000;
+      const total = auto ? 0 : calm ? 700 : 6000;
       const hide = () => el.classList.add("is-done");
       const t = setTimeout(hide, Math.max(0, total - performance.now()));
       el.addEventListener("pointerdown", () => {

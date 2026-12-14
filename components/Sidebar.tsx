@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Archive, ArrowUpDown, ChevronsUpDown, FolderPlus, Home, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
+  Archive, ArrowUpDown, CalendarDays, ChevronsUpDown, FolderPlus, Home, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
@@ -13,6 +13,8 @@ import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Logo } from "@/components/ui/Logo";
 import { chip, iconBtn } from "@/components/ui/styles";
 import { KindIcon } from "@/components/kindIcon";
+import { openDay } from "@/lib/daily";
+import { todayIso } from "@/lib/report";
 import { PageTree } from "@/components/PageTree";
 import { TREE_SORTS, type TreeSort } from "@/lib/order";
 import { useEffect, useState } from "react";
@@ -121,6 +123,9 @@ export function Sidebar() {
         <nav className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           <button type="button" onClick={() => openFolder(null)} className={navBtn + " " + active("library")}>
             <Home size={17} /> Startseite
+          </button>
+          <button type="button" data-testid="nav-today" onClick={() => activeWs && void openDay(activeWs.id)} className={navBtn + (view === "editor" && pages?.find((p) => p.id === pageId)?.daily === todayIso() ? " !bg-accent-soft !text-accent font-medium" : "")}>
+            <CalendarDays size={17} /> Heute
           </button>
           <button type="button" onClick={() => setView("search")} className={navBtn + " " + active("search")}>
             <Search size={17} /> Suche

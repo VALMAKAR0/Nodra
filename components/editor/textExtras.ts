@@ -3,6 +3,8 @@ import { OrderedList } from "@tiptap/extension-list";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { DUE_RE, dueLabel, resolveToken } from "@/lib/tasks";
+import { todayIso } from "@/lib/report";
 
 // ——— Einrücken mit Tab (Absätze und Überschriften) ———
 
@@ -530,6 +532,43 @@ export const HeadingFold = Extension.create({
                 pos += n.nodeSize;
               }
             }
+            return DecorationSet.create(state.doc, decos);
+          },
+        },
+      }),
+    ];
+  },
+});
+
+// ——— Fälligkeit in Aufgaben („@morgen“, „@fr“, „@15.12.“) als Marke hervorheben ———
+
+export const TaskDue = Extension.create({
+  name: "taskDue",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("taskDue"),
+        props: {
+          decorations(state) {
+            const today = todayIso();
+            const decos: Decoration[] = [];
+            state.doc.descendants((node, pos) => {
+              if (node.type.name !== "taskItem") return true;
+              const done = !!node.attrs.checked;
+              node.forEach((child, off) => {
+                if (child.type.name !== "paragraph") return;
+                child.descendants((t, tp) => {
+                  if (!t.isText || !t.text) return;
+                  const m = DUE_RE.exec(t.text);
+                  if (!m) return;
+                  const due = resolveToken(m[2]!, today);
+                  if (!due) return;
+                  const start = pos + 1 + off + 1 + tp + m.index + m[1]!.length;
+                  decos.push(Decoration.inline(start, start + m[2]!.length, { class: "nodra-due" + (!done && due < today ? " is-over" : !done && due === today ? " is-today" : "") + (done ? " is-done" : ""), title: dueLabel(due, today) }));
+                });
+              });
+              return true;
+            });
             return DecorationSet.create(state.doc, decos);
           },
         },

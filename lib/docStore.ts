@@ -1,5 +1,6 @@
 import * as Y from "yjs";
-import { db, type Version } from "@/lib/db";
+import { db, type TaskRef, type Version } from "@/lib/db";
+import { withDue } from "@/lib/tasks";
 
 const stashKey = (id: string) => `nodra-stash:${id}`;
 
@@ -49,7 +50,7 @@ export async function loadDoc(pageId: string) {
   return { ydoc, hasStored: !!stored || !!stash };
 }
 
-export type DocIndex = { text: string; links: string[]; htags: string[] };
+export type DocIndex = { text: string; links: string[]; htags: string[]; tasks?: TaskRef[] };
 
 export async function saveDoc(pageId: string, ydoc: Y.Doc, preview: string, index?: DocIndex) {
   const t = Date.now();
@@ -62,6 +63,7 @@ export async function saveDoc(pageId: string, ydoc: Y.Doc, preview: string, inde
         page.text = index.text;
         page.links = index.links;
         page.htags = index.htags;
+        if (index.tasks) page.tasks = withDue(index.tasks, page.tasks);
         delete page.seedDoc;
       }
       delete page.seed;

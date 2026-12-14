@@ -27,15 +27,15 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Plattenverschnitt-Planer (erledigt, 0.15.0):** Ansicht „Platten“: Teile werden auf Platten verteilt (Streifenverfahren, Faser beachtet), mit Skizze, Ausnutzung, Sägeschnitt und Rand. Ein Vorschlag, kein Optimum.
 - **Kantenliste (erledigt, 0.15.0):** Ansicht „Kanten“: Anleimer und ABS je Teil, in Metern gesamt, mit CSV.
 
-## V0.16 — Berichtsheft und Tagesnotizen (in Arbeit)
+## V0.16 — Berichtsheft und Tagesnotizen (fertig)
 - **Berichtsheft-Seite (erledigt, 0.16.0):** Jeder Tag hat einen Eintrag: Datum, Tätigkeit, Stunden, Ort (Betrieb, Schule, überbetrieblich).
 - **Wochenansicht und Abgabe (erledigt, 0.16.0):** Eine Woche besteht aus ihren Tagen und wird wöchentlich abgegeben. Status offen, fertig oder abgegeben; fehlende Tage sind markiert.
 - **Erinnerungen (erledigt, 0.16.0):** Hinweis oben ab 15 Uhr, wenn heute noch nichts steht, und wenn eine Woche nicht abgegeben ist. Als Banner in der App, ohne Benachrichtigung von außen.
 - **Wochenbericht-Assistent (erledigt, 0.16.0):** Aus den Stichworten der Tage formuliert die KI einen Entwurf, du bestätigst.
 - **Export (erledigt, 0.16.0):** Wochenblatt als PDF: Tage, Ort, Stunden, Tätigkeit, Wochenbericht, Unterschriftenzeilen.
-- **Tagesnotizen und Aufgaben:** Eine Tagesseite pro Tag, Aufgaben mit Fälligkeit, gesammelt auf der Startseite.
+- **Tagesnotizen und Aufgaben (erledigt, 0.16.3):** „Heute“ öffnet oder legt die Tagesseite an (Ordner Tagesnotizen, mit Aufgaben und Notizen). Fälligkeit mit „@heute“, „@morgen“, „@fr“ oder „@15.12.“ im Text; alle Aufgaben stehen gesammelt auf der Startseite und lassen sich dort abhaken.
 
-## V0.17 — Tabellen (geplant)
+## V0.17 — Tabellen (in Arbeit)
 - **Schöneres Aussehen:** Kopfzeile, Zebra-Streifen, feine Linien, Rundungen und Abstände passend zur Farbwelt.
 - **Zellen gestalten:** Zellfarben, Ausrichtung, Spaltenbreite ziehen, Zeilen und Spalten verschieben.
 - **Zahlen und Formeln:** Zahlen rechtsbündig, Summe, Mittelwert, einfache Formeln.

@@ -14,6 +14,9 @@ export type Workspace = Base & { name: string; order: number };
 
 export type Folder = Base & { workspace_id: string; parent_id: string | null; name: string; order?: number };
 
+/** Aufgabe aus einer Checkliste (i = Reihenfolge im Text, raw = Text mit @-Fälligkeit, due = aufgelöstes Datum) */
+export type TaskRef = { i: number; raw: string; done: boolean; due?: string };
+
 export type Page = Base & {
   workspace_id: string;
   title: string;
@@ -29,6 +32,10 @@ export type Page = Base & {
   htags?: string[];
   links?: string[];
   text?: string;
+  /** Aufgaben (Checklisten) der Seite, für die Sammlung auf der Startseite */
+  tasks?: TaskRef[];
+  /** Tagesseite: Datum „JJJJ-MM-TT“ */
+  daily?: string;
   archived_at?: number | null;
   /** Blattvorlage der Textseite */
   sheet?: { bg?: "blank" | "lines" | "grid" | "dots"; paged?: boolean };

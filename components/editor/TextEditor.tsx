@@ -11,12 +11,13 @@ import { loadDoc, saveDoc, stashDoc } from "@/lib/docStore";
 import { insertFiles } from "@/lib/insertFiles";
 import { mindText, parseMind } from "@/lib/mind/types";
 import { PageLinkSuggest, hashtagsOf, linksOf } from "@/components/editor/links";
+import { tasksFromY } from "@/lib/tasks";
 import { contentExtensions } from "@/components/editor/contentExtensions";
 import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
 import { SlashCommand } from "@/components/editor/slash";
 import { BesideClick } from "@/components/editor/beside";
-import { CustomKeys, FindInPage, HeadingFold, MarkerShortcuts } from "@/components/editor/textExtras";
+import { CustomKeys, FindInPage, HeadingFold, MarkerShortcuts, TaskDue } from "@/components/editor/textExtras";
 import { useFree, useFreeKeys } from "@/components/free/store";
 import { welcomeDoc } from "@/lib/welcome";
 import type { JSONContent } from "@tiptap/react";
@@ -43,6 +44,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       BesideClick,
       FindInPage,
       HeadingFold,
+      TaskDue,
       MarkerShortcuts,
       CustomKeys,
       PageLinkSuggest.configure({ pageId: page.id }),
@@ -102,7 +104,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       });
       text = found;
     }
-    await saveDoc(page.id, ydoc, text, ed ? { text: full.slice(0, 50000), links: linksOf(ed.state.doc), htags: hashtagsOf(full) } : undefined);
+    await saveDoc(page.id, ydoc, text, ed ? { text: full.slice(0, 50000), links: linksOf(ed.state.doc), htags: hashtagsOf(full), tasks: tasksFromY(ydoc) } : undefined);
     if (!dirty.current) setSaving(false);
   }, [page.id, ydoc, setSaving]);
 

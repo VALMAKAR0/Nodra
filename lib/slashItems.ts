@@ -91,6 +91,9 @@ function snippetItems(): SlashItem[] {
   const built: SlashItem[] = [
     { id: "sn-datum", title: "Datum", hint: "Heutiges Datum, zum Beispiel Montag, 14.12.2026", keywords: "datum heute tag baustein", icon: CalendarDays, group: "Bausteine", run: (e) => e.chain().focus().insertContent(snippetContent("{wochentag}, {datum}") as string).run() },
     { id: "sn-uhrzeit", title: "Uhrzeit", hint: "Aktuelle Uhrzeit", keywords: "uhrzeit zeit jetzt baustein", icon: Clock, group: "Bausteine", run: (e) => e.chain().focus().insertContent(snippetContent("{uhrzeit}") as string).run() },
+    { id: "sn-due-heute", title: "Fällig heute", hint: "@heute hinter eine Aufgabe setzen", keywords: "fällig faellig heute aufgabe frist termin baustein", icon: CalendarDays, group: "Bausteine", run: (e) => e.chain().focus().insertContent("@heute ").run() },
+    { id: "sn-due-morgen", title: "Fällig morgen", hint: "@morgen hinter eine Aufgabe setzen", keywords: "fällig faellig morgen aufgabe frist termin baustein", icon: CalendarDays, group: "Bausteine", run: (e) => e.chain().focus().insertContent("@morgen ").run() },
+    { id: "sn-due-datum", title: "Fällig am …", hint: "@ tippen, dann Tag (fr) oder Datum (15.12.)", keywords: "fällig faellig datum aufgabe frist termin wochentag baustein", icon: CalendarDays, group: "Bausteine", run: (e) => e.chain().focus().insertContent("@").run() },
     { id: "sn-tag", title: "Tagesvorlage", hint: "Aufgaben und Notizen für den Tag", keywords: "tagesvorlage tag aufgaben notizen heute baustein", icon: ClipboardList, group: "Bausteine", run: (e) => e.chain().focus().insertContent(dailyContent()).run() },
     { id: "sn-material", title: "Materialliste", hint: "Tabelle mit Menge, Bezeichnung und Maß", keywords: "material liste tabelle holz baustein", icon: Table, group: "Bausteine", run: (e) => e.chain().focus().insertContent(materialTable()).run() },
   ];

@@ -1,5 +1,6 @@
 import * as Y from "yjs";
 import { db } from "@/lib/db";
+import { tasksFromY, withDue } from "@/lib/tasks";
 import { hashtagsOf } from "@/components/editor/links";
 
 const BLOCKS = new Set(["paragraph", "heading", "listItem", "taskItem", "blockquote", "codeBlock", "tableCell", "tableHeader", "detailsSummary"]);
@@ -25,17 +26,22 @@ export function indexOf(update: Uint8Array) {
   Y.applyUpdate(y, update);
   const out = { text: [] as string[], links: new Set<string>() };
   walk(y.getXmlFragment("default"), out);
+  const tasks = tasksFromY(y);
   y.destroy();
   const text = out.text.join("").replace(/[ \t]+/g, " ").replace(/\n{2,}/g, "\n").trim();
-  return { text: text.slice(0, 50000), links: [...out.links], htags: hashtagsOf(text) };
+  return { text: text.slice(0, 50000), links: [...out.links], htags: hashtagsOf(text), tasks };
 }
 
 // Seiten aus älteren Versionen haben noch keinen Suchtext, den holen wir einmal nach
 export async function backfillIndex() {
-  const todo = (await db.pages.toArray()).filter((p) => p.kind === "text" && p.text === undefined);
+  const todo = (await db.pages.toArray()).filter((p) => p.kind === "text" && (p.text === undefined || p.tasks === undefined));
   for (const p of todo) {
     const d = await db.docs.get(p.id);
-    const idx = d ? indexOf(d.update) : { text: "", links: [], htags: [] };
-    await db.pages.update(p.id, idx);
+    if (!d) {
+      await db.pages.update(p.id, p.text === undefined ? { text: "", links: [], htags: [], tasks: [] } : { tasks: [] });
+      continue;
+    }
+    const idx = indexOf(d.update);
+    await db.pages.update(p.id, { ...idx, tasks: withDue(idx.tasks, p.tasks) });
   }
 }

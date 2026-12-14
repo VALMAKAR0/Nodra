@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.16.3",
+    "date": "2026-12-14",
+    "notes": [
+      "Tagesnotizen: „Heute“ in der Seitenleiste (oder in der Suche) öffnet die Seite des Tages, legt sie beim ersten Mal an (Ordner „Tagesnotizen“, mit Aufgaben und Notizen) und findet sie danach wieder. Auf Tagesseiten springst du mit „Vorher“ und „Nachher“ zu den anderen Tagen",
+      "Aufgaben: Alle Checklisten-Punkte aus allen Seiten stehen auf der Startseite, mit Filter „Fällig“, „Alle offen“ und „Erledigt“. Abhaken geht direkt dort und ändert die Seite",
+      "Fälligkeit schreibst du hinter den Punkt: „@heute“, „@morgen“, „@fr“ oder „@15.12.“. Sie wird im Text als Marke hervorgehoben, überfällige Punkte sind rot, dazu zählt oben „n überfällig“. Nach „/“ gibt es dafür die Bausteine „Fällig heute“, „Fällig morgen“ und „Fällig am …“",
+      "Ladebildschirm: das Logo ist größer und alles läuft deutlich langsamer. Erst fächern die Karten auf, dann zeichnen sich die Verbindungen, danach tauchen die Punkte nacheinander auf und der Kern zündet. Vorher hatten die Punkte ihre Wartezeit ignoriert und waren sofort da"
+    ]
+  },
+  {
     "version": "0.16.2",
     "date": "2026-12-14",
     "notes": [

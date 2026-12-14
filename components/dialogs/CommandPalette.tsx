@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, Download, FilePlus2, FileUp, FolderPlus, Hash, ListTree, Maximize2, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, CalendarDays, Download, FilePlus2, FileUp, FolderPlus, Hash, ListTree, Maximize2, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
 import { searchPages } from "@/components/views/SearchView";
+import { openDay } from "@/lib/daily";
 import { newPageAndOpen } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
@@ -37,6 +38,7 @@ export function CommandPalette() {
     void newPageAndOpen(active.id, "text", title);
   };
   const all: Command[] = [
+    { label: "Heute (Tagesnotiz mit Aufgaben)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void openDay(active.id); } } },
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },
     { label: "Tags verwalten", icon: Hash, run: () => setDialog("tags") },

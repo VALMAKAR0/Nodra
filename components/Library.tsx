@@ -18,6 +18,7 @@ import { promptInstall, usePwa } from "@/lib/pwa";
 import { useUi } from "@/store/ui";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { chip, iconBtn, primaryBtn } from "@/components/ui/styles";
+import { TasksCard } from "@/components/TasksCard";
 import { PageThumb } from "@/components/PageThumb";
 import { KindIcon } from "@/components/kindIcon";
 import { thumbKind, usePageMenu } from "@/components/pageMenu";
@@ -399,6 +400,8 @@ export function Library() {
             </button>
           </div>
         )}
+
+        {!fid && !tag && !picking && <TasksCard />}
 
         {showRecent && !picking && (
           <section className="mt-8">

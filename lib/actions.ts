@@ -85,7 +85,7 @@ async function nextOrder(workspaceId: string) {
   return list.reduce((m, p) => Math.max(m, p.order), 0) + 1;
 }
 
-export async function createPage(workspaceId: string, title = "Neue Seite", kind: PageKind = "text", folderId: string | null = null) {
+export async function createPage(workspaceId: string, title = "Neue Seite", kind: PageKind = "text", folderId: string | null = null, extra: Partial<Page> = {}) {
   const t = now();
   const page: Page = {
     id: uid(),
@@ -98,6 +98,7 @@ export async function createPage(workspaceId: string, title = "Neue Seite", kind
     created_at: t,
     updated_at: t,
     deleted_at: null,
+    ...extra,
   };
   await db.pages.add(page);
   return page;

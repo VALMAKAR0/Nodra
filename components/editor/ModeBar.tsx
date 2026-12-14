@@ -32,6 +32,19 @@ import { IndentDecrease, IndentIncrease, ListTree, TableOfContents, TextSearch }
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { SHEET_BGS, setPageSheet, sheetOf } from "@/lib/sheetStyle";
+import {
+  BG_KEYS, TABLE_TEMPLATES, filterOf, insertSum, insertTemplate, moveColumn, moveRow, setAlign, setBg, setColWidth, setFilter, setZebra,
+  sortColumn, tableState, type Bg,
+} from "@/components/editor/tableExtras";
+import { ArrowDownAZ, ArrowUpAZ, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Filter, PaintBucket, StretchHorizontal } from "lucide-react";
+
+const BG_LABEL: Record<Bg, { label: string; color: string }> = {
+  gelb: { label: "Gelb", color: "#fde68a" },
+  gruen: { label: "Grün", color: "#bbf7d0" },
+  blau: { label: "Blau", color: "#bfdbfe" },
+  rot: { label: "Rot", color: "#fecaca" },
+  grau: { label: "Grau", color: "#e5e7eb" },
+};
 
 function Group({ label, children, anchor }: { label: string; children: ReactNode; anchor?: string }) {
   return (
@@ -132,6 +145,7 @@ function Schreiben() {
             quote: e.isActive("blockquote"),
             codeBlock: e.isActive("codeBlock"),
             table: e.isActive("table"),
+            tbl: tableState(e),
             image: e.isActive("image"),
             drawing: e.isActive("drawing"),
             imgW: Number(e.getAttributes("image").width ?? 100),
@@ -220,6 +234,23 @@ function Schreiben() {
     })),
     ...(st?.callout ? [{ divider: true } as MenuItem, { label: "Callout entfernen", icon: Eraser, onSelect: () => run()?.lift("callout").run() } as MenuItem] : []),
   ];
+  const tbl = st?.tbl ?? null;
+  const tableItems: MenuItem[] = TABLE_TEMPLATES.map((t) => ({
+    label: t.title,
+    onSelect: () => editor && insertTemplate(editor, t.id),
+  }));
+  const bgItems: MenuItem[] = [
+    ...BG_KEYS.map((k) => ({ label: BG_LABEL[k].label, swatch: BG_LABEL[k].color, checked: tbl?.bg === k, onSelect: () => editor && setBg(editor, k) })),
+    { divider: true } as MenuItem,
+    { label: "Ohne Farbe", icon: Eraser, onSelect: () => editor && setBg(editor, null) },
+  ];
+  const widthItems: MenuItem[] = [
+    { label: "Schmal", onSelect: () => editor && setColWidth(editor, 80) },
+    { label: "Normal", onSelect: () => editor && setColWidth(editor, 140) },
+    { label: "Breit", onSelect: () => editor && setColWidth(editor, 240) },
+    { divider: true } as MenuItem,
+    { label: "Automatisch", onSelect: () => editor && setColWidth(editor, null) },
+  ];
   const menuCls = (active?: boolean) =>
     "flex h-9 items-center gap-1 rounded-md px-1.5 transition-colors [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-center " +
     (active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text");
@@ -271,6 +302,7 @@ function Schreiben() {
           disabled={off || !!st?.table}
           onClick={() => run()?.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
         />
+        <Menu label="Tabellen-Vorlage" keepFocus width={220} items={tableItems} className={menuCls(false)} trigger={<ChevronDown size={14} />} />
         <Btn icon={Sigma} label="Formel" disabled={off} onClick={openFormula} />
         <Btn icon={Quote} label="Zitat" disabled={off} active={st?.quote} onClick={() => run()?.toggleBlockquote().run()} />
         <Menu label="Callout" keepFocus width={210} items={calloutItems} className={menuCls(st?.callout)} trigger={<Info size={17} />} />
@@ -285,13 +317,46 @@ function Schreiben() {
         <Btn icon={TableOfContents} label="Inhaltsverzeichnis" disabled={off} onClick={() => run()?.insertContent({ type: "toc" }).run()} />
         <Btn icon={SquareCode} label="Codeblock" disabled={off} active={st?.codeBlock} onClick={() => run()?.toggleCodeBlock().run()} />
       </Group>
-      {st?.table && (
+      {st?.table && tbl && (
         <Group label="Tabelle" anchor="table">
           <Btn icon={Rows3} text="Zeile +" label="Zeile darunter einfügen" onClick={() => run()?.addRowAfter().run()} />
           <Btn icon={Columns3} text="Spalte +" label="Spalte rechts einfügen" onClick={() => run()?.addColumnAfter().run()} />
           <Btn icon={Rows3} text="Zeile ×" label="Zeile löschen" onClick={() => run()?.deleteRow().run()} />
           <Btn icon={Columns3} text="Spalte ×" label="Spalte löschen" onClick={() => run()?.deleteColumn().run()} />
           <Btn icon={Trash2} text="Tabelle ×" label="Tabelle löschen" onClick={() => run()?.deleteTable().run()} />
+        </Group>
+      )}
+      {st?.table && tbl && (
+        <Group label="Zellen" anchor="table-cells">
+          <Btn icon={AlignLeft} label="Linksbündig" active={tbl.align === "left"} onClick={() => editor && setAlign(editor, tbl.align === "left" ? null : "left")} />
+          <Btn icon={AlignCenter} label="Zentriert" active={tbl.align === "center"} onClick={() => editor && setAlign(editor, tbl.align === "center" ? null : "center")} />
+          <Btn icon={AlignRight} label="Rechtsbündig" active={tbl.align === "right"} onClick={() => editor && setAlign(editor, tbl.align === "right" ? null : "right")} />
+          <Menu label="Zellfarbe" keepFocus width={180} items={bgItems} className={menuCls(!!tbl.bg)} trigger={<PaintBucket size={17} />} />
+          <Menu label="Spaltenbreite" keepFocus width={170} items={widthItems} className={menuCls(false)} trigger={<StretchHorizontal size={17} />} />
+          <Btn icon={Rows3} text="Streifen" label="Zeilen abwechselnd einfärben" active={tbl.zebra} onClick={() => editor && setZebra(editor, !tbl.zebra)} />
+        </Group>
+      )}
+      {st?.table && tbl && (
+        <Group label="Ordnen" anchor="table-order">
+          <Btn icon={ArrowUp} label="Zeile nach oben" disabled={!tbl.canSort || tbl.row <= 1} onClick={() => editor && moveRow(editor, -1)} />
+          <Btn icon={ArrowDown} label="Zeile nach unten" disabled={!tbl.canSort || tbl.row >= tbl.rows - 1} onClick={() => editor && moveRow(editor, 1)} />
+          <Btn icon={ArrowLeft} label="Spalte nach links" disabled={!tbl.canSort || tbl.col <= 0} onClick={() => editor && moveColumn(editor, -1)} />
+          <Btn icon={ArrowRight} label="Spalte nach rechts" disabled={!tbl.canSort || tbl.col >= tbl.cols - 1} onClick={() => editor && moveColumn(editor, 1)} />
+          <Btn icon={ArrowUpAZ} label="Spalte aufsteigend sortieren" disabled={!tbl.canSort} onClick={() => editor && sortColumn(editor, "asc")} />
+          <Btn icon={ArrowDownAZ} label="Spalte absteigend sortieren" disabled={!tbl.canSort} onClick={() => editor && sortColumn(editor, "desc")} />
+          <label className="flex h-9 items-center gap-1 rounded-md px-1.5 text-muted [@media(pointer:coarse)]:h-11">
+            <Filter size={15} />
+            <input
+              data-testid="table-filter"
+              aria-label="Zeilen filtern"
+              placeholder="Filter"
+              value={tbl.filter}
+              onChange={(e) => editor && setFilter(editor, e.target.value)}
+              className="h-7 w-20 rounded border border-line bg-surface px-1.5 text-xs text-text outline-none focus:border-accent"
+            />
+          </label>
+          <Btn icon={Sigma} text="Σ Summe" label="Summe unter die Spalte setzen" onClick={() => editor && insertSum(editor)} />
+          {tbl.stats && <span data-testid="table-stats" className="max-w-[16rem] truncate px-2 text-[11px] text-muted" title={tbl.stats.text}>{tbl.stats.where}: {tbl.stats.text}</span>}
         </Group>
       )}
       {st?.drawing && (

@@ -11,6 +11,7 @@ import { insertMindmap } from "@/components/editor/mindmapNode";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
+import { TABLE_TEMPLATES, insertTemplate } from "@/components/editor/tableExtras";
 import { dailyContent, loadSnippets, materialTable, snippetContent } from "@/lib/snippets";
 
 export type SlashItem = {
@@ -83,6 +84,9 @@ export const slashItems: SlashItem[] = [
   },
   { id: "freehand", title: "Freihand-Fläche", hint: "Mit Stift, Finger oder Maus zeichnen", keywords: "freihand stift zeichnen skizze handschrift", icon: PenLine, group: "Einfügen", run: (e) => insertFreehand(e) },
   { id: "mindmap", title: "Mindmap", hint: "Knoten mit Seiten verlinken", keywords: "mindmap karte knoten ideen", icon: Network, group: "Einfügen", run: (e) => insertMindmap(e) },
+  ...TABLE_TEMPLATES.filter((t) => t.id !== "leer").map<SlashItem>((t) => ({
+    id: "table-" + t.id, title: "Tabelle: " + t.title, hint: t.hint, keywords: "tabelle vorlage raster " + t.title.toLowerCase(), icon: Table, group: "Einfügen", run: (e) => insertTemplate(e, t.id),
+  })),
   { id: "drawing", title: "Zeichenblatt", hint: "Technische Zeichnung mit Maßstab", keywords: "zeichnung zeichenblatt technisch cad bemaßung", icon: Ruler, group: "Einfügen", run: (e) => insertDrawing(e) },
 ];
 

@@ -82,7 +82,8 @@ async function node(n: TNode, c: Ctx): Promise<string> {
       const t = n.type === "tableHeader" ? "th" : "td";
       const cs = Number(n.attrs.colspan) > 1 ? ` colspan="${n.attrs.colspan}"` : "";
       const rs = Number(n.attrs.rowspan) > 1 ? ` rowspan="${n.attrs.rowspan}"` : "";
-      return `<${t}${cs}${rs}>${await k()}</${t}>`;
+      const st = [n.attrs.align ? `text-align:${n.attrs.align}` : "", n.attrs.bg ? `background:${BG[String(n.attrs.bg)] ?? ""}` : ""].filter(Boolean).join(";");
+      return `<${t}${cs}${rs}${st ? ` style="${st}"` : ""}>${await k()}</${t}>`;
     }
     case "image": {
       const img = n.attrs.att ? await attachmentImage(String(n.attrs.att)) : null;
@@ -139,6 +140,8 @@ figure{margin:1em 0}figure img,figure svg{display:block;max-width:100%;height:au
 .math{text-align:center;margin:1em 0}.pagelink{color:#6d28d9;font-weight:500}mark{background:#fef08a}
 details{border:1px solid #e4e4ec;border-radius:8px;padding:.4em 1em;margin:1em 0}summary{font-weight:600;cursor:pointer}
 .tags{color:#6b6b78;font-size:.9em;margin:-.4em 0 1.4em}.file{color:#444}`;
+
+const BG: Record<string, string> = { gelb: "#fdf3c4", gruen: "#d8f2df", blau: "#d9e6fb", rot: "#f9d9dc", grau: "#e6e6ea" };
 
 export async function toHtml(tree: TNode[], c: Ctx, tags: string[] = []): Promise<string> {
   const body = await kids(tree, c);

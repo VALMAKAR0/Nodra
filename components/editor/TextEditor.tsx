@@ -12,6 +12,7 @@ import { insertFiles } from "@/lib/insertFiles";
 import { mindText, parseMind } from "@/lib/mind/types";
 import { PageLinkSuggest, hashtagsOf, linksOf } from "@/components/editor/links";
 import { tasksFromY } from "@/lib/tasks";
+import { TableView } from "@/components/editor/tableExtras";
 import { contentExtensions } from "@/components/editor/contentExtensions";
 import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
@@ -45,6 +46,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       FindInPage,
       HeadingFold,
       TaskDue,
+      TableView,
       MarkerShortcuts,
       CustomKeys,
       PageLinkSuggest.configure({ pageId: page.id }),

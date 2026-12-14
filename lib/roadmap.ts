@@ -68,20 +68,20 @@ export const roadmap: RoadmapStep[] = [
   {
     version: "V0.17",
     name: "Tabellen",
-    state: "jetzt",
+    state: "fertig",
     items: [
-      i("Schöneres Aussehen", "Kopfzeile, Zebra-Streifen, feine Linien, Rundungen und Abstände passend zur Farbwelt."),
-      i("Zellen gestalten", "Zellfarben, Ausrichtung, Spaltenbreite ziehen, Zeilen und Spalten verschieben."),
-      i("Zahlen und Formeln", "Zahlen rechtsbündig, Summe, Mittelwert, einfache Formeln."),
-      i("Sortieren und Filtern", "Nach Spalte sortieren, Zeilen ausblenden."),
-      i("Tabellen-Vorlagen", "Fertige Tabellen, etwa Zeitplan, Materialliste, Notenübersicht."),
-      i("Am Handy lesbar", "Breite Tabellen scrollen sauber, mit festgehaltener erster Spalte."),
+      i("Schöneres Aussehen (erledigt, 0.17.0)", "Kopfzeile, Zebra-Streifen, feine Linien, Rundungen und Abstände passend zur Farbwelt."),
+      i("Zellen gestalten (erledigt, 0.17.0)", "Zellfarben, Ausrichtung, Spaltenbreite ziehen, Zeilen und Spalten verschieben."),
+      i("Zahlen und Formeln (erledigt, 0.17.0)", "Zahlen rechtsbündig, Summe, Mittelwert, einfache Formeln."),
+      i("Sortieren und Filtern (erledigt, 0.17.0)", "Nach Spalte sortieren, Zeilen ausblenden."),
+      i("Tabellen-Vorlagen (erledigt, 0.17.0)", "Fertige Tabellen, etwa Zeitplan, Materialliste, Notenübersicht."),
+      i("Am Handy lesbar (erledigt, 0.17.0)", "Breite Tabellen scrollen sauber, mit festgehaltener erster Spalte."),
     ],
   },
   {
     version: "V0.18",
     name: "Handy",
-    state: "geplant",
+    state: "jetzt",
     items: [
       i("Handy-Ansicht", "Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt."),
       i("Schnellnotiz", "Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb."),

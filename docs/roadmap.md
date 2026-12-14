@@ -35,15 +35,15 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Export (erledigt, 0.16.0):** Wochenblatt als PDF: Tage, Ort, Stunden, Tätigkeit, Wochenbericht, Unterschriftenzeilen.
 - **Tagesnotizen und Aufgaben (erledigt, 0.16.3):** „Heute“ öffnet oder legt die Tagesseite an (Ordner Tagesnotizen, mit Aufgaben und Notizen). Fälligkeit mit „@heute“, „@morgen“, „@fr“ oder „@15.12.“ im Text; alle Aufgaben stehen gesammelt auf der Startseite und lassen sich dort abhaken.
 
-## V0.17 — Tabellen (in Arbeit)
-- **Schöneres Aussehen:** Kopfzeile, Zebra-Streifen, feine Linien, Rundungen und Abstände passend zur Farbwelt.
-- **Zellen gestalten:** Zellfarben, Ausrichtung, Spaltenbreite ziehen, Zeilen und Spalten verschieben.
-- **Zahlen und Formeln:** Zahlen rechtsbündig, Summe, Mittelwert, einfache Formeln.
-- **Sortieren und Filtern:** Nach Spalte sortieren, Zeilen ausblenden.
-- **Tabellen-Vorlagen:** Fertige Tabellen, etwa Zeitplan, Materialliste, Notenübersicht.
-- **Am Handy lesbar:** Breite Tabellen scrollen sauber, mit festgehaltener erster Spalte.
+## V0.17 — Tabellen (fertig)
+- **Schöneres Aussehen (erledigt, 0.17.0):** Kopfzeile, Zebra-Streifen, feine Linien, Rundungen und Abstände passend zur Farbwelt.
+- **Zellen gestalten (erledigt, 0.17.0):** Zellfarben, Ausrichtung, Spaltenbreite ziehen, Zeilen und Spalten verschieben.
+- **Zahlen und Formeln (erledigt, 0.17.0):** Zahlen rechtsbündig, Summe, Mittelwert, einfache Formeln.
+- **Sortieren und Filtern (erledigt, 0.17.0):** Nach Spalte sortieren, Zeilen ausblenden.
+- **Tabellen-Vorlagen (erledigt, 0.17.0):** Fertige Tabellen, etwa Zeitplan, Materialliste, Notenübersicht.
+- **Am Handy lesbar (erledigt, 0.17.0):** Breite Tabellen scrollen sauber, mit festgehaltener erster Spalte.
 
-## V0.18 — Handy (geplant)
+## V0.18 — Handy (in Arbeit)
 - **Handy-Ansicht:** Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt.
 - **Schnellnotiz:** Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb.
 - **Mitschreib-Ansicht:** Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen.

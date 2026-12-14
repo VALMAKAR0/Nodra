@@ -9,6 +9,7 @@ type C = Record<string, unknown>;
 export type PdfOpts = { title: boolean; pages: boolean; toc: boolean };
 
 const ACCENT = "#6d28d9";
+const PDF_BG: Record<string, string> = { gelb: "#fdf3c4", gruen: "#d8f2df", blau: "#d9e6fb", rot: "#f9d9dc", grau: "#e6e6ea" };
 const CALLOUT: Record<string, [string, string]> = { info: ["#eff6ff", "#2563eb"], tip: ["#f0fdf4", "#16a34a"], warn: ["#fffbeb", "#d97706"], danger: ["#fef2f2", "#dc2626"] };
 const W = 515; // A4 Breite minus Ränder (40 pt)
 const MM = 72 / 25.4;
@@ -117,7 +118,8 @@ async function block(n: TNode, c: Ctx, width: number): Promise<C | C[] | null> {
         const row: C[] = [];
         for (const cell of r.content) {
           const cs = Number(cell.attrs.colspan) || 1;
-          row.push({ stack: await blocks(cell.content, c, width / Math.max(1, r.content.length)), ...(cell.type === "tableHeader" ? { bold: true, fillColor: "#f0f0f5" } : {}), ...(cs > 1 ? { colSpan: cs } : {}) });
+          const fill = cell.attrs.bg ? PDF_BG[String(cell.attrs.bg)] : undefined;
+          row.push({ stack: await blocks(cell.content, c, width / Math.max(1, r.content.length)), ...(cell.type === "tableHeader" ? { bold: true, fillColor: "#f0f0f5" } : {}), ...(fill ? { fillColor: fill } : {}), ...(cell.attrs.align ? { alignment: String(cell.attrs.align) } : {}), ...(cs > 1 ? { colSpan: cs } : {}) });
           for (let i = 1; i < cs; i++) row.push({});
         }
         cols = Math.max(cols, row.length);

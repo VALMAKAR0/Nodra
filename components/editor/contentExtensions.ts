@@ -2,7 +2,8 @@ import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
 import { Color, TextStyle } from "@tiptap/extension-text-style";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { TableRow } from "@tiptap/extension-table";
+import { StyledCell, StyledHeader, StyledTable } from "@/components/editor/tableExtras";
 import { Details, DetailsContent, DetailsSummary } from "@tiptap/extension-details";
 import { AttachedImage, Callout, FileAttachment, mathExtensions } from "@/components/editor/extensions";
 import { DrawingNode } from "@/components/editor/drawingNode";
@@ -24,10 +25,10 @@ export const contentExtensions = () => [
   Color,
   TaskList,
   TaskItem.configure({ nested: true }),
-  Table.configure({ resizable: false }),
+  StyledTable.configure({ resizable: true, cellMinWidth: 60 }),
   TableRow,
-  TableHeader,
-  TableCell,
+  StyledHeader,
+  StyledCell,
   AttachedImage,
   FileAttachment,
   Callout,

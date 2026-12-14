@@ -4,10 +4,11 @@ import { pages, parseBook } from "@/lib/draw/types";
 import { collectHeads, toHtml, type Ctx } from "./html";
 import { toMarkdown, toText } from "./md";
 import type { PdfOpts } from "./pdf";
+import { resolveFormulas } from "./tableFormulas";
 import { pageTree } from "./tree";
 
 export async function exportPage(page: Page, format: "pdf" | "md" | "txt" | "html", opts: PdfOpts & { scale?: boolean }): Promise<{ blob: Blob; ext: string }> {
-  const tree = await pageTree(page);
+  const tree = resolveFormulas(await pageTree(page));
   const titles = new Map((await db.pages.toArray()).map((p) => [p.id, p.title]));
   const c: Ctx = { titleOf: (id?: string) => (id ? (titles.get(id) ?? "") : ""), title: page.title || "Ohne Titel", heads: collectHeads(tree) };
   const tags = page.tags ?? [];

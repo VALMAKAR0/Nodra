@@ -1,9 +1,17 @@
 {
-  "version": "0.13.11",
-  "build": 31,
+  "version": "0.13.12",
+  "build": 32,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.11/nodra-0.13.11.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.12/nodra-0.13.12.apk",
   "history": [
+    {
+      "version": "0.13.12",
+      "date": "2026-12-14",
+      "notes": [
+        "Für Entwickler: automatische Tests (Start, Einstellungen, Roadmap, Zeichnen) liegen jetzt im Projekt und laufen bei jedem Push auf GitHub",
+        "In der App ändert sich nichts"
+      ]
+    },
     {
       "version": "0.13.11",
       "date": "2026-12-14",
@@ -154,18 +162,6 @@
         "Faserzeichen: drei Striche mit längerem mittlerem, dazu Kreuz und Pfeil; Stab- und Stäbchensperrholz mit einfachem Pfeil",
         "Beschläge vereinfacht: Topfscharnier aufliegend und eingeschlagen, Knopf, Bügelgriff, Griffleiste, Schloss",
         "Detail-Kennzeichnung: Kreis mit Buchstabe, vergrößerte Kopie daneben als „Einzelheit Z“"
-      ]
-    },
-    {
-      "version": "0.12.3",
-      "date": "2026-12-12",
-      "notes": [
-        "Werkzeugleisten links oder rechts andocken, mehr Höhe für das Blatt",
-        "Kategorie wechseln wählt ihr erstes Werkzeug",
-        "Schriftfeld wie in der Berufsschule mit zwei Zeilen, oder nach ISO 7200",
-        "Neues Blatt fragt Format, Maßstab, Norm, Liniengruppe und Schriftfeld, „Als Standard merken“",
-        "Aufgabe neben der Zeichnung, Bild zoom- und verschiebbar, Breite ziehbar",
-        "Strg+C/X/V in der Mindmap"
       ]
     }
   ]

@@ -1,9 +1,19 @@
 {
-  "version": "0.18.2",
-  "build": 49,
+  "version": "1.0.0",
+  "build": 50,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.18.2/nodra-0.18.2.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.0/nodra-1.0.0.apk",
   "history": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-14",
+      "notes": [
+        "Nodra 1.0: Sync zwischen deinen Geräten. Unter Einstellungen → Daten & Sync meldest du dich mit deiner E-Mail-Adresse an (du bekommst einen Code per Mail), legst eine Passphrase fest und bekommst einen Wiederherstellungsschlüssel. Danach laufen Seiten, Ordner, Workspaces, Zeichnungen, Anhänge und das Berichtsheft zwischen Handy, Tablet und Browser zusammen",
+        "Ende-zu-Ende verschlüsselt: Alles wird auf dem Gerät mit deiner Passphrase verschlüsselt, bevor es den Server erreicht. Der Server sieht nur Art, Kennung und Zeitpunkt, nie Titel, Text oder Bilder. Ohne Passphrase und ohne Wiederherstellungsschlüssel sind die Daten in der Cloud nicht lesbar – bewahre den Schlüssel gut auf",
+        "Texte aus zwei Geräten werden Zeile für Zeile zusammengeführt, nichts geht verloren. Bei allem anderen gewinnt die neuere Änderung. Eine Wolke in der Kopfleiste zeigt den Stand (Abgleich läuft, offline, Fehler) und tippt zum Abgleichen",
+        "Offline bleibt alles wie bisher: Lokal ist immer die Grundlage, der Abgleich holt auf, sobald du wieder Netz hast. Auf Wunsch lassen sich alle Daten in der Cloud löschen oder ein Gerät abmelden. Seitenverlauf und Einstellungen bleiben auf dem jeweiligen Gerät"
+      ]
+    },
     {
       "version": "0.18.2",
       "date": "2026-12-14",
@@ -134,16 +144,6 @@
       "notes": [
         "Erinnerung an die Sicherung: Wenn die letzte mehr als 14 Tage her ist und es etwas zu sichern gibt, zeigt Nodra oben einen Hinweis mit „Jetzt sichern“. Ausblenden gilt eine Woche",
         "Geprüft: Texte und Zeichnungen werden laufend gespeichert und beim Verlassen der App sofort geschrieben; die KI und der PDF-Export laden erst bei Gebrauch"
-      ]
-    },
-    {
-      "version": "0.13.14",
-      "date": "2026-12-14",
-      "notes": [
-        "Rückmeldung: unter Einstellungen → Über gibt es jetzt ein Fenster für Fehler und Verbesserungsvorschläge. Bei Vorschlägen kannst du optional dazuschreiben, warum es praktisch wäre und was dafür nötig sein könnte",
-        "„Senden“ schickt die Rückmeldung direkt an Nodra, „Kopieren“ und „Teilen“ geht auch. Geräteinfo und Fehlerprotokoll siehst du vorher und kannst sie abwählen, Inhalte deiner Seiten gehen nie mit",
-        "Was ist neu: Nach einem Update zeigt Nodra die Neuerungen, nachlesen unter Einstellungen → Über",
-        "Sicherung: Der Seitenverlauf ist jetzt mit in der Sicherungsdatei, dazu zeigt Nodra die letzte Sicherung und den belegten Speicher an"
       ]
     }
   ]

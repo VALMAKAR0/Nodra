@@ -1,9 +1,20 @@
 {
-  "version": "1.0.8",
-  "build": 58,
+  "version": "1.0.9",
+  "build": 59,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.8/nodra-1.0.8.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.9/nodra-1.0.9.apk",
   "history": [
+    {
+      "version": "1.0.9",
+      "date": "2026-12-14",
+      "notes": [
+        "Zeichnen: Beim Ziehen mit dem Finger stehen Fanghinweis („waagrecht …“) und Länge/Winkel nicht mehr neben dem Finger, sondern mittig am Rand auf der Seite, die der Finger nicht verdeckt – größer und gut lesbar.",
+        "Zeichnen: Mittelpunkte werden als Raute gezeigt, wenn eine Linie, Polylinie oder ein Rechteck gewählt ist oder man darüber fährt; bei Rechtecken auch die Mitte der Fläche. Alle Mitten lassen sich fangen.",
+        "Zeichnen: Rechteck von der Mitte aus ziehen – Knopf „Von Mitte“ bei Zeichnen: erster Punkt ist die Mitte, zweiter eine Ecke (auch mit getippten Maßen).",
+        "Zeichnen: Linien in gleich lange Stücke teilen – Linie wählen, im Eigenschaften-Feld die Anzahl eintragen, „Teilen“. Auch mehrere gewählte Linien auf einmal; die Stücke bleiben getrennte Linien.",
+        "Zeichnen: Schalter „Mehrfach“ bei Auswahl – Antippen fügt Objekte zur Auswahl hinzu oder nimmt sie wieder weg, ohne Umschalttaste."
+      ]
+    },
     {
       "version": "1.0.8",
       "date": "2026-12-14",
@@ -139,16 +150,6 @@
         "Sortieren und Filtern: Spalte auf- oder absteigend sortieren (Kopf- und Summenzeile bleiben, Formeln rechnen mit), über „Filter“ blendest du Zeilen aus, die den Suchtext nicht enthalten. Der Text selbst bleibt unverändert",
         "Tabellen-Vorlagen: Zeitplan, Stundenplan, Materialliste mit Summe, Notenübersicht und Arbeitszeit, über den Pfeil neben dem Tabellen-Knopf oder mit „/“ („Tabelle: …“)",
         "Ladebildschirm läuft etwas schneller (rund vier Sekunden statt fast sechs), mit demselben Ablauf"
-      ]
-    },
-    {
-      "version": "0.16.3",
-      "date": "2026-12-14",
-      "notes": [
-        "Tagesnotizen: „Heute“ in der Seitenleiste (oder in der Suche) öffnet die Seite des Tages, legt sie beim ersten Mal an (Ordner „Tagesnotizen“, mit Aufgaben und Notizen) und findet sie danach wieder. Auf Tagesseiten springst du mit „Vorher“ und „Nachher“ zu den anderen Tagen",
-        "Aufgaben: Alle Checklisten-Punkte aus allen Seiten stehen auf der Startseite, mit Filter „Fällig“, „Alle offen“ und „Erledigt“. Abhaken geht direkt dort und ändert die Seite",
-        "Fälligkeit schreibst du hinter den Punkt: „@heute“, „@morgen“, „@fr“ oder „@15.12.“. Sie wird im Text als Marke hervorgehoben, überfällige Punkte sind rot, dazu zählt oben „n überfällig“. Nach „/“ gibt es dafür die Bausteine „Fällig heute“, „Fällig morgen“ und „Fällig am …“",
-        "Ladebildschirm: das Logo ist größer und alles läuft deutlich langsamer. Erst fächern die Karten auf, dann zeichnen sich die Verbindungen, danach tauchen die Punkte nacheinander auf und der Kern zündet. Vorher hatten die Punkte ihre Wartezeit ignoriert und waren sofort da"
       ]
     }
   ]

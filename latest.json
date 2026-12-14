@@ -1,9 +1,28 @@
 {
-  "version": "1.0.4",
-  "build": 54,
+  "version": "1.0.6",
+  "build": 56,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.4/nodra-1.0.4.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.6/nodra-1.0.6.apk",
   "history": [
+    {
+      "version": "1.0.6",
+      "date": "2026-12-14",
+      "notes": [
+        "Zeichnen: Eine neue Linie, die ganz auf einer bestehenden liegt, teilt diese jetzt am Punkt in zwei Linien – es entsteht eine Abzweigung statt zwei Linien ineinander. Die Stücke bleiben getrennt.",
+        "Zeichnen: Ändert man bei einer Hälfte die Länge, wandert nur die Abzweigung mit, solange beide denselben Winkel haben. Bei anderem Winkel wird die Nachbarlinie wie bisher geschoben.",
+        "Zeichnen: „Verschieben“ in den Eigenschaften hängt die Auswahl direkt an Zeiger oder Finger – irgendwo auf dem Blatt ziehen, loslassen setzt ab, Esc beendet. Kein Werkzeugwechsel mehr.",
+        "Zeichnen: „Links/Rechts“ und „Oben/Unten“ spiegeln die Auswahl sofort an ihrer Mitte."
+      ]
+    },
+    {
+      "version": "1.0.5",
+      "date": "2026-12-14",
+      "notes": [
+        "Zwei Seiten nebeneinander: Auf Tablet quer und Rechner (ab 900 px Breite) zeigt der Knopf mit den zwei Spalten oben in der Leiste eine zweite Seite neben der offenen. Alternativ im Seitenmenü „Daneben öffnen“. Beide Seiten lassen sich ganz normal bearbeiten, auch Zeichnungen, jede mit ihrer eigenen Werkzeugleiste",
+        "Der Strich in der Mitte stellt die Breite ein. Oben rechts in der zweiten Seite: andere Seite wählen, Seiten tauschen, schließen. Texte aus beiden Seiten werden gespeichert und, wenn der Sync an ist, abgeglichen",
+        "Für die zweite Seite startet ein eigenes kleines Fenster der App (ohne Ladebildschirm, Sync und Updates), das sich nur die Datenbank teilt. Dadurch stören sich die zwei Editoren nicht"
+      ]
+    },
     {
       "version": "1.0.4",
       "date": "2026-12-14",
@@ -129,26 +148,6 @@
         "Neuer Ladebildschirm: gut drei Sekunden, die Karten fächern auf, das Netz baut sich Kante für Kante auf, der Kern zündet, dann folgen Schriftzug und ein Ladebalken, der wirklich bis zum Ende läuft. Antippen überspringt ihn, bei „Bewegung reduzieren“ ist er kurz",
         "Schreiben: Enter im Titel springt direkt in den Text, der Platzhalter zeigt „/“ für Blöcke, der Cursor hat die Akzentfarbe, Absätze brechen ruhiger um (Silbentrennung, ausgewogene Überschriften) und der Text scrollt früher nach, damit die Zeile nicht an der unteren Kante klebt",
         "Behoben: Die ganze Oberfläche konnte sich beim Tippen seitlich verschieben, wenn die Schreibleiste breiter war als das Fenster"
-      ]
-    },
-    {
-      "version": "0.16.0",
-      "date": "2026-12-14",
-      "notes": [
-        "Neu: Berichtsheft. Über „Neu“ in der Bibliothek anlegen. Jeder Tag hat einen Eintrag mit Ort (Betrieb, Schule, überbetrieblich, frei, krank), Stunden und Tätigkeit",
-        "Die Woche ist die Einheit: Status Offen, Fertig oder Abgegeben, Wochenstunden, fehlende Tage sind markiert, dazu eine Liste aller Wochen",
-        "Wochenbericht: selbst schreiben oder aus den Tagesstichworten einen Entwurf machen lassen (Claude-App, Gerät oder API), du prüfst und übernimmst ihn",
-        "Wochenblatt als PDF mit Tagen, Stunden, Wochenbericht und Unterschriftenzeilen",
-        "Erinnerung oben: ab 15 Uhr, wenn heute noch nichts steht, und wenn eine Woche nicht abgegeben ist. Das Berichtsheft ist in der Sicherung enthalten"
-      ]
-    },
-    {
-      "version": "0.15.0",
-      "date": "2026-12-14",
-      "notes": [
-        "Reiter „Liste“ hat drei neue Ansichten: Material (Dichte, Gewicht, Plattenformat, Preis, Kosten je Werkstoff), Kanten (Meter Anleimer und ABS je Art) und Platten (Vorschlag, wie die Teile auf die Platten kommen, mit Skizze, Sägeschnitt und Rand einstellbar)",
-        "Alles lässt sich als PDF speichern, einzeln oder als ein Heft mit Stückliste, Zuschnitt, Material, Kanten und Plattenplänen",
-        "Die Plattenaufteilung ist ein Vorschlag im Streifenverfahren und beachtet die Faser; die Zeichnung bleibt unverändert"
       ]
     }
   ]

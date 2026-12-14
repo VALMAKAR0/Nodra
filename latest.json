@@ -1,9 +1,18 @@
 {
-  "version": "0.16.0",
-  "build": 41,
+  "version": "0.16.1",
+  "build": 42,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.16.0/nodra-0.16.0.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.16.1/nodra-0.16.1.apk",
   "history": [
+    {
+      "version": "0.16.1",
+      "date": "2026-12-14",
+      "notes": [
+        "Neuer Ladebildschirm: gut drei Sekunden, die Karten fächern auf, das Netz baut sich Kante für Kante auf, der Kern zündet, dann folgen Schriftzug und ein Ladebalken, der wirklich bis zum Ende läuft. Antippen überspringt ihn, bei „Bewegung reduzieren“ ist er kurz",
+        "Schreiben: Enter im Titel springt direkt in den Text, der Platzhalter zeigt „/“ für Blöcke, der Cursor hat die Akzentfarbe, Absätze brechen ruhiger um (Silbentrennung, ausgewogene Überschriften) und der Text scrollt früher nach, damit die Zeile nicht an der unteren Kante klebt",
+        "Behoben: Die ganze Oberfläche konnte sich beim Tippen seitlich verschieben, wenn die Schreibleiste breiter war als das Fenster"
+      ]
+    },
     {
       "version": "0.16.0",
       "date": "2026-12-14",
@@ -128,14 +137,6 @@
         "Neues Logo: drei Glaskarten, auf der vordersten ein feines Knotennetz mit warmem Leuchtknoten; weiche Verläufe, ohne Körnung und ohne Vignette, mittig im Rahmen",
         "Das Logo ist neu in Launcher, Startbildschirm, Ladebildschirm, Seitenleiste und Favicon; es bleibt in jeder Farbwelt gleich",
         "Ladebildschirm: die Karten blenden nacheinander ein, dann zeichnen sich die Linien und der Knoten leuchtet zuletzt auf, ohne Wippen"
-      ]
-    },
-    {
-      "version": "0.13.6",
-      "date": "2026-12-13",
-      "notes": [
-        "KI-Chat: Deine Frage erscheint jetzt als Sprechblase über der Antwort und das Eingabefeld wird nach dem Senden leer",
-        "Eckiger weißer Rahmen in Suche, Befehlsleiste und Chat behoben: Eingabefelder zeigen jetzt nur noch ihren eigenen, abgerundeten Fokus"
       ]
     }
   ]

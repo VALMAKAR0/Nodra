@@ -42,6 +42,7 @@ import { BackupBanner } from "@/components/BackupBanner";
 import { ReportReminder } from "@/components/report/ReportReminder";
 import { BottomBar } from "@/components/BottomBar";
 import { NotesView } from "@/components/views/NotesView";
+import { SplitView } from "@/components/SplitView";
 import { usePhoneView } from "@/lib/phoneView";
 import { useAppLinks } from "@/lib/appLinks";
 import { initSync } from "@/lib/sync/engine";
@@ -262,7 +263,11 @@ export function Shell() {
             {!active && <div className="h-full" aria-busy="true" />}
             {active && view === "library" && <Library />}
             {active && view === "notes" && <NotesView />}
-            {active && view === "editor" && <EditorView />}
+            {active && view === "editor" && (
+              <SplitView>
+                <EditorView />
+              </SplitView>
+            )}
             {active && view === "search" && <SearchView />}
             {active && view === "trash" && <TrashView />}
             {active && view === "archive" && <ArchiveView />}

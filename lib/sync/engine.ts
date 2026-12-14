@@ -335,6 +335,14 @@ async function pull() {
   await kvSet("lastRev", top);
 }
 
+/** Änderungen aus dem zweiten Fenster (geteiltes Bild) gehen an den Datenbank-Haken vorbei: nach einer Pause alles neu prüfen */
+let rescanTimer: ReturnType<typeof setTimeout> | undefined;
+export function requestRescan(ms = 5000) {
+  if (!key) return;
+  clearTimeout(rescanTimer);
+  rescanTimer = setTimeout(() => void syncNow({ rescan: true }), ms);
+}
+
 export async function syncNow(opts: { rescan?: boolean } = {}) {
   if (!key || !uid) return;
   if (running) {

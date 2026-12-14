@@ -23,7 +23,7 @@ import { faserText } from "@/lib/draw/lists";
 import type { PdfSection } from "@/lib/export/listPdf";
 import { Canvas } from "@/components/draw/Canvas";
 import { fastIcon } from "@/components/draw/fastIcons";
-import { PHONE_QUERY, usePhoneView } from "@/lib/phoneView";
+import { isPhoneNow, usePhoneView } from "@/lib/phoneView";
 import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolId } from "@/components/draw/store";
 import { download, safeName, toPdf, toPng, toSvg } from "@/lib/draw/export";
 import { toDxf } from "@/lib/draw/dxf";
@@ -3434,7 +3434,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   useLayoutEffect(() => {
     useDraw.getState().load(initial);
     const st = useDraw.getState();
-    if (st.sheets.length === 1 && !st.doc.ents.length && !st.doc.sheet.picked && !window.matchMedia(PHONE_QUERY).matches) setPickOpen(true);
+    if (st.sheets.length === 1 && !st.doc.ents.length && !st.doc.sheet.picked && !isPhoneNow()) setPickOpen(true);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

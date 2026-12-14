@@ -7,6 +7,7 @@ import { usePage } from "@/lib/hooks";
 import { useUi } from "@/store/ui";
 import { Menu } from "@/components/ui/Menu";
 import { usePageMenu } from "@/components/pageMenu";
+import { SplitButton } from "@/components/SplitView";
 import { iconBtn } from "@/components/ui/styles";
 
 const viewNames = { library: "Bibliothek", notes: "Notizen", search: "Suche", trash: "Papierkorb", archive: "Archiv", editor: "" } as const;
@@ -88,6 +89,7 @@ export function Topbar() {
       >
         <Sparkles size={19} />
       </button>
+      {view === "editor" && page && <SplitButton />}
       {view === "editor" && page?.kind === "text" && (
         <button type="button" aria-label="Fokusmodus" title="Fokusmodus (Strg Umschalt F)" data-testid="focus-on" onClick={() => useUi.getState().setFocus(true)} className={iconBtn + " hidden sm:inline-flex"}>
           <Maximize2 size={18} />

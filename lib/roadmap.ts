@@ -101,6 +101,9 @@ export const roadmap: RoadmapStep[] = [
       i("Ende-zu-Ende-Verschlüsselung (erledigt, 1.0.0)", "Passphrase und Wiederherstellungsschlüssel; der Server sieht nie Titel, Text oder Bilder."),
       i("Abgleich (erledigt, 1.0.0)", "Seiten, Ordner, Zeichnungen, Anhänge und Berichtsheft zwischen Handy, Tablet und Browser; Texte werden zusammengeführt."),
       i("Offline zuerst (erledigt, 1.0.0)", "Lokal bleibt die Grundlage, der Abgleich holt nach, sobald Netz da ist."),
+      i("Bild ausfüllen (erledigt, 1.0.3)", "Auswählen, Marker, Formen, Haken und Kreuz, Textgröße; Bewegen und Zoomen neben dem Blatt, ohne dass ein Werkzeug auslöst."),
+      i("Notizen als eigene Seitenart (erledigt, 1.0.4)", "Eigenes Icon, Titel aus der ersten Zeile, Bereich Notizen."),
+      i("Zwei Seiten nebeneinander (erledigt, 1.0.5)", "Zweite Seite im eigenen Fenster neben der offenen, beide bearbeitbar, Breite verstellbar; ab 900 px Breite."),
     ],
   },
   {
@@ -144,7 +147,6 @@ export const roadmap: RoadmapStep[] = [
       i("PDF annotieren", "Aufgabenblätter importieren und darauf schreiben und zeichnen."),
       i("Handschrift in Text", "Handschrift in getippten Text umwandeln."),
       i("Stift-Kürzel", "Doppeltipp wechselt Werkzeug oder Radierer."),
-      i("Zwei Seiten nebeneinander", "Zeichnung und Notiz im geteilten Bild."),
     ],
   },
   {

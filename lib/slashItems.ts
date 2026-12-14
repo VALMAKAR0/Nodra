@@ -11,7 +11,7 @@ import { insertMindmap } from "@/components/editor/mindmapNode";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
-import { PHONE_QUERY } from "@/lib/phoneView";
+import { isPhoneNow } from "@/lib/phoneView";
 import { TABLE_TEMPLATES, insertTemplate } from "@/components/editor/tableExtras";
 import { dailyContent, loadSnippets, materialTable, snippetContent } from "@/lib/snippets";
 
@@ -113,7 +113,7 @@ const norm = (s: string) => s.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "
 
 export function filterSlash(query: string): SlashItem[] {
   const q = norm(query.trim());
-  const phone = typeof window !== "undefined" && window.matchMedia(PHONE_QUERY).matches;
+  const phone = typeof window !== "undefined" && isPhoneNow();
   const pool = [...slashItems, ...snippetItems()].filter((it) => !(phone && it.id === "drawing"));
   if (!q) return pool;
   const words = q.split(/\s+/);

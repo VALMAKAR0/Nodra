@@ -37,6 +37,9 @@ type UiState = {
   focusTitle: boolean;
   /** Beim Öffnen gleich in den Text schreiben (neue Notiz) */
   focusBody: boolean;
+  /** Zweite Seite im geteilten Bild (eigenes Fenster neben dem Text) */
+  splitId: string | null;
+  setSplit: (id: string | null) => void;
   panel: Panel;
   query: string;
   settingsTab: SettingsTab;
@@ -91,6 +94,8 @@ export const useUi = create<UiState>((set) => ({
   dialogTarget: null,
   focusTitle: false,
   focusBody: false,
+  splitId: null,
+  setSplit: (splitId) => set({ splitId }),
   panel: null,
   query: "",
   settingsTab: "erscheinung",

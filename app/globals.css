@@ -276,6 +276,7 @@ h3,
 html { touch-action: manipulation; }
 
 #nodra-splash { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background: #09090a; transition: opacity 0.6s ease, visibility 0.6s; }
+html.is-pane #nodra-splash { display: none; }
 #nodra-splash.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
 #nodra-splash.is-done .ns-stage, #nodra-splash.is-done .ns-word, #nodra-splash.is-done .ns-tag { transform: scale(1.05); opacity: 0.0; transition: transform 0.6s ease, opacity 0.45s ease; }
 #nodra-splash .ns-bg { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, #1b1c20 0%, #0d0d0f 58%, #060607 100%); }

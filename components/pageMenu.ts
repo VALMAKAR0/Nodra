@@ -1,8 +1,9 @@
 import { useCallback } from "react";
-import { Archive, ArchiveRestore, Copy, Download, FileText, FolderInput, History, Pencil, StickyNote, Star, StarOff, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Columns2, Copy, Download, FileText, FolderInput, History, Pencil, StickyNote, Star, StarOff, Trash2 } from "lucide-react";
 import type { MenuItem } from "@/components/ui/Menu";
 import type { Page, PageKind } from "@/lib/db";
 import { archivePage, duplicatePage, setNote, toggleFavorite } from "@/lib/actions";
+import { useWide } from "@/lib/wide";
 import { trashAndLeave } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 
@@ -11,6 +12,8 @@ export function usePageMenu() {
   const setPanel = useUi((s) => s.setPanel);
   const paper = useUi((s) => s.paper);
   const setPaper = useUi((s) => s.setPaper);
+  const wide = useWide();
+  const setSplit = useUi((s) => s.setSplit);
 
   return useCallback(
     (page: Page, variant: "list" | "editor" = "list"): MenuItem[] => [
@@ -24,6 +27,9 @@ export function usePageMenu() {
       { label: "Verschieben", icon: FolderInput, onSelect: () => setDialog("move", page.id) },
       ...(page.kind === "text" && !page.daily
         ? [page.note ? { label: "Zur normalen Seite machen", icon: FileText, onSelect: () => void setNote(page.id, false) } : { label: "Als Notiz markieren", icon: StickyNote, onSelect: () => void setNote(page.id, true) }]
+        : []),
+      ...(wide && !(useUi.getState().view === "editor" && useUi.getState().pageId === page.id)
+        ? [{ label: "Daneben öffnen", icon: Columns2, onSelect: () => setSplit(page.id) } as MenuItem]
         : []),
       { label: "Exportieren", icon: Download, onSelect: () => setDialog("export", page.id) },
       ...(variant === "editor"
@@ -46,7 +52,7 @@ export function usePageMenu() {
       { divider: true },
       { label: "Löschen", icon: Trash2, onSelect: () => void trashAndLeave(page.id), danger: true },
     ],
-    [setDialog, setPanel, paper, setPaper],
+    [setDialog, setPanel, paper, setPaper, wide, setSplit],
   );
 }
 

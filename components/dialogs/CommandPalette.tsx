@@ -42,6 +42,7 @@ export function CommandPalette() {
     { label: "Notizen (Kurznotizen, Seiten, Berichtsheft)", icon: CalendarDays, run: () => { setDialog(null); setView("notes"); } },
     { label: "Schnellnotiz (an die Tagesnotiz anhängen)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void quickNote(active.id); } } },
     { label: "Heute (Tagesnotiz mit Aufgaben)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void openDay(active.id); } } },
+    ...(useUi.getState().splitId ? [{ label: "Geteilte Ansicht schließen", icon: FilePlus2, run: () => { setDialog(null); useUi.getState().setSplit(null); } } as Command] : []),
     { label: "Neue Notiz (Titel aus der ersten Zeile)", icon: StickyNote, run: () => { if (active) { setDialog(null); void newNoteAndOpen(active.id, null); } } },
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },

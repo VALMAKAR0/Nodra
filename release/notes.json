@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.5",
+    "date": "2026-12-14",
+    "notes": [
+      "Zwei Seiten nebeneinander: Auf Tablet quer und Rechner (ab 900 px Breite) zeigt der Knopf mit den zwei Spalten oben in der Leiste eine zweite Seite neben der offenen. Alternativ im Seitenmenü „Daneben öffnen“. Beide Seiten lassen sich ganz normal bearbeiten, auch Zeichnungen, jede mit ihrer eigenen Werkzeugleiste",
+      "Der Strich in der Mitte stellt die Breite ein. Oben rechts in der zweiten Seite: andere Seite wählen, Seiten tauschen, schließen. Texte aus beiden Seiten werden gespeichert und, wenn der Sync an ist, abgeglichen",
+      "Für die zweite Seite startet ein eigenes kleines Fenster der App (ohne Ladebildschirm, Sync und Updates), das sich nur die Datenbank teilt. Dadurch stören sich die zwei Editoren nicht"
+    ]
+  },
+  {
     "version": "1.0.4",
     "date": "2026-12-14",
     "notes": [

@@ -26,6 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="de" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: 'if(location.pathname.indexOf("/pane")===0)document.documentElement.classList.add("is-pane")' }} />
         <div id="nodra-splash" aria-hidden="true" dangerouslySetInnerHTML={{ __html: SPLASH }} />
         {children}
       </body>

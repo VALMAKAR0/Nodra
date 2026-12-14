@@ -57,6 +57,9 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Ende-zu-Ende-Verschlüsselung (erledigt, 1.0.0):** Passphrase und Wiederherstellungsschlüssel; der Server sieht nie Titel, Text oder Bilder.
 - **Abgleich (erledigt, 1.0.0):** Seiten, Ordner, Zeichnungen, Anhänge und Berichtsheft zwischen Handy, Tablet und Browser; Texte werden zusammengeführt.
 - **Offline zuerst (erledigt, 1.0.0):** Lokal bleibt die Grundlage, der Abgleich holt nach, sobald Netz da ist.
+- **Bild ausfüllen (erledigt, 1.0.3):** Auswählen, Marker, Formen, Haken und Kreuz, Textgröße; Bewegen und Zoomen neben dem Blatt, ohne dass ein Werkzeug auslöst.
+- **Notizen als eigene Seitenart (erledigt, 1.0.4):** Eigenes Icon, Titel aus der ersten Zeile, Bereich Notizen.
+- **Zwei Seiten nebeneinander (erledigt, 1.0.5):** Zweite Seite im eigenen Fenster neben der offenen, beide bearbeitbar, Breite verstellbar; ab 900 px Breite.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.
@@ -80,7 +83,6 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **PDF annotieren:** Aufgabenblätter importieren und darauf schreiben und zeichnen.
 - **Handschrift in Text:** Handschrift in getippten Text umwandeln.
 - **Stift-Kürzel:** Doppeltipp wechselt Werkzeug oder Radierer.
-- **Zwei Seiten nebeneinander:** Zeichnung und Notiz im geteilten Bild.
 
 ## V1.5 — Anpassen und Organisation (geplant)
 - **Eigene Kürzel:** Tasten und Stift-Aktionen frei belegen.

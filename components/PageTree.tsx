@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Folder as FolderIcon, FolderOpen, FolderPlus, MoreHorizontal, Pencil, FolderInput, Trash2, FilePlus2 } from "lucide-react";
 import {
   DndContext, MouseSensor, TouchSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors,
-  type CollisionDetection, type DragEndEvent,
+  type CollisionDetection, type DragEndEvent, type DragMoveEvent,
 } from "@dnd-kit/core";
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import type { Folder, Page } from "@/lib/db";
-import { movePageToFolder, placeFolder, reorderPages } from "@/lib/actions";
+import { movePageToFolder, placeFolder } from "@/lib/actions";
 import { endPoint } from "@/lib/dnd";
 import { sortTreeFolders, sortTreePages, type TreeSort } from "@/lib/order";
 import { useDraggable } from "@dnd-kit/core";
@@ -21,6 +19,24 @@ import { KindIcon } from "@/components/kindIcon";
 import { usePageMenu } from "@/components/pageMenu";
 
 const OPEN_KEY = "nodra-open-folders";
+
+/** Wo ein gezogener Eintrag landen würde: davor, danach oder hinein */
+type Pos = "before" | "after" | "into";
+type Hint = { id: string; pos: Pos } | null;
+
+/** Einfügestrich über oder unter einer Zeile */
+function Line({ at, depth }: { at: "top" | "bottom"; depth: number }) {
+  return (
+    <span
+      aria-hidden
+      data-drop-line={at}
+      className={"pointer-events-none absolute z-20 h-0.5 rounded-full bg-accent " + (at === "top" ? "-top-px" : "-bottom-px")}
+      style={{ left: depth * 14 + 6, right: 4 }}
+    >
+      <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-accent" />
+    </span>
+  );
+}
 
 function readOpen(): Set<string> {
   try {
@@ -47,20 +63,25 @@ export function useFolderMenu() {
   ];
 }
 
-function PageRow({ page, depth }: { page: Page; depth: number }) {
+function PageRow({ page, depth, pos }: { page: Page; depth: number; pos: Pos | null }) {
   const view = useUi((s) => s.view);
   const pageId = useUi((s) => s.pageId);
   const openPage = useUi((s) => s.openPage);
   const menuFor = usePageMenu();
-  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: page.id });
+  const { setNodeRef: dropRef } = useDroppable({ id: page.id });
+  const { setNodeRef: dragRef, listeners, transform, isDragging } = useDraggable({ id: page.id });
+  const setNodeRef = (el: HTMLElement | null) => {
+    dropRef(el);
+    dragRef(el);
+  };
   return (
     <div
       ref={setNodeRef}
       {...listeners}
       data-page-row={page.id}
-      style={{ transform: CSS.Translate.toString(transform ? { ...transform, x: 0 } : null), transition, paddingLeft: depth * 14 }}
+      style={{ transform: transform ? `translate(0px, ${transform.y}px)` : undefined, paddingLeft: depth * 14 }}
       className={
-        "group flex touch-manipulation items-center rounded-md hover:bg-surface2 " +
+        "group relative flex touch-manipulation items-center rounded-md hover:bg-surface2 " +
         (view === "editor" && pageId === page.id ? "bg-accent-soft text-accent " : "") +
         (isDragging ? "relative z-10 bg-surface shadow-[var(--shadow)]" : "")
       }
@@ -76,12 +97,14 @@ function PageRow({ page, depth }: { page: Page; depth: number }) {
         items={menuFor(page)}
         align="right"
       />
+      {pos === "before" && <Line at="top" depth={depth} />}
+      {pos === "after" && <Line at="bottom" depth={depth} />}
     </div>
   );
 }
 
-function FolderRow({ folder, depth, open, toggle, workspaceId }: { folder: Folder; depth: number; open: boolean; toggle: () => void; workspaceId: string }) {
-  const { setNodeRef: dropRef, isOver } = useDroppable({ id: "f:" + folder.id });
+function FolderRow({ folder, depth, open, toggle, workspaceId, pos }: { folder: Folder; depth: number; open: boolean; toggle: () => void; workspaceId: string; pos: Pos | null }) {
+  const { setNodeRef: dropRef } = useDroppable({ id: "f:" + folder.id });
   const { setNodeRef: dragRef, listeners, transform, isDragging } = useDraggable({ id: "d:" + folder.id });
   const setNodeRef = (el: HTMLElement | null) => {
     dropRef(el);
@@ -96,7 +119,7 @@ function FolderRow({ folder, depth, open, toggle, workspaceId }: { folder: Folde
       {...listeners}
       data-folder-row={folder.id}
       style={{ paddingLeft: depth * 14, transform: transform ? `translate(0px, ${transform.y}px)` : undefined }}
-      className={"group flex touch-manipulation items-center rounded-md hover:bg-surface2 " + (isOver ? "bg-accent-soft ring-1 ring-accent " : cur === folder.id ? "bg-accent-soft text-accent " : "") + (isDragging ? "relative z-10 bg-surface shadow-[var(--shadow)]" : "")}
+      className={"group relative flex touch-manipulation items-center rounded-md hover:bg-surface2 " + (pos === "into" ? "bg-accent-soft ring-1 ring-accent " : cur === folder.id ? "bg-accent-soft text-accent " : "") + (isDragging ? "relative z-10 bg-surface shadow-[var(--shadow)]" : "")}
     >
       <button type="button" aria-label={open ? "Ordner zuklappen" : "Ordner aufklappen"} aria-expanded={open} onClick={toggle} className="flex h-9 w-7 shrink-0 items-center justify-center text-muted">
         <ChevronRight size={14} className={"transition-transform " + (open ? "rotate-90" : "")} />
@@ -112,14 +135,16 @@ function FolderRow({ folder, depth, open, toggle, workspaceId }: { folder: Folde
         items={menu(folder, workspaceId)}
         align="right"
       />
+      {pos === "before" && <Line at="top" depth={depth} />}
+      {pos === "after" && <Line at="bottom" depth={depth} />}
     </div>
   );
 }
 
-function RootDrop({ children }: { children: React.ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id: "f:root" });
+function RootDrop({ children, active }: { children: React.ReactNode; active: boolean }) {
+  const { setNodeRef } = useDroppable({ id: "f:root" });
   return (
-    <div ref={setNodeRef} className={"rounded-md " + (isOver ? "bg-accent-soft ring-1 ring-accent" : "")}>
+    <div ref={setNodeRef} className={"rounded-md " + (active ? "bg-accent-soft ring-1 ring-accent" : "")}>
       {children}
     </div>
   );
@@ -145,46 +170,82 @@ export function PageTree({ pages, folders, workspaceId, header, sort = "own" }: 
   const known = new Set(folders.map((f) => f.id));
   const folderOf = (p: Page) => (p.folder_id && known.has(p.folder_id) ? p.folder_id : null);
 
-  const onDragEnd = (e: DragEndEvent) => {
+  const own = sort === "own";
+  const [hint, setHint] = useState<Hint>(null);
+
+  /** Wohin würde das Gezogene fallen? Der Strich und das Ablegen nutzen dieselbe Rechnung */
+  const resolve = (e: Pick<DragMoveEvent, "active" | "over" | "activatorEvent" | "delta">): { hint: Hint; run: () => void } | null => {
     const { active, over } = e;
-    if (!over || active.id === over.id) return;
+    if (!over || active.id === over.id) return null;
     const aid = String(active.id);
-    if (aid.startsWith("d:")) {
-      // Ordner: auf Ordner = hinein, oberes Drittel = davor; auf „Seiten“ = oberste Ebene
-      const fid = aid.slice(2);
-      const oid = String(over.id);
-      if (oid === "f:root") return void placeFolder(fid, null);
-      if (!oid.startsWith("f:") || oid === "f:" + fid) return;
-      const target = oid.slice(2);
-      const tf = folders.find((f) => f.id === target);
-      const pt = endPoint(e);
-      const r = over.rect;
-      if (tf && pt && pt.y < r.top + r.height * 0.3) return void placeFolder(fid, tf.parent_id && known.has(tf.parent_id) ? tf.parent_id : null, target);
-      toggle(target, true);
-      return void placeFolder(fid, target);
-    }
-    const page = pages.find((p) => p.id === active.id);
-    if (!page) return;
     const oid = String(over.id);
+    const pt = endPoint(e);
+    const r = over.rect;
+    const frac = pt && r.height ? (pt.y - r.top) / r.height : 0.5;
+    const zone: Pos = own && frac < 0.25 ? "before" : own && frac > 0.75 ? "after" : "into";
+    const parentOfFolder = (f: Folder) => (f.parent_id && known.has(f.parent_id) ? f.parent_id : null);
+    const into = (target: string | null, run: () => void) => ({ hint: { id: target ? "f:" + target : "f:root", pos: "into" as Pos }, run });
+
+    if (aid.startsWith("d:")) {
+      // Ordner: auf Ordner = hinein, am oberen oder unteren Rand = davor/danach
+      const fid = aid.slice(2);
+      if (oid === "f:root") return into(null, () => void placeFolder(fid, null));
+      if (oid === "f:" + fid) return null;
+      if (oid.startsWith("f:")) {
+        const target = oid.slice(2);
+        const tf = folders.find((f) => f.id === target);
+        if (!tf) return null;
+        const par = parentOfFolder(tf);
+        const z: Pos = zone === "after" && open.has(target) ? "into" : zone;
+        if (z === "before") return { hint: { id: oid, pos: "before" }, run: () => void placeFolder(fid, par, target) };
+        if (z === "after") {
+          const sibs = sortTreeFolders(folders.filter((f) => parentOfFolder(f) === par && f.id !== fid), "own");
+          const next = sibs[sibs.findIndex((f) => f.id === target) + 1];
+          return { hint: { id: oid, pos: "after" }, run: () => void placeFolder(fid, par, next?.id) };
+        }
+        return into(target, () => {
+          toggle(target, true);
+          void placeFolder(fid, target);
+        });
+      }
+      // auf eine Seite gezogen: in deren Ordner (Ordner stehen immer über den Seiten)
+      const pg = pages.find((p) => p.id === oid);
+      if (!pg) return null;
+      const where = folderOf(pg);
+      return into(where, () => void placeFolder(fid, where));
+    }
+
+    const page = pages.find((p) => p.id === active.id);
+    if (!page) return null;
     if (oid.startsWith("f:")) {
       const target = oid === "f:root" ? null : oid.slice(2);
-      if (target !== folderOf(page)) {
-        void movePageToFolder(page.id, target);
+      return into(target, () => {
+        if (target !== folderOf(page)) void movePageToFolder(page.id, target);
         if (target) toggle(target, true);
-      }
-      return;
+      });
     }
     const overPage = pages.find((p) => p.id === oid);
-    if (!overPage) return;
-    if (folderOf(overPage) === folderOf(page)) {
-      if (sort !== "own") return;
-      const sibs = pages.filter((p) => folderOf(p) === folderOf(page));
-      const from = sibs.findIndex((p) => p.id === page.id);
-      const to = sibs.findIndex((p) => p.id === overPage.id);
-      const rest = pages.filter((p) => folderOf(p) !== folderOf(page));
-      void reorderPages([...arrayMove(sibs, from, to), ...rest].map((p) => p.id));
-    } else void movePageToFolder(page.id, folderOf(overPage), overPage.id);
+    if (!overPage) return null;
+    const where = folderOf(overPage);
+    if (!own) {
+      // Bei fester Sortierung zählt nur der Ordner
+      if (where === folderOf(page)) return null;
+      return into(where, () => void movePageToFolder(page.id, where));
+    }
+    const sibs = sortTreePages(pages.filter((p) => folderOf(p) === where && p.id !== page.id), "own");
+    const idx = sibs.findIndex((p) => p.id === overPage.id);
+    const before = frac < 0.5 ? sibs[idx] : sibs[idx + 1];
+    return { hint: { id: oid, pos: frac < 0.5 ? "before" : "after" }, run: () => void movePageToFolder(page.id, where, before?.id) };
   };
+
+  const setHintIf = (h: Hint) => setHint((o) => (o?.id === h?.id && o?.pos === h?.pos ? o : h));
+  const onDragMove = (e: DragMoveEvent) => setHintIf(resolve(e)?.hint ?? null);
+  const onDragEnd = (e: DragEndEvent) => {
+    setHint(null);
+    resolve(e)?.run();
+  };
+
+  const posOf = (id: string): Pos | null => (hint && hint.id === id ? hint.pos : null);
 
   const level = (parent: string | null, depth: number): React.ReactNode => {
     const subs = sortTreeFolders(folders.filter((f) => (f.parent_id && known.has(f.parent_id) ? f.parent_id : null) === parent), sort);
@@ -193,15 +254,13 @@ export function PageTree({ pages, folders, workspaceId, header, sort = "own" }: 
       <>
         {subs.map((f) => (
           <div key={f.id}>
-            <FolderRow folder={f} depth={depth} open={open.has(f.id)} toggle={() => toggle(f.id)} workspaceId={workspaceId} />
+            <FolderRow folder={f} depth={depth} open={open.has(f.id)} toggle={() => toggle(f.id)} workspaceId={workspaceId} pos={posOf("f:" + f.id)} />
             {open.has(f.id) && level(f.id, depth + 1)}
           </div>
         ))}
-        <SortableContext items={ps.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-          {ps.map((p) => (
-            <PageRow key={p.id} page={p} depth={depth} />
-          ))}
-        </SortableContext>
+        {ps.map((p) => (
+          <PageRow key={p.id} page={p} depth={depth} pos={posOf(p.id)} />
+        ))}
         {parent && !subs.length && !ps.length && (
           <p className="py-1 text-xs text-muted" style={{ paddingLeft: depth * 14 + 10 }}>
             Leer
@@ -212,8 +271,8 @@ export function PageTree({ pages, folders, workspaceId, header, sort = "own" }: 
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collide} onDragEnd={onDragEnd}>
-      <RootDrop>{header}</RootDrop>
+    <DndContext sensors={sensors} collisionDetection={collide} onDragMove={onDragMove} onDragEnd={onDragEnd} onDragCancel={() => setHint(null)}>
+      <RootDrop active={posOf("f:root") === "into"}>{header}</RootDrop>
       {level(null, 0)}
     </DndContext>
   );

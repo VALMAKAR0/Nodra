@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.2",
+    "date": "2026-12-14",
+    "notes": [
+      "Seitenleiste: Ordner und Seiten lassen sich jetzt gezielt zwischen andere ziehen. Beim Ziehen zeigt ein Strich, wo der Eintrag landet: am oberen oder unteren Rand einer Zeile davor oder danach, in der Mitte einer Ordner-Zeile hinein",
+      "Ordner stehen weiter über den Seiten, lassen sich aber untereinander beliebig umsortieren (auch zwischen Ordner ziehen, ohne ihn zu öffnen). Seiten lassen sich zwischen Seiten ziehen, auch in andere Ordner. Das gilt bei „Eigene Reihenfolge“; bei fester Sortierung bleibt es beim Verschieben in Ordner"
+    ]
+  },
+  {
     "version": "1.0.1",
     "date": "2026-12-14",
     "notes": [

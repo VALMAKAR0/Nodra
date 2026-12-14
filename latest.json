@@ -1,9 +1,18 @@
 {
-  "version": "1.0.3",
-  "build": 53,
+  "version": "1.0.4",
+  "build": 54,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.3/nodra-1.0.3.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.4/nodra-1.0.4.apk",
   "history": [
+    {
+      "version": "1.0.4",
+      "date": "2026-12-14",
+      "notes": [
+        "Notizen sind jetzt eine eigene Art von Seite mit eigenem Icon (Notizzettel), damit man sie nicht mit normalen Seiten verwechselt. „Neue Notiz“ (im Bereich Notizen, im Neu-Menü der Bibliothek und in der Befehlssuche) öffnet gleich den Text zum Losschreiben",
+        "Der Titel einer Notiz kommt aus der ersten Zeile, ein eigenes Titelfeld braucht es nicht. Wer will, setzt oben mit „Eigenen Titel setzen“ einen eigenen und kann später wieder zur ersten Zeile zurück",
+        "Der Bereich Notizen zeigt nur noch Notizen (mit Vorschau der weiteren Zeilen), normale Seiten bleiben unter „Seiten“. Im Seitenmenü gibt es „Als Notiz markieren“ und „Zur normalen Seite machen“ für bestehende Seiten"
+      ]
+    },
     {
       "version": "1.0.3",
       "date": "2026-12-14",
@@ -140,14 +149,6 @@
         "Reiter „Liste“ hat drei neue Ansichten: Material (Dichte, Gewicht, Plattenformat, Preis, Kosten je Werkstoff), Kanten (Meter Anleimer und ABS je Art) und Platten (Vorschlag, wie die Teile auf die Platten kommen, mit Skizze, Sägeschnitt und Rand einstellbar)",
         "Alles lässt sich als PDF speichern, einzeln oder als ein Heft mit Stückliste, Zuschnitt, Material, Kanten und Plattenplänen",
         "Die Plattenaufteilung ist ein Vorschlag im Streifenverfahren und beachtet die Faser; die Zeichnung bleibt unverändert"
-      ]
-    },
-    {
-      "version": "0.14.2",
-      "date": "2026-12-14",
-      "notes": [
-        "Reiter „Liste“ hat eine zweite Ansicht „Zuschnitt“: Teile mit Länge, Breite, Dicke, Faser und Kanten, nach Werkstoff sortiert, dazu die Fläche je Werkstoff in m² und ein CSV zum Laden",
-        "Die Zuschnittliste liest nur aus Stückliste und Schraffuren und ändert nichts an der Zeichnung"
       ]
     }
   ]

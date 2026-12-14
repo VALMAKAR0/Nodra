@@ -1,9 +1,19 @@
 {
-  "version": "1.0.0",
-  "build": 50,
+  "version": "1.0.1",
+  "build": 51,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.0/nodra-1.0.0.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.1/nodra-1.0.1.apk",
   "history": [
+    {
+      "version": "1.0.1",
+      "date": "2026-12-14",
+      "notes": [
+        "Sync einrichten ist übersichtlicher: oben zeigt eine Schrittleiste (E-Mail, Code, Passphrase, Schlüssel), wo du gerade bist. Jeder Knopf zeigt beim Warten, was passiert („Prüfe den Code …“, „Verschlüssele …“, „Entsperre …“)",
+        "Deutlicher Hinweis, im Spam-Ordner nachzuschauen, wenn der Code nicht kommt. „Code noch mal schicken“ gibt es nach 30 Sekunden",
+        "Beim Festlegen der Passphrase siehst du sofort, ob sie lang genug ist, wie stark sie ist und ob beide Eingaben gleich sind. Der Knopf geht erst bei passender Eingabe",
+        "Der Abgleich zeigt einen Fortschrittsbalken mit Text („Sendet verschlüsselt an den Server“, „Holt Änderungen vom Server“) und Zähler, auch beim ersten Abgleich nach dem Einrichten"
+      ]
+    },
     {
       "version": "1.0.0",
       "date": "2026-12-14",
@@ -136,14 +146,6 @@
       "notes": [
         "Neuer Reiter „Liste“ im Zeichner: Die Stückliste steht neben der Zeichnung. Aus Positionsnummern und Verbindern füllen, von Hand ergänzen, als CSV laden oder aufs Blatt legen",
         "Damit ist V0.14 (Fundament) fertig: Tests im Projekt, Rückmeldung, Was ist neu, Sicherung mit Seitenverlauf und Erinnerung"
-      ]
-    },
-    {
-      "version": "0.13.15",
-      "date": "2026-12-14",
-      "notes": [
-        "Erinnerung an die Sicherung: Wenn die letzte mehr als 14 Tage her ist und es etwas zu sichern gibt, zeigt Nodra oben einen Hinweis mit „Jetzt sichern“. Ausblenden gilt eine Woche",
-        "Geprüft: Texte und Zeichnungen werden laufend gespeichert und beim Verlassen der App sofort geschrieben; die KI und der PDF-Export laden erst bei Gebrauch"
       ]
     }
   ]

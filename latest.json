@@ -1,9 +1,17 @@
 {
-  "version": "1.0.1",
-  "build": 51,
+  "version": "1.0.2",
+  "build": 52,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.1/nodra-1.0.1.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.2/nodra-1.0.2.apk",
   "history": [
+    {
+      "version": "1.0.2",
+      "date": "2026-12-14",
+      "notes": [
+        "Seitenleiste: Ordner und Seiten lassen sich jetzt gezielt zwischen andere ziehen. Beim Ziehen zeigt ein Strich, wo der Eintrag landet: am oberen oder unteren Rand einer Zeile davor oder danach, in der Mitte einer Ordner-Zeile hinein",
+        "Ordner stehen weiter über den Seiten, lassen sich aber untereinander beliebig umsortieren (auch zwischen Ordner ziehen, ohne ihn zu öffnen). Seiten lassen sich zwischen Seiten ziehen, auch in andere Ordner. Das gilt bei „Eigene Reihenfolge“; bei fester Sortierung bleibt es beim Verschieben in Ordner"
+      ]
+    },
     {
       "version": "1.0.1",
       "date": "2026-12-14",
@@ -138,14 +146,6 @@
       "date": "2026-12-14",
       "notes": [
         "Liste: „Aus Zeichnung füllen“ liest jetzt auch Teile ohne Positionsnummer aus den Werkstoff-Schraffuren (Werkstoff, Maße, Menge). Teile, die in mehreren Ansichten vorkommen, zählen dabei mehrfach, deshalb bitte kurz prüfen"
-      ]
-    },
-    {
-      "version": "0.14.0",
-      "date": "2026-12-14",
-      "notes": [
-        "Neuer Reiter „Liste“ im Zeichner: Die Stückliste steht neben der Zeichnung. Aus Positionsnummern und Verbindern füllen, von Hand ergänzen, als CSV laden oder aufs Blatt legen",
-        "Damit ist V0.14 (Fundament) fertig: Tests im Projekt, Rückmeldung, Was ist neu, Sicherung mit Seitenverlauf und Erinnerung"
       ]
     }
   ]

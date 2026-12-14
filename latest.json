@@ -1,9 +1,19 @@
 {
-  "version": "0.13.13",
-  "build": 33,
+  "version": "0.13.14",
+  "build": 34,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.13/nodra-0.13.13.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.13.14/nodra-0.13.14.apk",
   "history": [
+    {
+      "version": "0.13.14",
+      "date": "2026-12-14",
+      "notes": [
+        "Rückmeldung: unter Einstellungen → Über gibt es jetzt ein Fenster für Fehler und Verbesserungsvorschläge. Bei Vorschlägen kannst du optional dazuschreiben, warum es praktisch wäre und was dafür nötig sein könnte",
+        "„Senden“ schickt die Rückmeldung direkt an Nodra, „Kopieren“ und „Teilen“ geht auch. Geräteinfo und Fehlerprotokoll siehst du vorher und kannst sie abwählen, Inhalte deiner Seiten gehen nie mit",
+        "Was ist neu: Nach einem Update zeigt Nodra die Neuerungen, nachlesen unter Einstellungen → Über",
+        "Sicherung: Der Seitenverlauf ist jetzt mit in der Sicherungsdatei, dazu zeigt Nodra die letzte Sicherung und den belegten Speicher an"
+      ]
+    },
     {
       "version": "0.13.13",
       "date": "2026-12-14",
@@ -147,21 +157,6 @@
         "Tags verwalten neu gestaltet, Tags lassen sich dort direkt anlegen",
         "Aussehen: sieben Akzentfarben, Oberfläche (Standard, warm, kühl, hoher Kontrast), Rundungen, Gruppennamen der Leiste abschaltbar",
         "Hell/Dunkel wechselt mit einer Kreisblende"
-      ]
-    },
-    {
-      "version": "0.12.5",
-      "date": "2026-12-12",
-      "notes": [
-        "Überschrift gilt nur für die Zeile mit dem Cursor; Tab rückt ein, Umschalt+Tab zurück",
-        "Tastenkürzel selbst belegen (Einstellungen, Tasten) mit Konfliktanzeige; F6 bis F8 Überschriften, F2 markieren, F9 Aufzählung",
-        "Kürzel im Text: /b Text /b fett, /i kursiv, /u unterstrichen, /s durchgestrichen, /m markiert, /c Code",
-        "Nummerierung 1, a, A, i, I; Inhaltsverzeichnis als Block, Gliederung an der Seite, Suchen in der Seite (Strg+F)",
-        "Trennlinie anklickbar mit Stärke und Breite; Blattvorlagen leer, liniert, kariert, gepunktet, auch in A4-Seiten",
-        "Senkrechtes Menü für markierten Text (Rechtsklick oder nach dem Markieren am Tablet)",
-        "Bilder: Größe frei ziehen mit Einrasten bei 25 bis 100 %, links, mittig, rechts, Textumfluss, Doppeltippen öffnet Vollbild",
-        "Bilder ausfüllen: Stift und Textfelder auf eigener Ebene, das Bild bleibt unverändert, Export zeigt beides",
-        "Blatt automatisch erkennen und entzerren, ohne Download, von Hand nachziehbar"
       ]
     }
   ]

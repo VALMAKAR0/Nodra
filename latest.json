@@ -1,9 +1,18 @@
 {
-  "version": "1.0.6",
-  "build": 56,
+  "version": "1.0.7",
+  "build": 57,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.6/nodra-1.0.6.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.7/nodra-1.0.7.apk",
   "history": [
+    {
+      "version": "1.0.7",
+      "date": "2026-12-14",
+      "notes": [
+        "Zeichnen: Verschieben vieler Objekte (ganze Möbel) hängt nicht mehr – beim Ziehen wird pro Bild nur einmal gerechnet, die Flächenberechnung hat eine Zeitgrenze und findet Teile schneller.",
+        "Zeichnen: Es entstehen keine winzigen Linienstücke („Punkte“ an Endpunkten) mehr, wenn ein Linienende fast, aber nicht ganz auf einer anderen Linie liegt. Vorhandene Punkte verschwinden beim nächsten Bearbeiten.",
+        "Schwächere Geräte: weniger Rechenarbeit beim Greifen und Ziehen, Aufräumen der Linien bricht nach 0,3 Sekunden ab statt zu blockieren."
+      ]
+    },
     {
       "version": "1.0.6",
       "date": "2026-12-14",
@@ -139,15 +148,6 @@
         "Textbausteine: Datum, Uhrzeit, Tagesvorlage und Materialliste gibt es nach „/“ unter „Bausteine“, eigene legst du in den Einstellungen unter Editor an (mit Platzhaltern für Datum, Wochentag, Uhrzeit und Kalenderwoche)",
         "Die Seite merkt sich, wie weit du gescrollt hast, und springt beim Zurückkommen wieder dorthin",
         "Auf dem Handy sind Titel und Text bündig, die Schreibleiste zeigt mit einem weichen Rand, dass sie seitlich weitergeht, die Statusleiste nennt die Lesezeit, und beim Ziehen von Dateien über die Seite erscheint eine Ablagefläche"
-      ]
-    },
-    {
-      "version": "0.16.1",
-      "date": "2026-12-14",
-      "notes": [
-        "Neuer Ladebildschirm: gut drei Sekunden, die Karten fächern auf, das Netz baut sich Kante für Kante auf, der Kern zündet, dann folgen Schriftzug und ein Ladebalken, der wirklich bis zum Ende läuft. Antippen überspringt ihn, bei „Bewegung reduzieren“ ist er kurz",
-        "Schreiben: Enter im Titel springt direkt in den Text, der Platzhalter zeigt „/“ für Blöcke, der Cursor hat die Akzentfarbe, Absätze brechen ruhiger um (Silbentrennung, ausgewogene Überschriften) und der Text scrollt früher nach, damit die Zeile nicht an der unteren Kante klebt",
-        "Behoben: Die ganze Oberfläche konnte sich beim Tippen seitlich verschieben, wenn die Schreibleiste breiter war als das Fenster"
       ]
     }
   ]

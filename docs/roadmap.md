@@ -10,19 +10,19 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Editor-Typografie:** Schriftart, Größe, Zeilenhöhe und Textbreite.
 - **Zeichnen: Bedienung (0.13.11):** Leistenposition oben, links oder rechts per Knopf, aufgeräumte Hinweisleiste mit Schrittanzeige, Blatt-Menü öffnet sauber nach oben.
 
-## V0.14 — Fundament (in Arbeit)
+## V0.14 — Fundament (fertig)
 - **Tests im Repository (erledigt, 0.13.12):** Zwölf Prüfungen für Start, Einstellungen, Roadmap und Zeichnen laufen mit `npm run test:e2e` und bei jedem Push auf GitHub.
-- **Tablet-Test:** Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen.
+- **Tablet-Test:** Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen. Liegt bei Markus und läuft nebenher.
 - **Schneller Start (geprüft, 0.13.15):** KI (6 MB) und PDF laden schon erst bei Gebrauch, der Start braucht etwa 2,5 MB Code. Weiteres Verschlanken lohnt erst, wenn Messungen am Tablet es zeigen.
 - **Was ist neu (erledigt, 0.13.14):** Nach einem Update zeigt Nodra die Neuerungen, auch unter Einstellungen → Über.
 - **Rückmeldung: Fehler und Vorschläge (erledigt, 0.13.14):** Ein Fenster für beides. Bei Vorschlägen optional: warum es praktisch wäre und was dafür nötig sein könnte. Geräteinfo und Protokoll sind vorher sichtbar und abwählbar. „Senden“ geht direkt zu uns (Supabase, Tabelle `feedback`, siehe `supabase/feedback.sql`), „Kopieren“ und „Teilen“ bleiben bei dir. Noch offen: Status zurück an den Absender, Bild anhängen.
 - **Vollständige Sicherung (erledigt, 0.13.14 und 0.13.15):** Seitenverlauf ist in der Sicherung, die letzte Sicherung und der Speicher werden angezeigt. Nach 14 Tagen ohne Sicherung erinnert ein Hinweis oben (erledigt, 0.13.15).
 - **Absturz-Wiederherstellung (geprüft, 0.13.15):** Texte und Zeichnungen werden laufend gespeichert und beim Verlassen oder Wegwischen der App sofort geschrieben; ein eigener Entwurfsspeicher ist nicht nötig.
 
-## V0.15 — Stückliste und Zuschnitt (geplant)
-- **Stückliste als Reiter:** Eigener Reiter neben den Zeichen-Menüs: Tabelle mit Position, Anzahl, Benennung, Werkstoff und Maßen, aus der Zeichnung gefüllt (nur lesend). Aufs Blatt legen bleibt möglich.
+## V0.15 — Stückliste und Zuschnitt (in Arbeit)
+- **Stückliste als Reiter (erledigt, 0.14.0):** Der Reiter „Liste“ neben den Zeichen-Menüs zeigt die Stückliste neben der Zeichnung: aus Positionsnummern und Verbindern füllen (nur lesend), von Hand ergänzen, als CSV laden, aufs Blatt legen. Noch offen: Teile auch ohne Positionsnummern aus den Werkstoff-Schraffuren lesen.
 - **Zuschnittliste:** Teile mit Länge, Breite, Dicke, Faserrichtung und Kanten, sortiert nach Werkstoff.
-- **Export:** PDF und CSV für Stückliste und Zuschnittliste.
+- **Export:** CSV für die Stückliste gibt es (0.14.0). Noch offen: PDF, und beides für die Zuschnittliste.
 - **Werkstoff-Datenbank:** Dichte und Plattenmaße, daraus Gewicht und Kosten je Teil.
 - **Plattenverschnitt-Planer:** Teile auf Platten verteilen (zum Beispiel 2800 × 2070) und Reste zeigen.
 - **Kantenliste:** Anleimer und ABS je Teil, in Metern gesamt.

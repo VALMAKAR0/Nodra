@@ -41,7 +41,7 @@ export const tests = {
     await page.getByRole("button", { name: "Werkzeugleiste anheften" }).click();
     await page.getByRole("menuitem", { name: "Links" }).click();
     await page.waitForTimeout(500);
-    assert.equal(await page.locator("[data-testid=side-dock] [role=tab]").count(), 9);
+    assert.equal(await page.locator("[data-testid=side-dock] [role=tab]").count(), 10);
     assert.equal(await page.locator("[data-testid=side-dock] [data-testid=tool-strip]").count(), 1);
     assert.equal(await page.locator("[data-testid=drawing-editor] [role=tablist]").count(), 1, "oben darf keine Gruppenleiste mehr stehen");
     await page.locator("[data-testid=side-dock] [data-cat=bemassen]").click();
@@ -78,6 +78,29 @@ export const tests = {
     await click(60, 100);
     await click(120, 100);
     assert.equal(await page.locator("[data-testid=draw-notice]").count(), 0);
+  },
+  "Reiter Liste: Stückliste neben der Zeichnung bearbeiten, auf das Blatt legen und als CSV laden": async (page, base) => {
+    await newDrawing(page, base);
+    assert.equal(await page.locator("[data-testid=bom-panel]").count(), 0);
+    await page.locator("[data-cat=liste]").first().click();
+    await page.locator("[data-testid=bom-panel]").waitFor();
+    assert.equal(await page.locator("[data-testid=tool-strip]").count(), 0, "für die Liste gibt es keine Werkzeugleiste");
+    const bom = page.locator("[data-testid=bom-panel]");
+    await bom.getByLabel("Benennung Zeile 1").fill("Seitenwand");
+    await bom.getByLabel("Menge Zeile 1").fill("2");
+    await bom.getByLabel("Werkstoff Zeile 1").fill("Buche");
+    const [dl] = await Promise.all([page.waitForEvent("download"), bom.getByTestId("bom-csv").click()]);
+    assert.match(dl.suggestedFilename(), /stueckliste\.csv$/);
+    const text = (await (await import("node:fs/promises")).readFile(await dl.path(), "utf8"));
+    assert.match(text, /Pos\.;Menge;Benennung/);
+    assert.match(text, /1;2;Seitenwand;Buche/);
+    await bom.getByRole("button", { name: "Auf das Blatt legen" }).click();
+    await page.waitForTimeout(400);
+    assert.equal(await bom.getByRole("button", { name: "Auf dem Blatt aktualisieren" }).count(), 1);
+    // zurück zu den Werkzeugen
+    await page.locator("[data-cat=zeichnen]").first().click();
+    await page.locator("[data-testid=tool-strip]").waitFor();
+    assert.equal(await page.locator("[data-testid=bom-panel]").count(), 0);
   },
   "Mehrere Maßstäbe: anlegen, wechseln, entfernen": async (page, base) => {
     await newDrawing(page, base);

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.14.0",
+    "date": "2026-12-14",
+    "notes": [
+      "Neuer Reiter „Liste“ im Zeichner: Die Stückliste steht neben der Zeichnung. Aus Positionsnummern und Verbindern füllen, von Hand ergänzen, als CSV laden oder aufs Blatt legen",
+      "Damit ist V0.14 (Fundament) fertig: Tests im Projekt, Rückmeldung, Was ist neu, Sicherung mit Seitenverlauf und Erinnerung"
+    ]
+  },
+  {
     "version": "0.13.15",
     "date": "2026-12-14",
     "notes": [

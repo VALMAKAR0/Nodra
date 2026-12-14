@@ -28,10 +28,10 @@ export const roadmap: RoadmapStep[] = [
   {
     version: "V0.14",
     name: "Fundament",
-    state: "jetzt",
+    state: "fertig",
     items: [
       i("Tests im Repository (erledigt, 0.13.12)", "Zwölf Prüfungen für Start, Einstellungen, Roadmap und Zeichnen laufen mit `npm run test:e2e` und bei jedem Push auf GitHub."),
-      i("Tablet-Test", "Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen."),
+      i("Tablet-Test", "Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen. Liegt bei Markus und läuft nebenher."),
       i("Schneller Start (geprüft, 0.13.15)", "KI (6 MB) und PDF laden schon erst bei Gebrauch, der Start braucht etwa 2,5 MB Code. Weiteres Verschlanken lohnt erst, wenn Messungen am Tablet es zeigen."),
       i("Was ist neu (erledigt, 0.13.14)", "Nach einem Update zeigt Nodra die Neuerungen, auch unter Einstellungen → Über."),
       i("Rückmeldung: Fehler und Vorschläge (erledigt, 0.13.14)", "Ein Fenster für beides. Bei Vorschlägen optional: warum es praktisch wäre und was dafür nötig sein könnte. Geräteinfo und Protokoll sind vorher sichtbar und abwählbar. „Senden“ geht direkt zu uns (Supabase), „Kopieren“ und „Teilen“ bleiben bei dir. Noch offen: Status zurück an den Absender, Bild anhängen."),
@@ -42,11 +42,11 @@ export const roadmap: RoadmapStep[] = [
   {
     version: "V0.15",
     name: "Stückliste und Zuschnitt",
-    state: "geplant",
+    state: "jetzt",
     items: [
-      i("Stückliste als Reiter", "Eigener Reiter neben den Zeichen-Menüs: Tabelle mit Position, Anzahl, Benennung, Werkstoff und Maßen, aus der Zeichnung gefüllt (nur lesend). Aufs Blatt legen bleibt möglich."),
+      i("Stückliste als Reiter (erledigt, 0.14.0)", "Der Reiter „Liste“ neben den Zeichen-Menüs zeigt die Stückliste neben der Zeichnung: aus Positionsnummern und Verbindern füllen (nur lesend), von Hand ergänzen, als CSV laden, aufs Blatt legen. Noch offen: Teile auch ohne Positionsnummern aus den Werkstoff-Schraffuren lesen."),
       i("Zuschnittliste", "Teile mit Länge, Breite, Dicke, Faserrichtung und Kanten, sortiert nach Werkstoff."),
-      i("Export", "PDF und CSV für Stückliste und Zuschnittliste."),
+      i("Export", "CSV für die Stückliste gibt es (0.14.0). Noch offen: PDF, und beides für die Zuschnittliste."),
       i("Werkstoff-Datenbank", "Dichte und Plattenmaße, daraus Gewicht und Kosten je Teil."),
       i("Plattenverschnitt-Planer", "Teile auf Platten verteilen (zum Beispiel 2800 × 2070) und Reste zeigen."),
       i("Kantenliste", "Anleimer und ABS je Teil, in Metern gesamt."),

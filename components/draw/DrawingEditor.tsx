@@ -2630,7 +2630,8 @@ function StatusBar() {
   );
 }
 
-function BomDialog({ onClose }: { onClose: () => void }) {
+/** Stückliste bearbeiten: im Fenster oder als Reiter (inline) */
+function BomEditor({ onClose, inline }: { onClose: () => void; inline?: boolean }) {
   const doc = useDraw((s) => s.doc);
   const change = useDraw((s) => s.change);
   const update = useDraw((s) => s.update);
@@ -2681,6 +2682,11 @@ function BomDialog({ onClose }: { onClose: () => void }) {
     const fr = [...fasts.entries()].map(([k, v]) => [String(++pos), String(v.n), k, v.mat, ""]);
     setRows([...next, ...extra, ...fr]);
   };
+  const csv = () => {
+    const q = (x: string) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
+    const lines = [BOM_HEAD, ...rows.filter((r) => r.slice(1).some((x) => x.trim()))].map((r) => r.map(q).join(";"));
+    download(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), `${safeName(doc.sheet.fields.title || "stueckliste")}-stueckliste.csv`);
+  };
   const save = () => {
     const clean = rows.filter((r) => r.slice(1).some((x) => x.trim()));
     if (existing) {
@@ -2696,8 +2702,8 @@ function BomDialog({ onClose }: { onClose: () => void }) {
     onClose();
   };
   return (
-    <Modal title="Stückliste" onClose={onClose}>
-      <p className="mb-2 text-xs text-muted">Steht über dem Schriftfeld und lässt sich wie jedes Objekt verschieben. Leere Zeilen werden weggelassen.</p>
+    <>
+      <p className="mb-2 text-xs text-muted">{inline ? "Die Liste wird aus den Positionsnummern und Verbindern der Zeichnung gelesen. " : ""}Auf dem Blatt steht sie über dem Schriftfeld und lässt sich wie jedes Objekt verschieben. Leere Zeilen werden weggelassen.</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead>
@@ -2736,6 +2742,9 @@ function BomDialog({ onClose }: { onClose: () => void }) {
           <button type="button" data-testid="bom-fill" className={chipCls(true)} onClick={fill}>
             Aus Positionen füllen
           </button>
+          <button type="button" data-testid="bom-csv" className={chipCls(false)} onClick={csv}>
+            CSV
+          </button>
         </div>
         <div className="flex gap-2">
           {existing && (
@@ -2744,11 +2753,29 @@ function BomDialog({ onClose }: { onClose: () => void }) {
             </button>
           )}
           <button type="button" className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11" onClick={save}>
-            Übernehmen
+            {inline ? (existing ? "Auf dem Blatt aktualisieren" : "Auf das Blatt legen") : "Übernehmen"}
           </button>
         </div>
       </div>
+    </>
+  );
+}
+
+function BomDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Stückliste" onClose={onClose}>
+      <BomEditor onClose={onClose} />
     </Modal>
+  );
+}
+
+/** Reiter „Liste“: die Stückliste neben der Zeichnung */
+function BomPanel() {
+  return (
+    <aside data-testid="bom-panel" aria-label="Stückliste" className="scroll-thin w-[min(600px,60vw)] shrink-0 overflow-y-auto border-l border-line bg-surface p-3">
+      <h3 className="mb-2 text-sm font-semibold">Stückliste</h3>
+      <BomEditor inline onClose={() => {}} />
+    </aside>
   );
 }
 
@@ -2815,7 +2842,7 @@ function HelpDialog({ onClose, onTour }: { onClose: () => void; onTour: () => vo
   );
 }
 
-type Cat = "auswahl" | "zeichnen" | "bemassen" | "aendern" | "ansichten" | "werkstoff" | "verbinder" | "fang" | "layer";
+type Cat = "auswahl" | "zeichnen" | "bemassen" | "aendern" | "ansichten" | "werkstoff" | "verbinder" | "liste" | "fang" | "layer";
 const CATS: [Cat, string, LucideIcon][] = [
   ["auswahl", "Auswahl", MousePointer2],
   ["zeichnen", "Zeichnen", PenTool],
@@ -2824,6 +2851,7 @@ const CATS: [Cat, string, LucideIcon][] = [
   ["ansichten", "Ansichten", Slice],
   ["werkstoff", "Werkstoff", SwatchBook],
   ["verbinder", "Verbinder", Hammer],
+  ["liste", "Liste", TableProperties],
   ["fang", "Fang", Magnet],
   ["layer", "Layer", Layers],
 ];
@@ -3449,7 +3477,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   const sidePanel = (where: "links" | "rechts") => (
     <div data-testid="side-dock" data-side={where} className="flex shrink-0 bg-surface">
       {where === "links" && <CatTabs cat={cat} setCat={setCat} open={stripOpen} setOpen={setStripOpen} vertical className={"flex w-12 shrink-0 border-r border-line py-1.5 [@media(pointer:coarse)]:w-14"} />}
-      {stripOpen && <ToolStrip cat={cat} side={where} onBom={() => setBomOpen(true)} />}
+      {stripOpen && cat !== "liste" && <ToolStrip cat={cat} side={where} onBom={() => setBomOpen(true)} />}
       {where === "rechts" && <CatTabs cat={cat} setCat={setCat} open={stripOpen} setOpen={setStripOpen} vertical className={"flex w-12 shrink-0 border-l border-line py-1.5 [@media(pointer:coarse)]:w-14"} />}
     </div>
   );
@@ -3526,7 +3554,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
         )}
       </div>
       {!side && <div className={"flex shrink-0 border-b border-line bg-surface px-1.5 py-0.5 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")}>{catTabs("flex min-w-0 flex-1")}</div>}
-      {!side && stripOpen && <ToolStrip cat={cat} onBom={() => setBomOpen(true)} />}
+      {!side && stripOpen && cat !== "liste" && <ToolStrip cat={cat} onBom={() => setBomOpen(true)} />}
       <div className="relative flex min-h-0 flex-1">
         {side === "links" && sidePanel("links")}
         <div className="relative min-h-0 min-w-0 flex-1">
@@ -3536,6 +3564,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
           }} />
           <Props />
         </div>
+        {cat === "liste" && stripOpen && <BomPanel />}
         {taskOpen && <TaskPanel onClose={() => setTaskOpen(false)} />}
         {side === "rechts" && sidePanel("rechts")}
       </div>

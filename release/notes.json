@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.16.2",
+    "date": "2026-12-14",
+    "notes": [
+      "Fokusmodus: nur der Text, Leisten und Seitenleiste sind weg. Ein Knopf oben (oder Strg+Umschalt+F, oder der Befehl in der Suche) schaltet ihn ein, Esc, „Fokus beenden“ oder Zurück beendet ihn",
+      "Überschriften lassen sich einklappen: ein kleiner Pfeil hinter der Überschrift blendet den Abschnitt aus und zeigt, wie viele Blöcke darunter stehen. Der Text selbst bleibt unverändert, und wer hineinspringt (Suchen, Pfeiltasten), klappt ihn wieder auf",
+      "Textbausteine: Datum, Uhrzeit, Tagesvorlage und Materialliste gibt es nach „/“ unter „Bausteine“, eigene legst du in den Einstellungen unter Editor an (mit Platzhaltern für Datum, Wochentag, Uhrzeit und Kalenderwoche)",
+      "Die Seite merkt sich, wie weit du gescrollt hast, und springt beim Zurückkommen wieder dorthin",
+      "Auf dem Handy sind Titel und Text bündig, die Schreibleiste zeigt mit einem weichen Rand, dass sie seitlich weitergeht, die Statusleiste nennt die Lesezeit, und beim Ziehen von Dateien über die Seite erscheint eine Ablagefläche"
+    ]
+  },
+  {
     "version": "0.16.1",
     "date": "2026-12-14",
     "notes": [

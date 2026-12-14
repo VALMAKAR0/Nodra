@@ -2,10 +2,11 @@
 
 import { Select as Pick } from "@/components/ui/Select";
 import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
+import { loadSnippets, saveSnippets, type Snippet } from "@/lib/snippets";
 import { comboLabel, comboOf, KEY_ACTIONS, keyOf, loadKeys, saveKeys } from "@/components/editor/textExtras";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, ChevronDown, Database, Download, Eye, EyeOff, Info, Keyboard, Loader2, Palette, Sparkles, Type, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Database, Download, Eye, EyeOff, Info, Keyboard, Loader2, Palette, Plus, Sparkles, Trash2, Type, type LucideIcon } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { roadmap } from "@/lib/roadmap";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
@@ -15,7 +16,7 @@ import { CleanupPanel } from "@/components/dialogs/Cleanup";
 import { ACCENTS, BACKDROPS, GLASSES, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Look, type Motion, type Radius } from "@/lib/appearance";
 import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
-import { ghostBtn, primaryBtn } from "@/components/ui/styles";
+import { ghostBtn, iconBtn, primaryBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
 import { Logo } from "@/components/ui/Logo";
@@ -440,6 +441,40 @@ function TypographyRows() {
   );
 }
 
+/** Eigene Textbausteine: erscheinen im Slash-Menü unter „Bausteine“ */
+function SnippetRows() {
+  const [list, setList] = useState<Snippet[]>(() => loadSnippets());
+  const set = (n: Snippet[]) => {
+    setList(n);
+    saveSnippets(n);
+  };
+  const up = (id: string, p: Partial<Snippet>) => set(list.map((s) => (s.id === id ? { ...s, ...p } : s)));
+  return (
+    <>
+      <Head>Textbausteine</Head>
+      <div className="s-card space-y-3" data-testid="snippets">
+        <p className="text-xs text-muted">
+          Eigene Bausteine erscheinen im Text nach „/“ unter „Bausteine“. Platzhalter: {"{datum}"}, {"{wochentag}"}, {"{uhrzeit}"}, {"{kw}"}.
+        </p>
+        {list.map((s, i) => (
+          <div key={s.id} className="space-y-1.5 rounded-xl border border-line p-2.5" data-testid="snippet">
+            <div className="flex items-center gap-2">
+              <input aria-label={`Name des Bausteins ${i + 1}`} value={s.name} onChange={(e) => up(s.id, { name: e.target.value })} placeholder="Name, zum Beispiel Kontrolle" className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-accent [@media(pointer:coarse)]:h-11" />
+              <button type="button" aria-label={`Baustein ${i + 1} löschen`} onClick={() => set(list.filter((x) => x.id !== s.id))} className={iconBtn}>
+                <Trash2 size={16} />
+              </button>
+            </div>
+            <textarea aria-label={`Text des Bausteins ${i + 1}`} value={s.text} onChange={(e) => up(s.id, { text: e.target.value })} rows={3} placeholder="Text, mehrere Zeilen sind möglich" className="w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 text-sm outline-none focus:border-accent" />
+          </div>
+        ))}
+        <button type="button" data-testid="snippet-add" onClick={() => set([...list, { id: Math.random().toString(36).slice(2, 9), name: "", text: "" }])} className={ghostBtn}>
+          <Plus size={15} /> Baustein hinzufügen
+        </button>
+      </div>
+    </>
+  );
+}
+
 function EditorTab() {
   return (
     <>
@@ -447,6 +482,7 @@ function EditorTab() {
       <SpellRow />
       <PaperRow />
       <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften, ** für Fett."><span className="text-sm text-muted">Immer an</span></Row>
+      <SnippetRows />
     </>
   );
 }

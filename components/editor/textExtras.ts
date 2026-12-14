@@ -433,3 +433,107 @@ export const CustomKeys = Extension.create({
     ];
   },
 });
+
+// ——— Überschriften einklappen (nur Ansicht, am Dokument ändert sich nichts) ———
+
+const foldKey = new PluginKey<number[]>("headingFold");
+
+type FoldRange = { head: number; from: number; to: number; count: number };
+
+/** Zu jeder eingeklappten Überschrift: welche Blöcke darunter verborgen sind (bis zur nächsten gleich großen oder größeren Überschrift) */
+function foldRanges(doc: import("@tiptap/pm/model").Node, folded: number[]): FoldRange[] {
+  const set = new Set(folded);
+  const out: FoldRange[] = [];
+  let cur: (FoldRange & { level: number }) | null = null;
+  doc.forEach((node, offset) => {
+    if (node.type.name === "heading") {
+      const level = Number(node.attrs.level) || 1;
+      if (cur && level <= cur.level) {
+        out.push(cur);
+        cur = null;
+      }
+      if (!cur && set.has(offset)) cur = { head: offset, from: offset + node.nodeSize, to: offset + node.nodeSize, count: 0, level };
+      return;
+    }
+    if (cur) {
+      cur.to = offset + node.nodeSize;
+      cur.count++;
+    }
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+
+const CHEVRON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+
+export const HeadingFold = Extension.create({
+  name: "headingFold",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<number[]>({
+        key: foldKey,
+        state: {
+          init: () => [],
+          apply(tr, folded, _old, state) {
+            let f = folded;
+            if (tr.docChanged) f = f.map((p) => tr.mapping.mapResult(p)).filter((r) => !r.deleted).map((r) => r.pos);
+            const meta = tr.getMeta(foldKey) as { toggle: number } | undefined;
+            if (meta) f = f.includes(meta.toggle) ? f.filter((p) => p !== meta.toggle) : [...f, meta.toggle];
+            // Wer in verborgenen Text springt (Suchen, Pfeiltasten, Tippen), klappt die Überschrift wieder auf
+            if (f.length && (tr.selectionSet || tr.docChanged) && !meta) {
+              const at = state.selection.from;
+              const open = new Set(foldRanges(state.doc, f).filter((r) => at >= r.from && at < r.to).map((r) => r.head));
+              if (open.size) f = f.filter((p) => !open.has(p));
+            }
+            return f;
+          },
+        },
+        props: {
+          decorations(state) {
+            const folded = foldKey.getState(state) ?? [];
+            const ranges = foldRanges(state.doc, folded);
+            const byHead = new Map(ranges.map((r) => [r.head, r]));
+            const decos: Decoration[] = [];
+            state.doc.forEach((node, offset) => {
+              if (node.type.name !== "heading") return;
+              const r = byHead.get(offset);
+              if (r) decos.push(Decoration.node(offset, offset + node.nodeSize, { class: "is-folded" }));
+              decos.push(
+                Decoration.widget(
+                  offset + node.nodeSize - 1,
+                  (view) => {
+                    const b = document.createElement("button");
+                    b.type = "button";
+                    b.className = "nodra-fold-btn";
+                    b.contentEditable = "false";
+                    b.setAttribute("data-testid", "fold-btn");
+                    b.setAttribute("aria-expanded", r ? "false" : "true");
+                    b.setAttribute("aria-label", r ? "Abschnitt aufklappen" : "Abschnitt einklappen");
+                    b.innerHTML = CHEVRON + (r ? `<span class="nodra-fold-count">${r.count === 1 ? "1 Block" : r.count + " Blöcke"}</span>` : "");
+                    b.addEventListener("mousedown", (e) => e.preventDefault());
+                    b.addEventListener("click", (e) => {
+                      e.preventDefault();
+                      view.dispatch(view.state.tr.setMeta(foldKey, { toggle: offset }));
+                    });
+                    return b;
+                  },
+                  { side: 1, key: `fold-${offset}-${r ? r.count : "open"}`, ignoreSelection: true },
+                ),
+              );
+            });
+            for (const r of ranges) {
+              let pos = r.from;
+              while (pos < r.to) {
+                const n = state.doc.nodeAt(pos);
+                if (!n) break;
+                decos.push(Decoration.node(pos, pos + n.nodeSize, { class: "nodra-fold-hide" }));
+                pos += n.nodeSize;
+              }
+            }
+            return DecorationSet.create(state.doc, decos);
+          },
+        },
+      }),
+    ];
+  },
+});

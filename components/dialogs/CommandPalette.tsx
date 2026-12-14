@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, Download, FilePlus2, FileUp, FolderPlus, Hash, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, Download, FilePlus2, FileUp, FolderPlus, Hash, ListTree, Maximize2, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
 import { searchPages } from "@/components/views/SearchView";
@@ -42,6 +42,12 @@ export function CommandPalette() {
     { label: "Tags verwalten", icon: Hash, run: () => setDialog("tags") },
     { label: "Importieren (Text, Markdown, HTML)", icon: FileUp, run: () => setDialog("import") },
     ...(useUi.getState().view === "editor" && useUi.getState().pageId ? [{ label: "Seite exportieren", icon: Download, run: () => setDialog("export", useUi.getState().pageId) }] : []),
+    ...(useUi.getState().view === "editor" && useUi.getState().pageId
+      ? [
+          { label: "Fokusmodus (nur der Text)", icon: Maximize2, run: () => { setDialog(null); useUi.getState().setFocus(true); } },
+          { label: "Gliederung der Seite", icon: ListTree, run: () => { setDialog(null); setPanel("outline"); } },
+        ]
+      : []),
     { label: "Volltextsuche", icon: Search, run: () => { setDialog(null); setView("search"); } },
     { label: "KI fragen (Zusammenfassen, Lernkarten, Quiz …)", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
     { label: "Einstellungen", icon: Settings, run: () => setDialog("settings") },

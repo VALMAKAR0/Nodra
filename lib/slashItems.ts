@@ -1,6 +1,6 @@
 import {
   Heading1, Heading2, Heading3, Info, ImageIcon as Image, ListChecks, List, ListCollapse, ListOrdered, Minus, Network, Paperclip, PenLine,
-  Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, FileSymlink, type LucideIcon,
+  Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, FileSymlink, CalendarDays, Clock, ClipboardList, TextCursorInput, type LucideIcon,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { applyType, type TypeId } from "@/lib/blocks";
@@ -11,6 +11,7 @@ import { insertMindmap } from "@/components/editor/mindmapNode";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
+import { dailyContent, loadSnippets, materialTable, snippetContent } from "@/lib/snippets";
 
 export type SlashItem = {
   id: string;
@@ -85,13 +86,29 @@ export const slashItems: SlashItem[] = [
   { id: "drawing", title: "Zeichenblatt", hint: "Technische Zeichnung mit Maßstab", keywords: "zeichnung zeichenblatt technisch cad bemaßung", icon: Ruler, group: "Einfügen", run: (e) => insertDrawing(e) },
 ];
 
+/** Eingebaute und eigene Textbausteine, bei jedem Öffnen des Menüs frisch gelesen */
+function snippetItems(): SlashItem[] {
+  const built: SlashItem[] = [
+    { id: "sn-datum", title: "Datum", hint: "Heutiges Datum, zum Beispiel Montag, 14.12.2026", keywords: "datum heute tag baustein", icon: CalendarDays, group: "Bausteine", run: (e) => e.chain().focus().insertContent(snippetContent("{wochentag}, {datum}") as string).run() },
+    { id: "sn-uhrzeit", title: "Uhrzeit", hint: "Aktuelle Uhrzeit", keywords: "uhrzeit zeit jetzt baustein", icon: Clock, group: "Bausteine", run: (e) => e.chain().focus().insertContent(snippetContent("{uhrzeit}") as string).run() },
+    { id: "sn-tag", title: "Tagesvorlage", hint: "Aufgaben und Notizen für den Tag", keywords: "tagesvorlage tag aufgaben notizen heute baustein", icon: ClipboardList, group: "Bausteine", run: (e) => e.chain().focus().insertContent(dailyContent()).run() },
+    { id: "sn-material", title: "Materialliste", hint: "Tabelle mit Menge, Bezeichnung und Maß", keywords: "material liste tabelle holz baustein", icon: Table, group: "Bausteine", run: (e) => e.chain().focus().insertContent(materialTable()).run() },
+  ];
+  const own = loadSnippets().filter((s) => s.name.trim() && s.text.trim()).map<SlashItem>((s) => ({
+    id: "sn-own-" + s.id, title: s.name.trim(), hint: s.text.trim().replace(/\s+/g, " ").slice(0, 60), keywords: "baustein eigener textbaustein " + s.text.slice(0, 80), icon: TextCursorInput, group: "Bausteine",
+    run: (e) => e.chain().focus().insertContent(snippetContent(s.text)).run(),
+  }));
+  return [...built, ...own];
+}
+
 const norm = (s: string) => s.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss");
 
 export function filterSlash(query: string): SlashItem[] {
   const q = norm(query.trim());
-  if (!q) return slashItems;
+  const pool = [...slashItems, ...snippetItems()];
+  if (!q) return pool;
   const words = q.split(/\s+/);
-  return slashItems
+  return pool
     .map((it) => {
       const title = norm(it.title);
       const hay = title + " " + norm(it.keywords);

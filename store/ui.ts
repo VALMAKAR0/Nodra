@@ -21,6 +21,9 @@ type UiState = {
   theme: Theme;
   sidebarOpen: boolean;
   sidebarCollapsed: boolean;
+  /** Fokusmodus: nur der Text, Leisten und Seitenleiste ausgeblendet */
+  focus: boolean;
+  setFocus: (on: boolean) => void;
   spellcheck: boolean;
   paper: boolean;
   folderId: string | null;
@@ -76,6 +79,8 @@ export const useUi = create<UiState>((set) => ({
   theme: "dark",
   sidebarOpen: false,
   sidebarCollapsed: false,
+  focus: false,
+  setFocus: (focus) => set({ focus, ...(focus ? { sidebarOpen: false, panel: null } : {}) }),
   spellcheck: true,
   paper: false,
   folderId: null,
@@ -88,7 +93,7 @@ export const useUi = create<UiState>((set) => ({
   settingsTab: "erscheinung",
   installDismissed: false,
   feature: null,
-  setView: (view) => set({ view, sidebarOpen: false, panel: null }),
+  setView: (view) => set({ view, sidebarOpen: false, panel: null, focus: false }),
   openPage: (id, kind, opts) =>
     set({
       view: "editor",

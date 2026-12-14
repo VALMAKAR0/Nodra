@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight, Bold, Box, ChevronDown, ChevronUp, Circle, Code, Copy, Eraser, FileOutput, FlipHorizontal, Grid3x3, Heading1,
   Highlighter, Image as ImageIcon, Info, Italic, Lasso, Layers, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered,
@@ -545,6 +545,42 @@ const tabs: { id: Mode; label: string; icon: LucideIcon }[] = [
   { id: "zeichnen", label: "Zeichnen", icon: Ruler },
 ];
 
+/** Die Leiste scrollt seitlich; ein weicher Rand zeigt, auf welcher Seite noch etwas kommt */
+function Ribbon({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ l: false, r: false });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const l = el.scrollLeft > 4;
+    const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setEdge((e) => (e.l === l && e.r === r ? e : { l, r }));
+  }, []);
+  useEffect(() => {
+    measure();
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  });
+  const fade = `linear-gradient(90deg, ${edge.l ? "transparent, #000 36px" : "#000, #000 0"}, ${edge.r ? "#000 calc(100% - 36px), transparent" : "#000 100%, #000"})`;
+  return (
+    <div
+      ref={ref}
+      role="tabpanel"
+      data-testid="ribbon"
+      data-fade={(edge.l ? "l" : "") + (edge.r ? "r" : "") || undefined}
+      onScroll={measure}
+      style={edge.l || edge.r ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
+      className="scroll-thin relative flex gap-3 overflow-x-auto border-t border-line bg-bg/40 px-3 py-2 sm:px-5"
+    >
+      {children}
+    </div>
+  );
+}
+
 export function ModeBar() {
   const mode = useUi((s) => s.mode);
   const setMode = useUi((s) => s.setMode);
@@ -584,11 +620,11 @@ export function ModeBar() {
         </button>
       </div>
       {ribbonOpen && (
-        <div role="tabpanel" className="scroll-thin relative flex gap-3 overflow-x-auto border-t border-line bg-bg/40 px-3 py-2 sm:px-5">
+        <Ribbon>
           {mode === "schreiben" && <Schreiben />}
           {mode === "freihand" && <Freihand />}
           {mode === "zeichnen" && <Zeichnen />}
-        </div>
+        </Ribbon>
       )}
     </div>
   );

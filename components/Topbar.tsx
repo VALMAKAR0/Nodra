@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun } from "lucide-react";
+import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun } from "lucide-react";
 import { usePage } from "@/lib/hooks";
 import { useUi } from "@/store/ui";
 import { Menu } from "@/components/ui/Menu";
@@ -86,6 +86,11 @@ export function Topbar() {
       >
         <Sparkles size={19} />
       </button>
+      {view === "editor" && page?.kind === "text" && (
+        <button type="button" aria-label="Fokusmodus" title="Fokusmodus (Strg Umschalt F)" data-testid="focus-on" onClick={() => useUi.getState().setFocus(true)} className={iconBtn + " hidden sm:inline-flex"}>
+          <Maximize2 size={18} />
+        </button>
+      )}
       <button type="button" aria-label="Teilen" onClick={() => setDialog("share")} className={iconBtn}>
         <Share2 size={19} />
       </button>

@@ -37,6 +37,7 @@ import { useUpdate } from "@/lib/update";
 import { usePageIndexSync } from "@/lib/pageIndex";
 import { backfillIndex } from "@/lib/indexer";
 import { UpdateBanner, UpdateDialog } from "@/components/UpdateUi";
+import { Minimize2 } from "lucide-react";
 import { BackupBanner } from "@/components/BackupBanner";
 import { ReportReminder } from "@/components/report/ReportReminder";
 import { OnlineToast } from "@/components/OfflineStatus";
@@ -51,6 +52,7 @@ export function Shell() {
   usePageIndexSync();
   const panel = useUi((s) => s.panel);
   const sidebarOpen = useUi((s) => s.sidebarOpen);
+  const focus = useUi((s) => s.focus);
 
   // Zurück-Geste: offene Ebenen schließen, zuletzt vorherige Ansicht
   useEffect(() => {
@@ -94,6 +96,10 @@ export function Shell() {
   useBack(!!dialog, () => {
     if (useUi.getState().dialog === "imageEdit") useEditorStore.getState().setImageEdit(null);
     setDialog(null);
+    return true;
+  });
+  useBack(focus, () => {
+    useUi.getState().setFocus(false);
     return true;
   });
   useBack(!!panel, () => {
@@ -206,6 +212,13 @@ export function Shell() {
         const st = useUi.getState();
         st.setSidebarCollapsed(!st.sidebarCollapsed);
       }
+      // Fokusmodus: Strg+Umschalt+F an, Esc aus
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        const st = useUi.getState();
+        if (st.view === "editor") st.setFocus(!st.focus);
+      }
+      if (e.key === "Escape" && useUi.getState().focus && !useUi.getState().dialog && !document.querySelector('[role="dialog"], [role="menu"]')) useUi.getState().setFocus(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -213,13 +226,27 @@ export function Shell() {
 
   return (
     <div className="nodra-ambient flex h-dvh overflow-clip pt-[var(--top-gap)]">
-      <Sidebar />
+      {!focus && <Sidebar />}
       <div className="flex min-w-0 flex-1 flex-col">
-        <UpdateBanner />
-        <BackupBanner />
-        <ReportReminder />
+        {!focus && (
+          <>
+            <UpdateBanner />
+            <BackupBanner />
+            <ReportReminder />
+          </>
+        )}
         <OnlineToast />
-        <Topbar />
+        {!focus && <Topbar />}
+        {focus && (
+          <button
+            type="button"
+            data-testid="focus-exit"
+            onClick={() => useUi.getState().setFocus(false)}
+            className="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-50 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/80 px-3 py-1.5 text-xs font-medium text-muted opacity-60 backdrop-blur transition-opacity hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:py-2.5"
+          >
+            <Minimize2 size={14} /> Fokus beenden
+          </button>
+        )}
         <div className="flex min-h-0 flex-1">
           <main ref={mainRef} className={"min-w-0 flex-1 " + (view === "editor" ? "nodra-page" : "")}>
             {!active && <div className="h-full" aria-busy="true" />}

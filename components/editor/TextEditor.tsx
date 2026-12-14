@@ -16,7 +16,7 @@ import { BlockHandle } from "@/components/editor/BlockHandle";
 import { SlashMenu } from "@/components/editor/SlashMenu";
 import { SlashCommand } from "@/components/editor/slash";
 import { BesideClick } from "@/components/editor/beside";
-import { CustomKeys, FindInPage, MarkerShortcuts } from "@/components/editor/textExtras";
+import { CustomKeys, FindInPage, HeadingFold, MarkerShortcuts } from "@/components/editor/textExtras";
 import { useFree, useFreeKeys } from "@/components/free/store";
 import { welcomeDoc } from "@/lib/welcome";
 import type { JSONContent } from "@tiptap/react";
@@ -42,6 +42,7 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       SlashCommand,
       BesideClick,
       FindInPage,
+      HeadingFold,
       MarkerShortcuts,
       CustomKeys,
       PageLinkSuggest.configure({ pageId: page.id }),
@@ -192,8 +193,44 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
     editor.setEditable(!free, false);
   }, [editor, mode]);
 
+  // Beim Ziehen von Dateien über das Fenster zeigt eine Fläche, wo sie landen
+  const [dropping, setDropping] = useState(false);
+  useEffect(() => {
+    let depth = 0;
+    const has = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+    const on = (e: DragEvent) => {
+      if (!has(e)) return;
+      depth++;
+      setDropping(true);
+    };
+    const off = (e: DragEvent) => {
+      if (!has(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setDropping(false);
+    };
+    const end = () => {
+      depth = 0;
+      setDropping(false);
+    };
+    window.addEventListener("dragenter", on);
+    window.addEventListener("dragleave", off);
+    window.addEventListener("drop", end);
+    window.addEventListener("dragend", end);
+    return () => {
+      window.removeEventListener("dragenter", on);
+      window.removeEventListener("dragleave", off);
+      window.removeEventListener("drop", end);
+      window.removeEventListener("dragend", end);
+    };
+  }, []);
+
   return (
-    <div ref={wrap} className="relative pl-9 sm:pl-0">
+    <div ref={wrap} className="relative pl-7 sm:pl-0">
+      {dropping && (
+        <div aria-hidden="true" data-testid="drop-zone" className="pointer-events-none absolute -inset-2 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-accent bg-accent-soft/60 text-sm font-medium text-accent">
+          Hier ablegen: Bilder und Dateien landen im Text
+        </div>
+      )}
       <EditorContent editor={editor} />
       {editor && <BlockHandle editor={editor} wrap={wrap} />}
       <SlashMenu />

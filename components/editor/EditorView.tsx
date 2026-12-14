@@ -71,7 +71,12 @@ function StatusBar({ kind }: { kind: string }) {
   const notice = useEditorStore((s) => s.notice);
   return (
     <footer className="flex min-h-9 shrink-0 items-center gap-4 border-t border-line bg-surface px-4 pb-[var(--sab)] text-xs text-muted [&>*]:py-2.5">
-      {kind === "text" && <span>{words === 1 ? "1 Wort" : `${words} Wörter`}</span>}
+      {kind === "text" && (
+        <span>
+          {words === 1 ? "1 Wort" : `${words} Wörter`}
+          {words >= 150 && <span className="hidden sm:inline"> · {Math.max(1, Math.round(words / 200))} Min Lesezeit</span>}
+        </span>
+      )}
       <span className="flex items-center gap-1">
         <Check size={13} /> {saving ? "Speichert …" : "Lokal gespeichert"}
       </span>
@@ -84,6 +89,25 @@ function StatusBar({ kind }: { kind: string }) {
       <OfflineStatus />
     </footer>
   );
+}
+
+const SCROLL_KEY = "nodra-scroll";
+const loadScrollAll = (): Record<string, { y: number; t: number }> => {
+  try {
+    return JSON.parse(localStorage.getItem(SCROLL_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+};
+const loadScroll = (id: string) => loadScrollAll()[id]?.y ?? 0;
+function saveScroll(id: string, y: number) {
+  try {
+    const all = loadScrollAll();
+    if (y > 40) all[id] = { y: Math.round(y), t: Date.now() };
+    else delete all[id];
+    const keep = Object.entries(all).sort((a, b) => b[1].t - a[1].t).slice(0, 80);
+    localStorage.setItem(SCROLL_KEY, JSON.stringify(Object.fromEntries(keep)));
+  } catch {}
 }
 
 function TitleInput({ id, title }: { id: string; title: string }) {
@@ -137,7 +161,7 @@ function TitleInput({ id, title }: { id: string; title: string }) {
           e.currentTarget.blur();
         }
       }}
-      className="font-display w-full bg-transparent text-4xl font-bold tracking-tight outline-none placeholder:text-muted"
+      className="font-display w-full bg-transparent text-3xl font-bold tracking-tight outline-none sm:text-4xl placeholder:text-muted"
     />
   );
 }
@@ -276,6 +300,7 @@ export function EditorView() {
   const pageId = useUi((s) => s.pageId);
   const setView = useUi((s) => s.setView);
   const paper = useUi((s) => s.paper);
+  const focus = useUi((s) => s.focus);
   const [sheetDef, setSheetDef] = useState(() => sheetDefault());
   useEffect(() => {
     const f = () => setSheetDef(sheetDefault());
@@ -294,6 +319,41 @@ export function EditorView() {
   const scroller = useRef<HTMLDivElement>(null);
   const docRev = useUi((s) => s.docRev);
   const page = usePage(pageId);
+
+  // Merkt sich pro Textseite, wie weit gescrollt war, und springt beim Zurückkommen wieder dorthin
+  const editor = useEditorStore((s) => s.editor);
+  const kindNow = page?.kind;
+  const armed = useRef(false);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !pageId || kindNow !== "text") return;
+    armed.current = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      if (!armed.current) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => saveScroll(pageId, el.scrollTop), 250);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      clearTimeout(timer);
+    };
+  }, [pageId, kindNow, docRev]);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !editor || !pageId || kindNow !== "text") return;
+    const y = loadScroll(pageId);
+    el.scrollTop = 0;
+    const raf = requestAnimationFrame(() => {
+      if (y > 40) el.scrollTop = y;
+    });
+    const t = setTimeout(() => (armed.current = true), 500);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, [editor, pageId, kindNow, docRev]);
 
   if (!page || page.id !== pageId) return <div className="h-full" aria-busy="true" />;
   if (page.deleted_at) {
@@ -316,7 +376,7 @@ export function EditorView() {
   const sheet = page.kind === "text" ? sheetOf(page, sheetDef) : { bg: "blank" as const, paged: false };
   return (
     <div className="flex h-full flex-col">
-      {page.kind !== "mindmap" && page.kind !== "report" && <ModeBar />}
+      {page.kind !== "mindmap" && page.kind !== "report" && !focus && <ModeBar />}
       <div className="relative flex min-h-0 flex-1 flex-col">
       {page.kind === "text" && <FindBar />}
       {page.kind === "text" && <SelectionMenu />}
@@ -329,9 +389,12 @@ export function EditorView() {
           data-paged={sheet.paged || undefined}
           className={"mx-auto " + (paper || sheet.paged ? "max-w-3xl nodra-paper my-3 px-5 py-8 sm:my-8 sm:px-14 sm:py-12 " : "nodra-col px-4 py-8 sm:px-12 ") + sheetCss(sheet).cls}
         >
-          <FolderPath folderId={page.folder_id ?? null} />
-          <TitleInput key={page.id} id={page.id} title={page.title} />
-          <TagsRow page={page} />
+          {/* auf dem Handy bündig mit dem Text (der hat links Platz für den Block-Griff) */}
+          <div className={page.kind === "text" ? "pl-7 sm:pl-0" : undefined}>
+            <FolderPath folderId={page.folder_id ?? null} />
+            <TitleInput key={page.id} id={page.id} title={page.title} />
+            <TagsRow page={page} />
+          </div>
 
           <div className="mt-6">
             {page.kind === "text" ? (<><TextEditor key={page.id + ":" + docRev} page={page} /><AddBlockRow /></>) : page.kind === "freehand" ? <FreehandPage key={page.id + ":" + docRev} page={page} /> : page.kind === "report" ? <ReportPage key={page.id} page={page} /> : <MindmapPage key={page.id + ":" + docRev} page={page} />}

@@ -1,4 +1,4 @@
-import { assert, open } from "./helpers.mjs";
+import { assert, open, openSettings } from "./helpers.mjs";
 
 export const tests = {
   "Ladebildschirm: läuft mit ?splash gut drei Sekunden, Antippen überspringt ihn": async (page, base) => {
@@ -27,5 +27,75 @@ export const tests = {
     });
     assert.equal(shift.left, 0);
     assert.equal(shift.clip, "clip", "Die Oberfläche darf sich nicht seitlich schieben lassen");
+  },
+  "Überschrift einklappen blendet den Abschnitt aus, ohne den Text zu ändern": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(400);
+    await page.keyboard.type("Test");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(120);
+    await page.keyboard.type("# Abschnitt A");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Erster Absatz");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Zweiter Absatz");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("# Abschnitt B");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Dritter Absatz");
+    await page.waitForTimeout(300);
+    const pm = page.locator(".ProseMirror").first();
+    await pm.getByTestId("fold-btn").first().click({ force: true });
+    await page.waitForTimeout(200);
+    assert.equal(await pm.locator(".nodra-fold-hide").count(), 2);
+    assert.match(await pm.getByTestId("fold-btn").first().innerText(), /2 Blöcke/);
+    assert.equal(await pm.locator(".nodra-fold-hide", { hasText: "Dritter" }).count(), 0);
+    await pm.getByTestId("fold-btn").first().click({ force: true });
+    await page.waitForTimeout(200);
+    assert.equal(await pm.locator(".nodra-fold-hide").count(), 0);
+  },
+  "Textbausteine: eigener Baustein aus den Einstellungen erscheint nach Slash und füllt Platzhalter": async (page, base) => {
+    await open(page, base);
+    await openSettings(page, /Editor/);
+    await page.getByTestId("snippet-add").click();
+    await page.getByLabel("Name des Bausteins 1").fill("Kontrolle");
+    await page.getByLabel("Text des Bausteins 1").fill("Maße geprüft am {datum}");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(400);
+    await page.keyboard.type("Titel");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(150);
+    await page.keyboard.type("/kontr");
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    assert.match(await page.locator(".ProseMirror").first().innerText(), /Maße geprüft am \d\d\.\d\d\.\d{4}/);
+  },
+  "Fokusmodus blendet Leisten aus und kommt mit Esc zurück": async (page, base) => {
+    await open(page, base);
+    await page.getByTestId("focus-on").click();
+    await page.getByTestId("focus-exit").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Startseite" }).count(), 0);
+    assert.equal(await page.getByTestId("ribbon").count(), 0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Startseite" }).first().waitFor();
+    assert.equal(await page.getByTestId("focus-exit").count(), 0);
+  },
+  "Gescrollte Position der Seite wird gemerkt, Lesezeit und Leistenrand sind da": async (page, base) => {
+    await open(page, base);
+    assert.match(await page.locator("footer").first().innerText(), /Min Lesezeit/);
+    assert.match((await page.getByTestId("ribbon").getAttribute("data-fade")) ?? "", /r/);
+    const sc = () => page.locator("[data-testid=page-sheet]").evaluate((el) => el.parentElement.scrollTop);
+    await page.locator("[data-testid=page-sheet]").evaluate((el) => (el.parentElement.scrollTop = 420));
+    await page.waitForTimeout(600);
+    await page.getByRole("button", { name: "Startseite" }).first().click();
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: /Willkommen in Nodra/ }).first().click();
+    await page.locator("[data-testid=page-sheet]").waitFor();
+    await page.waitForTimeout(700);
+    assert.ok((await sc()) > 300, "Scrollposition wurde nicht wiederhergestellt: " + (await sc()));
   },
 };

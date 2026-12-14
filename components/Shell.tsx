@@ -37,6 +37,7 @@ import { useUpdate } from "@/lib/update";
 import { usePageIndexSync } from "@/lib/pageIndex";
 import { backfillIndex } from "@/lib/indexer";
 import { UpdateBanner, UpdateDialog } from "@/components/UpdateUi";
+import { BackupBanner } from "@/components/BackupBanner";
 import { OnlineToast } from "@/components/OfflineStatus";
 import { installBack, runBack, setBackFallback, useBack } from "@/lib/back";
 import { useEditorStore } from "@/store/editor";
@@ -204,6 +205,7 @@ export function Shell() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <UpdateBanner />
+        <BackupBanner />
         <OnlineToast />
         <Topbar />
         <div className="flex min-h-0 flex-1">

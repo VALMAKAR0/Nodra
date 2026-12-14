@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.13.15",
+    "date": "2026-12-14",
+    "notes": [
+      "Erinnerung an die Sicherung: Wenn die letzte mehr als 14 Tage her ist und es etwas zu sichern gibt, zeigt Nodra oben einen Hinweis mit „Jetzt sichern“. Ausblenden gilt eine Woche",
+      "Geprüft: Texte und Zeichnungen werden laufend gespeichert und beim Verlassen der App sofort geschrieben; die KI und der PDF-Export laden erst bei Gebrauch"
+    ]
+  },
+  {
     "version": "0.13.14",
     "date": "2026-12-14",
     "notes": [

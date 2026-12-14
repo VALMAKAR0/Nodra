@@ -13,11 +13,11 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 ## V0.14 — Fundament (in Arbeit)
 - **Tests im Repository (erledigt, 0.13.12):** Zwölf Prüfungen für Start, Einstellungen, Roadmap und Zeichnen laufen mit `npm run test:e2e` und bei jedem Push auf GitHub.
 - **Tablet-Test:** Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen.
-- **Schneller Start:** Schwere Teile wie KI und PDF erst laden, wenn man sie braucht.
+- **Schneller Start (geprüft, 0.13.15):** KI (6 MB) und PDF laden schon erst bei Gebrauch, der Start braucht etwa 2,5 MB Code. Weiteres Verschlanken lohnt erst, wenn Messungen am Tablet es zeigen.
 - **Was ist neu (erledigt, 0.13.14):** Nach einem Update zeigt Nodra die Neuerungen, auch unter Einstellungen → Über.
 - **Rückmeldung: Fehler und Vorschläge (erledigt, 0.13.14):** Ein Fenster für beides. Bei Vorschlägen optional: warum es praktisch wäre und was dafür nötig sein könnte. Geräteinfo und Protokoll sind vorher sichtbar und abwählbar. „Senden“ geht direkt zu uns (Supabase, Tabelle `feedback`, siehe `supabase/feedback.sql`), „Kopieren“ und „Teilen“ bleiben bei dir. Noch offen: Status zurück an den Absender, Bild anhängen.
-- **Vollständige Sicherung (teils erledigt, 0.13.14):** Seitenverlauf ist in der Sicherung, die letzte Sicherung und der Speicher werden angezeigt. Noch offen: Erinnerung, wenn lange keine Sicherung gemacht wurde.
-- **Absturz-Wiederherstellung:** Ungespeicherte Entwürfe kommen zurück.
+- **Vollständige Sicherung (erledigt, 0.13.14 und 0.13.15):** Seitenverlauf ist in der Sicherung, die letzte Sicherung und der Speicher werden angezeigt. Nach 14 Tagen ohne Sicherung erinnert ein Hinweis oben (erledigt, 0.13.15).
+- **Absturz-Wiederherstellung (geprüft, 0.13.15):** Texte und Zeichnungen werden laufend gespeichert und beim Verlassen oder Wegwischen der App sofort geschrieben; ein eigener Entwurfsspeicher ist nicht nötig.
 
 ## V0.15 — Stückliste und Zuschnitt (geplant)
 - **Stückliste als Reiter:** Eigener Reiter neben den Zeichen-Menüs: Tabelle mit Position, Anzahl, Benennung, Werkstoff und Maßen, aus der Zeichnung gefüllt (nur lesend). Aufs Blatt legen bleibt möglich.

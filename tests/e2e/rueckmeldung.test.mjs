@@ -76,4 +76,38 @@ export const tests = {
     assert.match(await page.getByText(/Letzte Sicherung: heute/).innerText(), /heute/);
     void download;
   },
+  "Erinnerung an die Sicherung erscheint nach 14 Tagen und lässt sich ausblenden": async (page, base) => {
+    await open(page, base);
+    // zwei weitere Seiten anlegen (Kopien der ersten), damit es genug zu sichern gibt
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const q = indexedDB.open("nodra");
+          q.onerror = () => reject(q.error);
+          q.onsuccess = () => {
+            const db = q.result;
+            const tx = db.transaction("pages", "readwrite");
+            const st = tx.objectStore("pages");
+            st.getAll().onsuccess = (e) => {
+              const first = e.target.result[0];
+              for (const n of ["x1", "x2"]) st.put({ ...first, id: "test-" + n, title: "Test " + n });
+            };
+            tx.oncomplete = () => resolve(null);
+          };
+        }),
+    );
+    await page.evaluate(() => {
+      localStorage.setItem("nodra-last-backup", String(Date.now() - 20 * 86400000));
+      localStorage.removeItem("nodra-backup-hint-until");
+    });
+    await page.reload();
+    await page.getByTestId("backup-banner").waitFor({ timeout: 6000 });
+    assert.match(await page.getByTestId("backup-banner").innerText(), /Seit 20 Tagen keine Sicherung/);
+    await page.getByRole("button", { name: /Erinnerung für eine Woche ausblenden/ }).click();
+    assert.equal(await page.getByTestId("backup-banner").count(), 0);
+    await page.reload();
+    await page.getByRole("button", { name: "Einstellungen" }).waitFor();
+    await page.waitForTimeout(1500);
+    assert.equal(await page.getByTestId("backup-banner").count(), 0);
+  },
 };

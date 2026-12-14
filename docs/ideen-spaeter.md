@@ -65,7 +65,6 @@ Reihenfolge-Vorschlag: Stückliste → Vorlagen und Daily Notes → PDF annotier
 
 **Zeichnen (nur lesend oder als Zusatz, Logik und DIN bleiben unangetastet)**
 - Zeichnungs-Prüfer: zeigt Hinweise, aber ändert nichts. Fehlt ein Maß? Ist das Schriftfeld leer? Stimmt die Maßkette (Summe der Teilmaße gleich Gesamtmaß)? Gibt es Widersprüche? Gut für die Berufsschule.
-- Kachel-Druck: große Zeichnungen 1:1 auf mehrere A4-Seiten verteilen, mit Klebemarken zum Zusammensetzen (PDF 1:1 gibt es schon).
 - Verbindungs-Assistent: Zinken, Zapfen, Dübel, Schlitz und Zapfen aus Parametern erzeugen, danach normal bearbeitbar.
 - Parametrischer Korpus: Breite, Höhe, Tiefe, Plattenstärke eingeben, daraus Zeichnung, Stückliste und Zuschnitt.
 - Foto vermessen: Strecke bekannter Länge auf einem Foto markieren, danach Maße im Foto abgreifen (Raum, Werkstück, Einbausituation).

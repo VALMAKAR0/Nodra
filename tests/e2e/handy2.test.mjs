@@ -5,7 +5,7 @@ export const tests = {
     await page.setViewportSize({ width: 390, height: 780 });
     await open(page, base);
     await page.getByTestId("bottom-bar").waitFor();
-    for (const id of ["bb-home", "bb-search", "bb-quick", "bb-pages"]) assert.equal(await page.getByTestId(id).count(), 1, id);
+    for (const id of ["bb-home", "bb-notes", "bb-quick", "bb-pages"]) assert.equal(await page.getByTestId(id).count(), 1, id);
     await page.getByTestId("bb-quick").click();
     await page.waitForFunction(() => document.querySelector(".ProseMirror")?.textContent?.length > 0, null, { timeout: 5000 });
     await page.waitForTimeout(600);

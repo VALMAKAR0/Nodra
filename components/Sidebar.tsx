@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Archive, ArrowUpDown, CalendarDays, ChevronsUpDown, FolderPlus, Home, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
+  Archive, ArrowUpDown, CalendarDays, ChevronsUpDown, FolderPlus, Home, NotebookPen, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
@@ -123,6 +123,9 @@ export function Sidebar() {
         <nav className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           <button type="button" onClick={() => openFolder(null)} className={navBtn + " " + active("library")}>
             <Home size={17} /> Startseite
+          </button>
+          <button type="button" data-testid="nav-notes" onClick={() => setView("notes")} className={navBtn + " " + active("notes")}>
+            <NotebookPen size={17} /> Notizen
           </button>
           <button type="button" data-testid="nav-today" onClick={() => activeWs && void openDay(activeWs.id)} className={navBtn + (view === "editor" && pages?.find((p) => p.id === pageId)?.daily === todayIso() ? " !bg-accent-soft !text-accent font-medium" : "")}>
             <CalendarDays size={17} /> Heute

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.18.2",
+    "date": "2026-12-14",
+    "notes": [
+      "Neuer Bereich „Notizen“ (Seitenleiste, am Handy in der unteren Leiste statt „Suche“, die oben in der Leiste bleibt): Oben die Kurznotizen aus deinen Tagesnotizen (zuletzt 14 Tage, neueste zuerst, Antippen öffnet den Tag), darunter deine Notizseiten (ohne die Tagesseiten, zuletzt geänderte zuerst) und unten das Berichtsheft mit dem Hinweis, ob heute schon etwas drinsteht. Fehlt das Berichtsheft noch, legst du es dort mit einem Knopf an",
+      "„Kurz notieren“ und „Neue Notiz“ stehen oben im Bereich. Auch in der Befehlssuche als „Notizen“ zu finden"
+    ]
+  },
+  {
     "version": "0.18.1",
     "date": "2026-12-14",
     "notes": [

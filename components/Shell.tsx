@@ -41,6 +41,7 @@ import { Minimize2 } from "lucide-react";
 import { BackupBanner } from "@/components/BackupBanner";
 import { ReportReminder } from "@/components/report/ReportReminder";
 import { BottomBar } from "@/components/BottomBar";
+import { NotesView } from "@/components/views/NotesView";
 import { usePhoneView } from "@/lib/phoneView";
 import { useAppLinks } from "@/lib/appLinks";
 import { useShareInbox } from "@/lib/share";
@@ -258,6 +259,7 @@ export function Shell() {
           <main ref={mainRef} className={"min-w-0 flex-1 " + (view === "editor" ? "nodra-page" : "")}>
             {!active && <div className="h-full" aria-busy="true" />}
             {active && view === "library" && <Library />}
+            {active && view === "notes" && <NotesView />}
             {active && view === "editor" && <EditorView />}
             {active && view === "search" && <SearchView />}
             {active && view === "trash" && <TrashView />}

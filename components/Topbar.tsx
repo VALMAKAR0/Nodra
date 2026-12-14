@@ -8,7 +8,7 @@ import { Menu } from "@/components/ui/Menu";
 import { usePageMenu } from "@/components/pageMenu";
 import { iconBtn } from "@/components/ui/styles";
 
-const viewNames = { library: "Bibliothek", search: "Suche", trash: "Papierkorb", archive: "Archiv", editor: "" } as const;
+const viewNames = { library: "Bibliothek", notes: "Notizen", search: "Suche", trash: "Papierkorb", archive: "Archiv", editor: "" } as const;
 
 export function Topbar() {
   const { view, pageId, theme, setTheme, setView, setDialog, setPanel, panel, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed } = useUi();

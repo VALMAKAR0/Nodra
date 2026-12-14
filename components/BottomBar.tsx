@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, Home, PanelLeft, Search } from "lucide-react";
+import { CalendarPlus, Home, NotebookPen, PanelLeft } from "lucide-react";
 import { useUi } from "@/store/ui";
 import { useWorkspaces } from "@/lib/hooks";
 import { usePhoneView } from "@/lib/phoneView";
@@ -27,8 +27,8 @@ export function BottomBar() {
       <button type="button" aria-label="Startseite" data-testid="bb-home" className={item + (home ? "text-accent" : "text-muted")} onClick={() => openFolder(null)}>
         <Home size={21} /> Start
       </button>
-      <button type="button" aria-label="Suche" data-testid="bb-search" className={item + (view === "search" ? "text-accent" : "text-muted")} onClick={() => setView("search")}>
-        <Search size={21} /> Suche
+      <button type="button" aria-label="Notizen" data-testid="bb-notes" className={item + (view === "notes" ? "text-accent" : "text-muted")} onClick={() => setView("notes")}>
+        <NotebookPen size={21} /> Notizen
       </button>
       <button
         type="button"

@@ -39,6 +39,7 @@ export function CommandPalette() {
     void newPageAndOpen(active.id, "text", title);
   };
   const all: Command[] = [
+    { label: "Notizen (Kurznotizen, Seiten, Berichtsheft)", icon: CalendarDays, run: () => { setDialog(null); setView("notes"); } },
     { label: "Schnellnotiz (an die Tagesnotiz anhängen)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void quickNote(active.id); } } },
     { label: "Heute (Tagesnotiz mit Aufgaben)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void openDay(active.id); } } },
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },

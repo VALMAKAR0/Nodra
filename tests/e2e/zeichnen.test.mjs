@@ -1,4 +1,4 @@
-import { assert, newDrawing } from "./helpers.mjs";
+import { assert, newDrawing, open } from "./helpers.mjs";
 
 const rect = async (page, bb, x0, y0, x1, y1) => {
   await page.getByRole("button", { name: /Rechteck/ }).first().click();
@@ -123,6 +123,24 @@ export const tests = {
     assert.match(await bom.getByLabel("Maße L × B × D Zeile 1").inputValue(), /^100 × – × 30$/);
     assert.equal(await bom.getByLabel("Menge Zeile 1").inputValue(), "1");
     assert.match(await page.locator("[data-testid=draw-notice]").innerText(), /ohne Positionsnummer/);
+  },
+  "Zuschnittliste aus der Beispiel-Zeichnung: Teile, Fläche je Werkstoff, CSV": async (page, base) => {
+    await open(page, base);
+    await page.getByText("Beispiel: Korpus").first().click();
+    await page.locator("[data-cat=liste]:visible").first().waitFor();
+    await page.locator("[data-cat=liste]:visible").first().click();
+    await page.locator("[data-testid=bom-panel] [data-view=zuschnitt]").click();
+    const cut = page.locator("[data-testid=cut-list]");
+    await cut.waitFor();
+    assert.equal(await cut.locator("tbody tr").count(), 4);
+    assert.match(await cut.innerText(), /Seite/);
+    assert.match(await cut.innerText(), /720,0|720/);
+    const area = await page.locator("[data-testid=cut-area]").innerText();
+    assert.match(area, /m²/);
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("cut-csv").click()]);
+    assert.match(dl.suggestedFilename(), /zuschnitt\.csv$/);
+    const text = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
+    assert.match(text, /Pos\.;Menge;Benennung;Werkstoff;Länge;Breite;Dicke;Faser;Kanten/);
   },
   "Mehrere Maßstäbe: anlegen, wechseln, entfernen": async (page, base) => {
     await newDrawing(page, base);

@@ -31,9 +31,9 @@ import { TaskPanel } from "@/components/draw/TaskPanel";
 import { NormOverview } from "@/components/draw/NormOverview";
 import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
 import { arrangeDims, autoPlace, autoPlaceAll, duplicateDims } from "@/lib/draw/place";
-import { coatLabel, DOWEL_KINDS, EDGES, FAST_DEFAULT, isUmriss, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Frame as PFrame, type Mat, type MatKind, type Side } from "@/lib/draw/material";
+import { coatLabel, edgeLabel, DOWEL_KINDS, EDGES, FAST_DEFAULT, isUmriss, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Frame as PFrame, type Mat, type MatKind, type Side } from "@/lib/draw/material";
 import {
-  BOM_COLS, BOM_HEAD, eid, FORMATS, rootOf, pages, fmtScale, isGeo, layerOf as layerName, layerOpen, LAYERS, type BomEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type HwKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
+  BOM_COLS, BOM_HEAD, eid, FORMATS, rootOf, pages, fmtScale, isGeo, layerOf as layerName, layerOpen, LAYERS, type BomEnt, type HatchEnt, LINE_TYPES, PATTERNS, SCALES, type Book, type DrawingDoc, type Ent, type FastEnt, type FastKind, type HwKind, type P, type Format, GROUPS, type HatchPattern, type LineType, type Sheet, type SheetDoc, type Style, styleFor,
 } from "@/lib/draw/types";
 
 const btnBase =
@@ -2631,12 +2631,19 @@ function StatusBar() {
 }
 
 /** Stückliste bearbeiten: im Fenster oder als Reiter (inline) */
-function BomEditor({ onClose, inline }: { onClose: () => void; inline?: boolean }) {
+type RowsCtl = [string[][], (r: string[][]) => void];
+const initialBomRows = (): string[][] => {
+  const e = useDraw.getState().doc.ents.find((x) => x.t === "bom") as BomEnt | undefined;
+  return e?.rows.map((r) => [...r]) ?? [["1", "", "", "", ""], ["2", "", "", "", ""], ["3", "", "", "", ""]];
+};
+
+function BomEditor({ onClose, inline, ctl }: { onClose: () => void; inline?: boolean; ctl?: RowsCtl }) {
   const doc = useDraw((s) => s.doc);
   const change = useDraw((s) => s.change);
   const update = useDraw((s) => s.update);
   const existing = doc.ents.find((e) => e.t === "bom") as BomEnt | undefined;
-  const [rows, setRows] = useState<string[][]>(() => existing?.rows.map((r) => [...r]) ?? [["1", "", "", "", ""], ["2", "", "", "", ""], ["3", "", "", "", ""]]);
+  const own = useState<string[][]>(initialBomRows);
+  const [rows, setRows] = ctl ?? own;
   const setCell = (r: number, c: number, v: string) => setRows(rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? v : x)) : row)));
   const fill = () => {
     // Positionen aller Blätter, Werkstoff und Maße aus der verknüpften Schraffur
@@ -2790,13 +2797,126 @@ function BomDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Reiter „Liste“: die Stückliste neben der Zeichnung */
+/** Reiter „Liste“: Stückliste und Zuschnittliste neben der Zeichnung */
 function BomPanel() {
+  const ctl = useState<string[][]>(initialBomRows);
+  const [view, setView] = useState<"liste" | "zuschnitt">("liste");
   return (
-    <aside data-testid="bom-panel" aria-label="Stückliste" className="scroll-thin w-[min(600px,60vw)] shrink-0 overflow-y-auto border-l border-line bg-surface p-3">
-      <h3 className="mb-2 text-sm font-semibold">Stückliste</h3>
-      <BomEditor inline onClose={() => {}} />
+    <aside data-testid="bom-panel" aria-label="Stückliste und Zuschnitt" className="scroll-thin w-[min(600px,60vw)] shrink-0 overflow-y-auto border-l border-line bg-surface p-3">
+      <div role="tablist" aria-label="Ansicht der Liste" className="mb-3 inline-flex rounded-full border border-line p-0.5 text-xs font-medium">
+        {(
+          [
+            ["liste", "Stückliste"],
+            ["zuschnitt", "Zuschnitt"],
+          ] as const
+        ).map(([k, t]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} data-view={k} onClick={() => setView(k)} className={"rounded-full px-3 py-1.5 transition-colors " + (view === k ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {view === "liste" ? <BomEditor inline onClose={() => {}} ctl={ctl} /> : <CutList rows={ctl[0]} />}
     </aside>
+  );
+}
+
+/** Maße „L × B × D“ in Zahlen, „–“ und Leeres werden zu NaN */
+const parseSize = (t: string): [number, number, number] => {
+  const p = t.split(/[×x]/i).map((x) => parseNum(x.replace("–", "").trim()) ?? NaN);
+  return [p[0] ?? NaN, p[1] ?? NaN, p[2] ?? NaN];
+};
+
+type CutRow = { pos: string; n: number; name: string; mat: string; l: number; b: number; d: number; faser: string; kante: string };
+
+/** Zuschnittliste: aus der Stückliste (Maße) und den verknüpften Schraffuren (Faser, Kanten), nach Werkstoff sortiert. Nur lesend. */
+function CutList({ rows }: { rows: string[][] }) {
+  const book = useDraw((s) => s.book)();
+  const hatchOf = new Map<string, HatchEnt>();
+  for (const sh of book.sheets)
+    for (const e of sh.ents)
+      if (e.t === "pos" && e.hid) {
+        const h = sh.ents.find((x) => x.id === e.hid);
+        if (h?.t === "hatch" && h.mat && !hatchOf.has(String(e.n))) hatchOf.set(String(e.n), h);
+      }
+  const cuts: CutRow[] = [];
+  const open: string[][] = [];
+  for (const r of rows) {
+    if (!r.slice(1).some((x) => x.trim())) continue;
+    const [l, b, d] = parseSize(r[4] ?? "");
+    const h = hatchOf.get((r[0] ?? "").trim());
+    const m = h?.mat;
+    const faser = m?.faser === "laengs" ? "längs" : m?.faser === "quer" ? "quer" : "";
+    const kante = m?.edge ? edgeLabel(m.edge) : "";
+    if (Number.isNaN(l) && Number.isNaN(b) && Number.isNaN(d)) {
+      open.push(r);
+      continue;
+    }
+    cuts.push({ pos: r[0] ?? "", n: Math.max(1, Math.round(parseNum(r[1] ?? "") ?? 1)), name: r[2] ?? "", mat: r[3] ?? "", l, b, d, faser, kante });
+  }
+  cuts.sort((a, b) => a.mat.localeCompare(b.mat, "de") || (b.l || 0) - (a.l || 0));
+  const f = (x: number) => (Number.isNaN(x) ? "–" : fmtNum(x, 1));
+  const area = new Map<string, number>();
+  for (const c of cuts) if (!Number.isNaN(c.l) && !Number.isNaN(c.b)) area.set(c.mat, (area.get(c.mat) ?? 0) + (c.n * c.l * c.b) / 1e6);
+  const csv = () => {
+    const q = (x: string) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
+    const head = ["Pos.", "Menge", "Benennung", "Werkstoff", "Länge", "Breite", "Dicke", "Faser", "Kanten"];
+    const lines = [head, ...cuts.map((c) => [c.pos, String(c.n), c.name, c.mat, f(c.l), f(c.b), f(c.d), c.faser, c.kante])].map((r) => r.map(q).join(";"));
+    download(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), `${safeName(useDraw.getState().doc.sheet.fields.title || "zuschnitt")}-zuschnitt.csv`);
+  };
+  return (
+    <div data-testid="cut-list">
+      <h3 className="mb-1 text-sm font-semibold">Zuschnittliste</h3>
+      <p className="mb-2 text-xs text-muted">Aus den Maßen der Stückliste, mit Faser und Kanten aus der verknüpften Schraffur (über die Positionsnummer). Sie ändert nichts an der Zeichnung.</p>
+      {cuts.length === 0 ? (
+        <p className="rounded-lg border border-line px-3 py-4 text-sm text-muted">Noch keine Teile mit Maßen. In der Stückliste „Aus Zeichnung füllen“ oder Maße eintragen.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] border-collapse text-sm">
+            <thead>
+              <tr className="text-left text-xs font-medium text-muted">
+                {["Pos.", "Menge", "Benennung", "Werkstoff", "Länge", "Breite", "Dicke", "Faser", "Kanten"].map((h) => (
+                  <th key={h} className="px-1.5 pb-1">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {cuts.map((c, i) => (
+                <tr key={i} className="border-t border-line">
+                  <td className="px-1.5 py-1.5 font-mono text-xs">{c.pos}</td>
+                  <td className="px-1.5 py-1.5">{c.n}</td>
+                  <td className="px-1.5 py-1.5">{c.name}</td>
+                  <td className="px-1.5 py-1.5">{c.mat}</td>
+                  <td className="px-1.5 py-1.5 text-right font-mono text-xs">{f(c.l)}</td>
+                  <td className="px-1.5 py-1.5 text-right font-mono text-xs">{f(c.b)}</td>
+                  <td className="px-1.5 py-1.5 text-right font-mono text-xs">{f(c.d)}</td>
+                  <td className="px-1.5 py-1.5 text-xs">{c.faser}</td>
+                  <td className="px-1.5 py-1.5 text-xs">{c.kante}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {area.size > 0 && (
+        <div data-testid="cut-area" className="mt-3 rounded-lg border border-line px-3 py-2 text-xs text-muted">
+          <p className="mb-1 font-medium text-text">Fläche je Werkstoff</p>
+          {[...area.entries()].map(([m, a]) => (
+            <p key={m} className="flex justify-between gap-3">
+              <span>{m || "ohne Werkstoff"}</span>
+              <span className="font-mono">{fmtNum(a, 2)} m²</span>
+            </p>
+          ))}
+        </div>
+      )}
+      {open.length > 0 && <p className="mt-2 text-xs text-muted">{open.length} {open.length === 1 ? "Zeile" : "Zeilen"} ohne Maße (zum Beispiel Verbindungsmittel) {open.length === 1 ? "steht" : "stehen"} nicht in der Zuschnittliste.</p>}
+      <div className="mt-3">
+        <button type="button" data-testid="cut-csv" className={chipCls(false)} onClick={csv} disabled={!cuts.length}>
+          CSV
+        </button>
+      </div>
+    </div>
   );
 }
 

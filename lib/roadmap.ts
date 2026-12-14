@@ -45,8 +45,8 @@ export const roadmap: RoadmapStep[] = [
     state: "jetzt",
     items: [
       i("Stückliste als Reiter (erledigt, 0.14.0)", "Der Reiter „Liste“ neben den Zeichen-Menüs zeigt die Stückliste neben der Zeichnung: aus Positionsnummern und Verbindern füllen (nur lesend), von Hand ergänzen, als CSV laden, aufs Blatt legen. Teile ohne Positionsnummer werden aus den Werkstoff-Schraffuren gelesen (0.14.1)."),
-      i("Zuschnittliste", "Teile mit Länge, Breite, Dicke, Faserrichtung und Kanten, sortiert nach Werkstoff."),
-      i("Export", "CSV für die Stückliste gibt es (0.14.0). Noch offen: PDF, und beides für die Zuschnittliste."),
+      i("Zuschnittliste (erledigt, 0.14.2)", "Zweite Ansicht im Reiter „Liste“: Teile mit Länge, Breite, Dicke, Faser und Kanten, nach Werkstoff sortiert, mit Fläche je Werkstoff und CSV. Faser und Kanten kommen über die Positionsnummer aus der Schraffur."),
+      i("Export", "CSV für Stückliste und Zuschnittliste gibt es (0.14.0, 0.14.2). Noch offen: PDF."),
       i("Werkstoff-Datenbank", "Dichte und Plattenmaße, daraus Gewicht und Kosten je Teil."),
       i("Plattenverschnitt-Planer", "Teile auf Platten verteilen (zum Beispiel 2800 × 2070) und Reste zeigen."),
       i("Kantenliste", "Anleimer und ABS je Teil, in Metern gesamt."),

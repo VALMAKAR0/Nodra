@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.14.2",
+    "date": "2026-12-14",
+    "notes": [
+      "Reiter „Liste“ hat eine zweite Ansicht „Zuschnitt“: Teile mit Länge, Breite, Dicke, Faser und Kanten, nach Werkstoff sortiert, dazu die Fläche je Werkstoff in m² und ein CSV zum Laden",
+      "Die Zuschnittliste liest nur aus Stückliste und Schraffuren und ändert nichts an der Zeichnung"
+    ]
+  },
+  {
     "version": "0.14.1",
     "date": "2026-12-14",
     "notes": [

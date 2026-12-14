@@ -9,6 +9,58 @@ Leitgedanke: Features sollten kombinierbar sein, nicht nur nebeneinander existie
 
 ---
 
+## Nodra für die Werkstatt (Ideen vom 14.12.2026, Markus' Richtung bestätigt)
+Reihenfolge-Vorschlag: Stückliste → Vorlagen und Daily Notes → PDF annotieren → Rest. Cloud-Sync als eigenes großes Paket, wenn die App im Alltag trägt. Alles, was ins Zeichnen greift, nur lesend und erst nach Rückfrage (Zeichnen-Logik, DIN und Optik bleiben unangetastet).
+
+**Zeichnen und Werkstatt**
+- Stückliste und Zuschnittliste automatisch aus der Zeichnung (Teil, Maße, Werkstoff, Anzahl), Export PDF/CSV.
+- Materialoptimierung: Plattenverschnitt-Planer (zum Beispiel 2800 × 2070), Teile auf Platten verteilen.
+- Eigene Bauteil-Bibliothek: Verbindungen, Beschläge, Standardteile selbst speichern und per Tipp einfügen.
+- Maßtoleranzen und Passungen an Maßen.
+- Foto als Hintergrund unter der Zeichnung (Nachzeichnen, Abgleichen).
+- Zeichenblatt-Vorlagen mit vorbelegtem Schriftfeld (Name, Klasse/Firma), dazu Projekt-Ordner (Zeichnung, Liste, Fotos, Notizen gebündelt).
+- Werkstoff-Datenbank (Dichte, Plattenmaße): Gewicht und Kosten je Teil, Holzliste.
+- Rechner in der App: Zuschnitt, Winkel, Verschnitt, m² und m³, Umrechnungen.
+- Haptik beim Einrasten (leichtes Vibrieren am Tablet), Stiftdruck für Strichstärke.
+
+**Schreiben und Lernen**
+- Lernkarten mit Wiederholplan (Spaced Repetition) aus den KI-Karten.
+- Vorlagen: Berichtsheft (Wochenbericht), Lernzettel, Projektplanung, Zeichnungsblatt.
+- Daily Notes und Aufgaben mit Fälligkeit, auf der Startseite gesammelt.
+- Wissens-Graph (Karte der Seiten über Links), Fachbegriffe-Glossar (Tischler).
+- Seitenverlauf in die Sicherung aufnehmen.
+- „Weiter, wo ich war“: Cursor- und Scroll-Stelle je Seite merken.
+- Fokus-Modus (Leisten aus), Seite duplizieren, Wortziel.
+
+**Stift und Tablet**
+- Handschrift in Text.
+- Stift-Kürzel (Doppeltipp wechselt Werkzeug oder Radierer), Handflächen-Ruhe.
+- Split-View: Zeichnung und Notiz nebeneinander.
+- PDF annotieren: Aufgabenblätter der Schule importieren, direkt darauf schreiben und zeichnen.
+- Zweispalten-Layout am Tablet, App-weiter Zoom für die Bedienoberfläche.
+
+**Anpassen**
+- Eigene Kürzel für alle Aktionen (Text gibt es schon), Schriftart-Import per Datei, eigene Farbwelt bauen.
+- Startseite mit Widgets (zuletzt benutzt, Favoriten, Aufgaben, Zeichnen-Schnellstart).
+- Hell/Dunkel automatisch nach Tageszeit.
+
+**Android und Alltag**
+- App-Verknüpfungen beim langen Druck aufs Icon („Neue Notiz“, „Neue Zeichnung“).
+- Teilen an Nodra: Bild, Text oder PDF aus anderen Apps direkt in eine Seite.
+- Kamera-Scan und Sprachnotiz direkt in der Seite.
+- Auto-Backup in einen Ordner, Sicherungs-Erinnerung („letzte Sicherung vor 14 Tagen“).
+- Speicherübersicht (was belegt wie viel, KI-Modell, Anhänge) mit Aufräumen.
+- Cloud-Sync mit Ende-zu-Ende-Verschlüsselung, danach Teilen.
+
+**Qualität und Technik**
+- Die Playwright-Tests (Zeichnen, Maßstäbe, Farbwelten, Einstellungen) ins Repo holen und in der CI laufen lassen; bisher liegen sie nur lokal.
+- `DrawingEditor.tsx` (rund 3500 Zeilen) und `Canvas.tsx` in kleinere Teile aufteilen, ohne Verhalten zu ändern.
+- Ladezeit prüfen: schwere Pakete (KI, PDF) erst bei Gebrauch laden.
+- Glas-Leistung auf dem Tablet messen, bei Ruckeln automatisch auf „Dezent“ schalten.
+- „Problem melden“: Fehlerprotokoll und Geräteinfo zum Kopieren, für Tester.
+
+---
+
 ## V1.1 — Tasks & Productivity
 Aufgaben (unabhängig oder verknüpft mit Seiten/Blöcken), Priorität, Fälligkeitsdatum, Status, Unteraufgaben, Labels, Filter/Sortierung, „Heute“/„Überfällig“/„Demnächst“.
 Quick Capture: schnelle Notiz ohne volles Öffnen der App, später Share-Sheet-Anbindung.

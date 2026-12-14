@@ -1,9 +1,17 @@
 {
-  "version": "0.18.1",
-  "build": 48,
+  "version": "0.18.2",
+  "build": 49,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.18.1/nodra-0.18.1.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.18.2/nodra-0.18.2.apk",
   "history": [
+    {
+      "version": "0.18.2",
+      "date": "2026-12-14",
+      "notes": [
+        "Neuer Bereich „Notizen“ (Seitenleiste, am Handy in der unteren Leiste statt „Suche“, die oben in der Leiste bleibt): Oben die Kurznotizen aus deinen Tagesnotizen (zuletzt 14 Tage, neueste zuerst, Antippen öffnet den Tag), darunter deine Notizseiten (ohne die Tagesseiten, zuletzt geänderte zuerst) und unten das Berichtsheft mit dem Hinweis, ob heute schon etwas drinsteht. Fehlt das Berichtsheft noch, legst du es dort mit einem Knopf an",
+        "„Kurz notieren“ und „Neue Notiz“ stehen oben im Bereich. Auch in der Befehlssuche als „Notizen“ zu finden"
+      ]
+    },
     {
       "version": "0.18.1",
       "date": "2026-12-14",
@@ -136,17 +144,6 @@
         "„Senden“ schickt die Rückmeldung direkt an Nodra, „Kopieren“ und „Teilen“ geht auch. Geräteinfo und Fehlerprotokoll siehst du vorher und kannst sie abwählen, Inhalte deiner Seiten gehen nie mit",
         "Was ist neu: Nach einem Update zeigt Nodra die Neuerungen, nachlesen unter Einstellungen → Über",
         "Sicherung: Der Seitenverlauf ist jetzt mit in der Sicherungsdatei, dazu zeigt Nodra die letzte Sicherung und den belegten Speicher an"
-      ]
-    },
-    {
-      "version": "0.13.13",
-      "date": "2026-12-14",
-      "notes": [
-        "Zeichnen: Die ganze Menüleiste (Gruppen und Werkzeuge) wandert mit, wenn man sie links oder rechts anheftet, nicht nur die Werkzeuge",
-        "Zeichnen: Außerhalb des Blattes wird nicht mehr gezeichnet, solche Klicks werden ignoriert",
-        "Zeichnen: Eine Warnung erscheint, wenn ein Strich über den Zeichenrahmen hinausgeht oder im Schriftfeld liegt (auch beim Verschieben)",
-        "Beides lässt sich im Fang-Menü unter den Zeichen-Einstellungen abschalten",
-        "Roadmap: Rückmeldung (Fehler und Verbesserungsvorschläge in einem Fenster) für V0.14 beschrieben"
       ]
     }
   ]

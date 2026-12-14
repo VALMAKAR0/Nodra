@@ -86,7 +86,7 @@ export const roadmap: RoadmapStep[] = [
       i("Handy-Ansicht", "Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt."),
       i("Schnellnotiz", "Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb."),
       i("Mitschreib-Ansicht", "Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen."),
-      i("Zeichnen gesperrt", "Auf dem Handy öffnet das Zeichnen nicht, stattdessen ein Hinweis. Zeichnungen lassen sich ansehen, Freihand bleibt möglich."),
+      i("Zeichnung nur ansehen (erledigt, 0.17.1)", "Am Handy bleibt alles sichtbar (Zeichnung, Stückliste, Material, Aufgabe), aber ohne Zeichenwerkzeuge, Menüs und Anklicken von Linien. Die App ist dort aufs Schreiben ausgelegt; Freihand bleibt möglich."),
       i("Android-Verknüpfungen", "Langer Druck aufs Icon: Neue Notiz, Tagesnotiz. Teilen an Nodra aus anderen Apps."),
       i("Foto und Sprache", "Foto oder Sprachnotiz direkt in die Seite."),
     ],

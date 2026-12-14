@@ -9,7 +9,7 @@ import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 import { useBack } from "@/lib/back";
 
-function Thumb({ id, onOpen, onRemove, onEdit }: { id: string; onOpen: () => void; onRemove: () => void; onEdit: () => void }) {
+function Thumb({ id, onOpen, onRemove, onEdit, viewOnly }: { id: string; onOpen: () => void; onRemove: () => void; onEdit: () => void; viewOnly?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => watchAttachmentUrl(id, setUrl), [id]);
   return (
@@ -24,7 +24,7 @@ function Thumb({ id, onOpen, onRemove, onEdit }: { id: string; onOpen: () => voi
         >
           <Expand size={15} />
         </button>
-        <button
+        {!viewOnly && <button
           type="button"
           aria-label="Bild bearbeiten"
           data-testid="task-edit-image"
@@ -32,15 +32,15 @@ function Thumb({ id, onOpen, onRemove, onEdit }: { id: string; onOpen: () => voi
           className="inline-flex h-8 items-center gap-1 rounded-md bg-surface/90 px-2 text-xs font-medium text-text shadow hover:text-accent [@media(pointer:coarse)]:h-10"
         >
           <SlidersHorizontal size={14} /> Bearbeiten
-        </button>
-        <button
+        </button>}
+        {!viewOnly && <button
           type="button"
           aria-label="Bild entfernen"
           onClick={onRemove}
           className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-surface/90 text-muted shadow hover:text-danger [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
         >
           <Trash2 size={15} />
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -71,7 +71,7 @@ function Viewer({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 // Aufgabenstellung zur Zeichnung: Text und Fotos vom Arbeitsblatt, gespeichert mit der Zeichnung
-export function TaskPanel({ onClose }: { onClose: () => void }) {
+export function TaskPanel({ onClose, viewOnly }: { onClose: () => void; viewOnly?: boolean }) {
   const task = useDraw((s) => s.task);
   const setTask = useDraw((s) => s.setTask);
   const [text, setText] = useState(task?.text ?? "");
@@ -163,15 +163,17 @@ export function TaskPanel({ onClose }: { onClose: () => void }) {
             const v = e.target.value;
             timer.current = setTimeout(() => saveText(v), 500);
           }}
-          onBlur={() => saveText(text)}
+          onBlur={() => !viewOnly && saveText(text)}
+          readOnly={viewOnly}
           rows={6}
-          placeholder="Aufgabentext, zum Beispiel: Zeichne den Korpus M 1:5 in Vorderansicht und Schnitt A–A …"
+          placeholder={viewOnly ? "Keine Aufgabe eingetragen." : "Aufgabentext, zum Beispiel: Zeichne den Korpus M 1:5 in Vorderansicht und Schnitt A–A …"}
           className="w-full resize-y rounded-lg border border-line bg-bg p-2.5 text-sm leading-relaxed text-text outline-none placeholder:text-muted focus:border-accent"
         />
         {images.map((id) => (
           <Thumb
             key={id}
             id={id}
+            viewOnly={viewOnly}
             onOpen={() => setView(id)}
             onRemove={() => setTask({ text, images: images.filter((x) => x !== id) })}
             onEdit={() => {
@@ -199,14 +201,14 @@ export function TaskPanel({ onClose }: { onClose: () => void }) {
             if (fs.length) void add(fs);
           }}
         />
-        <button
+        {!viewOnly && <button
           type="button"
           data-testid="task-add-image"
           onClick={() => input.current?.click()}
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line py-3 text-sm text-muted hover:border-accent hover:text-accent"
         >
           <ImagePlus size={17} /> Foto oder Bild hinzufügen
-        </button>
+        </button>}
         {err && <p className="text-sm text-danger">{err}</p>}
       </div>
       {view && <Viewer id={view} onClose={() => setView(null)} />}

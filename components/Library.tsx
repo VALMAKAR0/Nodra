@@ -16,6 +16,7 @@ import { newPageAndOpen } from "@/lib/uiActions";
 import { pageTags, useFolders, usePages, useWorkspaces } from "@/lib/hooks";
 import { promptInstall, usePwa } from "@/lib/pwa";
 import { useUi } from "@/store/ui";
+import { usePhoneView } from "@/lib/phoneView";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { chip, iconBtn, primaryBtn } from "@/components/ui/styles";
 import { TasksCard } from "@/components/TasksCard";
@@ -275,9 +276,10 @@ export function Library() {
 
   const showInstall = !installDismissed && !pwa.installed && (pwa.event !== null || pwa.ios);
 
+  const phone = usePhoneView();
   const newItems: MenuItem[] = [
     { label: "Neue Seite", icon: FileText, onSelect: () => active && void newPageAndOpen(active.id, "text", "Neue Seite", fid) },
-    { label: "Zeichnung", icon: Ruler, onSelect: () => active && void newPageAndOpen(active.id, "drawing", "Neue Zeichnung", fid) },
+    ...(phone ? [] : [{ label: "Zeichnung", icon: Ruler, onSelect: () => active && void newPageAndOpen(active.id, "drawing", "Neue Zeichnung", fid) } as MenuItem]),
     { label: "Ordner", icon: FolderPlus, onSelect: () => setDialog("folder", "new:" + (fid ?? "root")) },
     { label: "Freihand-Seite", icon: PenLine, onSelect: () => active && void newPageAndOpen(active.id, "freehand", "Neue Freihand-Seite", fid) },
     { label: "Mindmap", icon: Network, onSelect: () => active && void newPageAndOpen(active.id, "mindmap", "Neue Mindmap", fid) },

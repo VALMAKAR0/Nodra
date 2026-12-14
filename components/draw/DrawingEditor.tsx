@@ -23,6 +23,7 @@ import { faserText } from "@/lib/draw/lists";
 import type { PdfSection } from "@/lib/export/listPdf";
 import { Canvas } from "@/components/draw/Canvas";
 import { fastIcon } from "@/components/draw/fastIcons";
+import { PHONE_QUERY, usePhoneView } from "@/lib/phoneView";
 import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolId } from "@/components/draw/store";
 import { download, safeName, toPdf, toPng, toSvg } from "@/lib/draw/export";
 import { toDxf } from "@/lib/draw/dxf";
@@ -2522,7 +2523,7 @@ function ScaleChips() {
   );
 }
 
-function SheetTabs() {
+function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
   const sheets = useDraw((s) => s.sheets);
   const active = useDraw((s) => s.active);
   const st = useDraw.getState;
@@ -2562,20 +2563,22 @@ function SheetTabs() {
             aria-current={rootOf(sheets[active]!) === x.id}
             className={"h-7 shrink-0 rounded-md px-2.5 font-sans text-xs font-medium [@media(pointer:coarse)]:h-9 " + (rootOf(sheets[active]!) === x.id ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
             onClick={(e) => {
-              if (rootOf(sheets[active]!) === x.id) {
+              if (viewOnly) {
+                if (rootOf(sheets[active]!) !== x.id) st().switchSheet(i);
+              } else if (rootOf(sheets[active]!) === x.id) {
                 const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
                 setMenu(menu ? null : { i, x: r.left, y: r.top });
               } else st().switchSheet(i);
             }}
-            onDoubleClick={() => setRename(i)}
+            onDoubleClick={() => !viewOnly && setRename(i)}
           >
             {x.name}
           </button>
         ),
       )}
-      <button type="button" aria-label="Neues Blatt" data-testid="add-sheet" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9" onClick={() => st().addSheet()}>
+      {!viewOnly && <button type="button" aria-label="Neues Blatt" data-testid="add-sheet" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9" onClick={() => st().addSheet()}>
         <Plus size={15} />
-      </button>
+      </button>}
       {menu &&
         createPortal(
           <div data-sheet-menu role="menu" className="pop fixed z-[95] w-48 rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow)]" style={{ left: Math.min(menu.x, window.innerWidth - 200), bottom: window.innerHeight - menu.y + 6, maxHeight: Math.max(160, menu.y - 14) }}>
@@ -2609,7 +2612,7 @@ function SheetTabs() {
   );
 }
 
-function StatusBar() {
+function StatusBar({ viewOnly }: { viewOnly?: boolean }) {
   const cursor = useDraw((s) => s.cursor);
   const z = useDraw((s) => s.view.z);
   const notice = useDraw((s) => s.notice);
@@ -2617,8 +2620,8 @@ function StatusBar() {
   const f = (n: number) => fmtNum(n, 1);
   return (
     <div className="box-content flex h-8 shrink-0 items-center gap-2 border-t border-line bg-surface px-2 pb-[var(--sab)] font-mono text-[11px] text-muted [@media(pointer:coarse)]:h-9">
-      <SheetTabs />
-      <ScaleChips />
+      <SheetTabs viewOnly={viewOnly} />
+      {!viewOnly && <ScaleChips />}
       {notice && (
         <span role="status" data-testid="draw-notice" className={"max-w-[45%] truncate font-sans font-medium " + (info ? "text-accent" : "text-danger")}>
           {notice}
@@ -2640,7 +2643,7 @@ const initialBomRows = (): string[][] => {
   return e?.rows.map((r) => [...r]) ?? [["1", "", "", "", ""], ["2", "", "", "", ""], ["3", "", "", "", ""]];
 };
 
-function BomEditor({ onClose, inline, ctl }: { onClose: () => void; inline?: boolean; ctl?: RowsCtl }) {
+function BomEditor({ onClose, inline, ctl, viewOnly }: { onClose: () => void; inline?: boolean; ctl?: RowsCtl; viewOnly?: boolean }) {
   const doc = useDraw((s) => s.doc);
   const change = useDraw((s) => s.change);
   const update = useDraw((s) => s.update);
@@ -2734,7 +2737,7 @@ function BomEditor({ onClose, inline, ctl }: { onClose: () => void; inline?: boo
   };
   return (
     <>
-      <p className="mb-2 text-xs text-muted">{inline ? "Die Liste wird aus den Positionsnummern und Verbindern der Zeichnung gelesen. " : ""}Auf dem Blatt steht sie über dem Schriftfeld und lässt sich wie jedes Objekt verschieben. Leere Zeilen werden weggelassen.</p>
+      {!viewOnly && <p className="mb-2 text-xs text-muted">{inline ? "Die Liste wird aus den Positionsnummern und Verbindern der Zeichnung gelesen. " : ""}Auf dem Blatt steht sie über dem Schriftfeld und lässt sich wie jedes Objekt verschieben. Leere Zeilen werden weggelassen.</p>}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead>
@@ -2752,14 +2755,14 @@ function BomEditor({ onClose, inline, ctl }: { onClose: () => void; inline?: boo
               <tr key={r}>
                 {row.map((v, c) => (
                   <td key={c} className="p-0.5">
-                    <input aria-label={`${BOM_HEAD[c]} Zeile ${r + 1}`} className={inputCls + " w-full " + (c < 2 ? "min-w-12" : "min-w-24")} value={v} onChange={(e) => setCell(r, c, e.target.value)} />
+                    <input aria-label={`${BOM_HEAD[c]} Zeile ${r + 1}`} readOnly={viewOnly} className={inputCls + " w-full " + (c < 2 ? "min-w-12" : "min-w-24")} value={v} onChange={(e) => setCell(r, c, e.target.value)} />
                   </td>
                 ))}
-                <td className="p-0.5">
+                {!viewOnly && <td className="p-0.5">
                   <button type="button" aria-label={`Zeile ${r + 1} entfernen`} className={ghost} onClick={() => setRows(rows.filter((_, i) => i !== r))}>
                     <X size={15} />
                   </button>
-                </td>
+                </td>}
               </tr>
             ))}
           </tbody>
@@ -2767,17 +2770,21 @@ function BomEditor({ onClose, inline, ctl }: { onClose: () => void; inline?: boo
       </div>
       <div className="mt-3 flex flex-wrap justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" className={chipCls(false)} onClick={() => setRows([...rows, [String(rows.length + 1), "", "", "", ""]])}>
-            Zeile hinzufügen
-          </button>
-          <button type="button" data-testid="bom-fill" className={chipCls(true)} onClick={fill}>
-            Aus Zeichnung füllen
-          </button>
+          {!viewOnly && (
+            <>
+              <button type="button" className={chipCls(false)} onClick={() => setRows([...rows, [String(rows.length + 1), "", "", "", ""]])}>
+                Zeile hinzufügen
+              </button>
+              <button type="button" data-testid="bom-fill" className={chipCls(true)} onClick={fill}>
+                Aus Zeichnung füllen
+              </button>
+            </>
+          )}
           <button type="button" data-testid="bom-csv" className={chipCls(false)} onClick={csv}>
             CSV
           </button>
         </div>
-        <div className="flex gap-2">
+        {!viewOnly && <div className="flex gap-2">
           {existing && (
             <button type="button" className={ghost + " border border-line px-3 !text-danger"} onClick={() => { change([], [existing.id]); onClose(); }}>
               Entfernen
@@ -2786,7 +2793,7 @@ function BomEditor({ onClose, inline, ctl }: { onClose: () => void; inline?: boo
           <button type="button" className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11" onClick={save}>
             {inline ? (existing ? "Auf dem Blatt aktualisieren" : "Auf das Blatt legen") : "Übernehmen"}
           </button>
-        </div>
+        </div>}
       </div>
     </>
   );
@@ -2802,7 +2809,7 @@ function BomDialog({ onClose }: { onClose: () => void }) {
 
 /** Reiter „Liste“: Stückliste, Zuschnitt, Material, Kanten und Plattenaufteilung neben der Zeichnung */
 type ListView = "liste" | "zuschnitt" | "material" | "kanten" | "platten";
-function BomPanel() {
+function BomPanel({ viewOnly }: { viewOnly?: boolean }) {
   const ctl = useState<string[][]>(initialBomRows);
   const [view, setView] = useState<ListView>("liste");
   const book = useDraw((s) => s.book)();
@@ -2811,7 +2818,7 @@ function BomPanel() {
   const tabs: [ListView, string][] = [["liste", "Stückliste"], ["zuschnitt", "Zuschnitt"], ["material", "Material"], ["kanten", "Kanten"], ["platten", "Platten"]];
   const all = () => listSections(ctx, ["liste", "zuschnitt", "material", "kanten", "platten"]);
   return (
-    <aside data-testid="bom-panel" aria-label="Listen zur Zeichnung" className="scroll-thin w-[min(620px,62vw)] shrink-0 overflow-y-auto border-l border-line bg-surface p-3">
+    <aside data-testid="bom-panel" aria-label="Listen zur Zeichnung" className={"scroll-thin overflow-y-auto bg-surface p-3 " + (viewOnly ? "absolute inset-0 z-20" : "w-[min(620px,62vw)] shrink-0 border-l border-line")}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Ansicht der Liste" className="inline-flex flex-wrap rounded-full border border-line p-0.5 text-xs font-medium">
           {tabs.map(([k, t]) => (
@@ -2822,7 +2829,7 @@ function BomPanel() {
         </div>
         <PdfButton title={title} secs={all} name={`${safeName(title)}-listen.pdf`} />
       </div>
-      {view === "liste" && <BomEditor inline onClose={() => {}} ctl={ctl} />}
+      {view === "liste" && <BomEditor inline onClose={() => {}} ctl={ctl} viewOnly={viewOnly} />}
       {view === "zuschnitt" && <CutList ctx={ctx} pdf={() => listSections(ctx, ["zuschnitt"])} />}
       {view === "material" && <MaterialView ctx={ctx} setDb={ctx.setDb} pdf={() => listSections(ctx, ["material"])} />}
       {view === "kanten" && <EdgesView ctx={ctx} pdf={() => listSections(ctx, ["kanten"])} />}
@@ -3415,15 +3422,19 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   const [tourNew] = useState(() => !tourDone("zeichnen"));
   const [full, setFull] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
+  const [phoneList, setPhoneList] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const s = useDrawUi();
+  const phone = usePhoneView();
+  const phoneRef = useRef(false);
+  phoneRef.current = phone;
   const cb = useRef(onChange);
   cb.current = onChange;
 
   useLayoutEffect(() => {
     useDraw.getState().load(initial);
     const st = useDraw.getState();
-    if (st.sheets.length === 1 && !st.doc.ents.length && !st.doc.sheet.picked) setPickOpen(true);
+    if (st.sheets.length === 1 && !st.doc.ents.length && !st.doc.sheet.picked && !window.matchMedia(PHONE_QUERY).matches) setPickOpen(true);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -3432,8 +3443,17 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   useEffect(() => {
     if (!ready) return;
     const st = useDraw.getState();
-    if (st.sheets.length > 1 && !st.doc.ents.length && st.doc.sheet.picked === false) setPickOpen(true);
+    if (st.sheets.length > 1 && !st.doc.ents.length && st.doc.sheet.picked === false && !phoneRef.current) setPickOpen(true);
   }, [s.active, ready]);
+
+  // Am Handy nur ansehen: kein Werkzeug, keine Auswahl, keine angefangene Aktion
+  useEffect(() => {
+    if (!phone) return;
+    useDraw.getState().set({ tool: "select", sel: [], pts: [], picks: [], chain: null, place: false, moveDraw: false });
+    setPickOpen(false);
+    setSheetOpen(false);
+    setTourOpen(false);
+  }, [phone]);
 
   useEffect(() => {
     let rev = useDraw.getState().rev;
@@ -3508,6 +3528,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (phoneRef.current) return;
       const t = e.target as HTMLElement;
       const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t.isContentEditable;
       if (document.querySelector('[aria-modal="true"]')) return;
@@ -3593,8 +3614,33 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   const dock = useDock();
   if (!ready || !s.doc.sheet) return <div className="h-full" aria-busy="true" />;
 
+  const viewTabs = (
+    <div role="tablist" aria-label="Ansicht" data-testid="view-tabs" className="flex min-w-0 flex-1 items-center gap-0.5">
+      {(
+        [
+          ["zeichnung", "Zeichnung"],
+          ["liste", "Listen"],
+        ] as const
+      ).map(([k, l]) => {
+        const on = k === "liste" ? phoneList : !phoneList;
+        return (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            data-view-tab={k}
+            className={"inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-9 " + (on ? "bg-accent text-accent-contrast" : "text-muted hover:bg-surface2 hover:text-text")}
+            onClick={() => setPhoneList(k === "liste")}
+          >
+            {l}
+          </button>
+        );
+      })}
+    </div>
+  );
   const catTabs = (cls: string, compact?: boolean) => <CatTabs cat={cat} setCat={setCat} open={stripOpen} setOpen={setStripOpen} className={cls} compact={compact} />;
-  const side = dock === "oben" ? undefined : dock;
+  const side = phone || dock === "oben" ? undefined : dock;
   /** ganze Menüleiste (Gruppen und Werkzeuge) an der Seite */
   const sidePanel = (where: "links" | "rechts") => (
     <div data-testid="side-dock" data-side={where} className="flex shrink-0 bg-surface">
@@ -3617,9 +3663,15 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
             <X size={19} />
           </button>
         )}
-        {!full && <span className="hidden min-w-0 max-w-44 shrink truncate px-1 text-sm font-semibold @[1600px]:inline">{s.doc.sheet.fields.title || title}</span>}
-        {side ? <span className="min-w-0 flex-1" /> : catTabs(full ? "hidden min-w-0 flex-1 @[1180px]:flex" : "hidden min-w-0 flex-1 @[1380px]:flex")}
-        {!side && <span className={"flex-1 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")} />}
+        {!full && !phone && <span className="hidden min-w-0 max-w-44 shrink truncate px-1 text-sm font-semibold @[1600px]:inline">{s.doc.sheet.fields.title || title}</span>}
+        {phone ? (
+          <span data-testid="view-title" className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">{s.doc.sheet.fields.title || title}</span>
+        ) : (
+          <>
+            {side ? <span className="min-w-0 flex-1" /> : catTabs(full ? "hidden min-w-0 flex-1 @[1180px]:flex" : "hidden min-w-0 flex-1 @[1380px]:flex")}
+            {!side && <span className={"flex-1 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")} />}
+          </>
+        )}
         <button
           type="button"
           data-testid="task-toggle"
@@ -3633,23 +3685,28 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
           <span className="hidden text-[13px] font-medium @[700px]:inline">Aufgabe</span>
           {s.task && !taskOpen && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent" />}
         </button>
-        <button type="button" aria-label="Rückgängig" className={ghost} disabled={!s.past.length} onClick={s.undo}>
-          <Undo2 size={18} />
-        </button>
-        <button type="button" aria-label="Wiederholen" className={ghost} disabled={!s.future.length} onClick={s.redo}>
-          <Redo2 size={18} />
-        </button>
-        <button
-          type="button"
-          aria-label={s.snap.on ? "Fang ausschalten (F3)" : "Fang einschalten (F3)"}
-          title={s.snap.on ? "Fang an (F3)" : "Fang aus (F3)"}
-          data-testid="snap-quick"
-          className={s.snap.on ? on : ghost}
-          onClick={() => s.setSnap({ on: !s.snap.on })}
-        >
-          <Magnet size={18} />
-        </button>
-        {!full && (
+        {!phone && (
+          <>
+            <button type="button" aria-label="Rückgängig" className={ghost} disabled={!s.past.length} onClick={s.undo}>
+              <Undo2 size={18} />
+            </button>
+            <button type="button" aria-label="Wiederholen" className={ghost} disabled={!s.future.length} onClick={s.redo}>
+              <Redo2 size={18} />
+            </button>
+            <button
+              type="button"
+              aria-label={s.snap.on ? "Fang ausschalten (F3)" : "Fang einschalten (F3)"}
+              title={s.snap.on ? "Fang an (F3)" : "Fang aus (F3)"}
+              data-testid="snap-quick"
+              className={s.snap.on ? on : ghost}
+              onClick={() => s.setSnap({ on: !s.snap.on })}
+            >
+              <Magnet size={18} />
+            </button>
+          </>
+        )}
+        {phone && !full && <ExportMenu title={title} />}
+        {!full && !phone && (
           <>
             <button type="button" data-testid="sheet-chip" aria-label="Blatt einrichten" className={ghost + " border border-line font-mono text-xs"} onClick={() => setSheetOpen(true)}>
               <Settings2 size={15} />
@@ -3665,7 +3722,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
             </button>
           </>
         )}
-        <DockMenu className={ghost} />
+        {!phone && <DockMenu className={ghost} />}
         <button type="button" data-testid="fullscreen" aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild: nur Zeichnung und Werkzeuge"} className={full ? on : ghost} onClick={toggleFull}>
           {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
         </button>
@@ -3675,27 +3732,33 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
           </button>
         )}
       </div>
-      {!side && <div className={"flex shrink-0 border-b border-line bg-surface px-1.5 py-0.5 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")}>{catTabs("flex min-w-0 flex-1")}</div>}
-      {!side && stripOpen && cat !== "liste" && <ToolStrip cat={cat} onBom={() => setBomOpen(true)} />}
+      {phone ? (
+        <div className="flex shrink-0 border-b border-line bg-surface px-1.5 py-0.5">{viewTabs}</div>
+      ) : (
+        <>
+          {!side && <div className={"flex shrink-0 border-b border-line bg-surface px-1.5 py-0.5 " + (full ? "@[1180px]:hidden" : "@[1380px]:hidden")}>{catTabs("flex min-w-0 flex-1")}</div>}
+          {!side && stripOpen && cat !== "liste" && <ToolStrip cat={cat} onBom={() => setBomOpen(true)} />}
+        </>
+      )}
       <div className="relative flex min-h-0 flex-1">
         {side === "links" && sidePanel("links")}
         <div className="relative min-h-0 min-w-0 flex-1">
           <Canvas onEditText={(id) => {
             const e = useDraw.getState().doc.ents.find((x) => x.id === id);
             if (e?.t === "text") useDraw.getState().set({ textDraft: { p: e.p, s: e.s, id } });
-          }} />
-          <Props />
+          }} viewOnly={phone} />
+          {!phone && <Props />}
         </div>
-        {cat === "liste" && stripOpen && <BomPanel />}
-        {taskOpen && <TaskPanel onClose={() => setTaskOpen(false)} />}
+        {(phone ? phoneList : cat === "liste" && stripOpen) && <BomPanel viewOnly={phone} />}
+        {taskOpen && <TaskPanel onClose={() => setTaskOpen(false)} viewOnly={phone} />}
         {side === "rechts" && sidePanel("rechts")}
       </div>
-      <ContextBar />
-      <StatusBar />
-      {s.fastDraft && <FastDialog key={String(s.fastDraft)} />}
-      {s.matDraft && <MaterialDialog key={s.matDraft.id ?? JSON.stringify(s.matDraft.loops[0]?.[0])} />}
-      {s.textDraft && <TextDialog key={s.textDraft.id ?? `${s.textDraft.p[0]},${s.textDraft.p[1]}`} />}
-      {sheetOpen && <SheetDialog onClose={() => setSheetOpen(false)} />}
+      {!phone && <ContextBar />}
+      <StatusBar viewOnly={phone} />
+      {!phone && s.fastDraft && <FastDialog key={String(s.fastDraft)} />}
+      {!phone && s.matDraft && <MaterialDialog key={s.matDraft.id ?? JSON.stringify(s.matDraft.loops[0]?.[0])} />}
+      {!phone && s.textDraft && <TextDialog key={s.textDraft.id ?? `${s.textDraft.p[0]},${s.textDraft.p[1]}`} />}
+      {!phone && sheetOpen && <SheetDialog onClose={() => setSheetOpen(false)} />}
       {helpOpen && (
         <HelpDialog
           onClose={() => setHelpOpen(false)}
@@ -3717,7 +3780,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
       )}
       {normOpen && <NormOverview onClose={() => setNormOpen(false)} />}
       {bomOpen && <BomDialog onClose={() => setBomOpen(false)} />}
-      {pickOpen && <FormatPicker onDone={() => setPickOpen(false)} />}
+      {!phone && pickOpen && <FormatPicker onDone={() => setPickOpen(false)} />}
     </div>
   );
 }

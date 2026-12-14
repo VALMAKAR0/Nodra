@@ -359,7 +359,7 @@ type Press = {
   lasso?: number[];
 };
 
-export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
+export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => void; viewOnly?: boolean }) {
   const st = useDrawCanvas();
   const { doc, view, tool, sel, snap: snapSet, grid } = st;
   const box = useRef<HTMLDivElement>(null);
@@ -582,6 +582,12 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
       setCur(null);
       return;
     }
+    if (viewOnly) {
+      // nur ansehen: ein Finger verschiebt, zwei zoomen; nichts wird getroffen, markiert oder gezeichnet
+      e.preventDefault();
+      press.current = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "pan", view0: { x: view.x, y: view.y } };
+      return;
+    }
     if (e.button === 1 || (e.button === 0 && space.current) || e.button === 2) {
       press.current = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "pan", view0: { x: view.x, y: view.y } };
       return;
@@ -696,6 +702,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
         return;
       }
     }
+    if (viewOnly) return;
     if (e.pointerType === "touch" && !p) return;
     const sn = doSnap(sx, sy, e.pointerType);
     setCur({ snap: sn, sx, sy, type: e.pointerType });
@@ -850,7 +857,7 @@ export function Canvas({ onEditText }: { onEditText: (id: string) => void }) {
       ref={box}
       data-testid="draw-canvas"
       className="relative h-full w-full touch-none select-none overflow-hidden bg-[#e9e9ef] dark:bg-[#0a0a0b]"
-      style={{ cursor: space.current ? "grab" : tool === "select" ? "default" : cur && cur.type !== "touch" ? "none" : "crosshair" }}
+      style={{ cursor: viewOnly || space.current ? "grab" : tool === "select" ? "default" : cur && cur.type !== "touch" ? "none" : "crosshair" }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}

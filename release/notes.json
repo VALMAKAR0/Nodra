@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.17.1",
+    "date": "2026-12-14",
+    "notes": [
+      "Am Handy ist das Zeichnen ausgeschaltet, das Ansehen bleibt: Eine Zeichnung zeigt sich wie gewohnt samt Blättern, Schriftfeld und Maßen, mit einem Finger verschiebst du sie, mit zwei zoomst du. Werkzeuge, Menüs, Kontextleiste, Eigenschaften und Tastenkürzel sind weg, Linien lassen sich nicht anklicken, markieren oder ändern",
+      "Die Reiter „Zeichnung“ und „Listen“ zeigen Stückliste, Zuschnitt, Material, Kanten und Platten zum Lesen (PDF und CSV gehen weiter), „Aufgabe“ zeigt Text und Fotos der Aufgabenstellung. Der Export bleibt erreichbar",
+      "Zeichnungen und das Zeichenblatt lassen sich am Handy nicht neu anlegen, der Reiter „Zeichnen“ fehlt in der Schreibleiste. Schreiben, Freihand, Mindmap, Berichtsheft und Tabellen funktionieren wie vorher. Auf dem Tablet und am Rechner ändert sich nichts"
+    ]
+  },
+  {
     "version": "0.17.0",
     "date": "2026-12-14",
     "notes": [

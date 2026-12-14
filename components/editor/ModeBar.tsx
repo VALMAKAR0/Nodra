@@ -32,6 +32,7 @@ import { IndentDecrease, IndentIncrease, ListTree, TableOfContents, TextSearch }
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { SHEET_BGS, setPageSheet, sheetOf } from "@/lib/sheetStyle";
+import { usePhoneView } from "@/lib/phoneView";
 import {
   BG_KEYS, TABLE_TEMPLATES, filterOf, insertSum, insertTemplate, moveColumn, moveRow, setAlign, setBg, setColWidth, setFilter, setZebra,
   sortColumn, tableState, type Bg,
@@ -121,6 +122,7 @@ const highlightColors = [
 ];
 
 function Schreiben() {
+  const phone = usePhoneView();
   const editor = useEditorStore((s) => s.editor);
   const setDialog = useUi((s) => s.setDialog);
   const st = useEditorState({
@@ -363,8 +365,8 @@ function Schreiben() {
         <Group label="Zeichnung" anchor="drawing">
           <Btn
             icon={PencilRuler}
-            text="Bearbeiten"
-            label="Zeichnung bearbeiten"
+            text={phone ? "Ansehen" : "Bearbeiten"}
+            label={phone ? "Zeichnung ansehen" : "Zeichnung bearbeiten"}
             onClick={() => {
               const sel = editor?.state.selection;
               if (!editor || !sel) return;
@@ -468,7 +470,7 @@ function Schreiben() {
       <Group label="Blöcke">
         <Btn icon={PenLine} label="Freihand-Fläche einfügen" disabled={off} onClick={() => editor && insertFreehand(editor)} />
         <Btn icon={Network} label="Mindmap einfügen" disabled={off} onClick={() => editor && insertMindmap(editor)} />
-        <Btn icon={Ruler} label="Zeichenblatt einfügen" disabled={off} onClick={() => editor && insertDrawing(editor)} />
+        {!phone && <Btn icon={Ruler} label="Zeichenblatt einfügen" disabled={off} onClick={() => editor && insertDrawing(editor)} />}
       </Group>
       <PageGroup />
     </>
@@ -651,11 +653,17 @@ export function ModeBar() {
   const setMode = useUi((s) => s.setMode);
   const ribbonOpen = useUi((s) => s.ribbonOpen);
   const toggleRibbon = useUi((s) => s.toggleRibbon);
+  const phone = usePhoneView();
+  const shown = phone ? tabs.filter((t) => t.id !== "zeichnen") : tabs;
+  useEffect(() => {
+    if (phone && mode === "zeichnen") setMode("schreiben");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, mode]);
 
   return (
     <div className="shrink-0 border-b border-line bg-surface">
       <div className="flex items-center gap-1 px-2 pt-1.5 sm:px-4" role="tablist" aria-label="Werkzeug-Modus">
-        {tabs.map(({ id, label, icon: Icon }) => {
+        {shown.map(({ id, label, icon: Icon }) => {
           const on = mode === id;
           return (
             <button

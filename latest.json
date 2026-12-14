@@ -1,9 +1,21 @@
 {
-  "version": "0.16.3",
-  "build": 44,
+  "version": "0.17.0",
+  "build": 45,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.16.3/nodra-0.16.3.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.17.0/nodra-0.17.0.apk",
   "history": [
+    {
+      "version": "0.17.0",
+      "date": "2026-12-14",
+      "notes": [
+        "Tabellen sehen besser aus: Kopfzeile, feine Linien, abgerundete Ecken, abwechselnd getönte Zeilen (lässt sich abschalten) und eine Hervorhebung unter dem Finger. Am Handy scrollt eine breite Tabelle seitlich, die erste Spalte bleibt stehen",
+        "Zellen gestalten: Ausrichtung links, mittig, rechts (für eine Zelle, die Auswahl oder die ganze Spalte), Zellfarbe, Spaltenbreite per Menü oder durch Ziehen am Spaltenrand, Zeilen und Spalten nach oben, unten, links und rechts verschieben",
+        "Rechnen: Zahlen stehen rechtsbündig (auch „1.234,5“ oder „12 €“). Mit „=“ beginnt eine Formel, zum Beispiel „=B2*C2“, „=SUMME(E2:E4)“, „=MITTELWERT(B2:B9)“, „=MAX(A1:A5)“ oder „=RUNDEN(A1/3;2)“. Das Ergebnis steht in der Zelle, die Formel zeigt sich beim Hineintippen. „Σ Summe“ setzt die Summe unter die Spalte. Beim Markieren zeigt die Leiste Summe, Durchschnitt, Anzahl, kleinsten und größten Wert. Export (PDF, HTML, Markdown) enthält die Ergebnisse",
+        "Sortieren und Filtern: Spalte auf- oder absteigend sortieren (Kopf- und Summenzeile bleiben, Formeln rechnen mit), über „Filter“ blendest du Zeilen aus, die den Suchtext nicht enthalten. Der Text selbst bleibt unverändert",
+        "Tabellen-Vorlagen: Zeitplan, Stundenplan, Materialliste mit Summe, Notenübersicht und Arbeitszeit, über den Pfeil neben dem Tabellen-Knopf oder mit „/“ („Tabelle: …“)",
+        "Ladebildschirm läuft etwas schneller (rund vier Sekunden statt fast sechs), mit demselben Ablauf"
+      ]
+    },
     {
       "version": "0.16.3",
       "date": "2026-12-14",
@@ -131,17 +143,6 @@
         "Editor-Typografie: unter Einstellungen → Editor lassen sich Schriftart (neu: Source Serif), Schriftgröße, Zeilenhöhe und Textbreite wählen, mit Live-Vorschau und Zurücksetzen",
         "Überschriften skalieren mit der Schriftgröße; die Breite gilt für normale Seiten, Papieransicht und Zeichenblätter bleiben unverändert",
         "Damit ist V0.13 (Anpassung) abgeschlossen"
-      ]
-    },
-    {
-      "version": "0.13.9",
-      "date": "2026-12-14",
-      "notes": [
-        "Einstellungen neu gestaltet: größeres Fenster mit Seitenleiste samt Symbolen und gleitender Markierung, Kopfbereich je Bereich, Einstellungen als Karten, Gruppen wie „Farben“, „Oberfläche“ und „Bewegung“",
-        "Umschalter gleiten jetzt (Design, Blattvorlage, Abstand oben), Schalter laufen weich, Bereiche steigen beim Wechsel nacheinander auf",
-        "Mehr Bewegung in der App ohne Wippen: Seitenleiste gleitet beim Erscheinen ein, Knöpfe geben beim Tippen nach, Karten heben sich, Ladeplatzhalter schimmern; bei „Lebendig“ wandert das Knotennetz langsam und das Licht atmet",
-        "„Lebendig“ ist die neue Voreinstellung; wer noch „Dezent“ hatte, wird einmalig umgestellt (unter Erscheinung wieder änderbar)",
-        "Glas wieder deutlicher: durchscheinender, stärker weichgezeichnet, mit feinem Schimmer von oben und etwas mehr Licht hinter den Leisten"
       ]
     }
   ]

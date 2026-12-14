@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.13.14",
+    "date": "2026-12-14",
+    "notes": [
+      "Rückmeldung: unter Einstellungen → Über gibt es jetzt ein Fenster für Fehler und Verbesserungsvorschläge. Bei Vorschlägen kannst du optional dazuschreiben, warum es praktisch wäre und was dafür nötig sein könnte",
+      "„Senden“ schickt die Rückmeldung direkt an Nodra, „Kopieren“ und „Teilen“ geht auch. Geräteinfo und Fehlerprotokoll siehst du vorher und kannst sie abwählen, Inhalte deiner Seiten gehen nie mit",
+      "Was ist neu: Nach einem Update zeigt Nodra die Neuerungen, nachlesen unter Einstellungen → Über",
+      "Sicherung: Der Seitenverlauf ist jetzt mit in der Sicherungsdatei, dazu zeigt Nodra die letzte Sicherung und den belegten Speicher an"
+    ]
+  },
+  {
     "version": "0.13.13",
     "date": "2026-12-14",
     "notes": [

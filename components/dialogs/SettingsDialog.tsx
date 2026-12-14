@@ -22,7 +22,7 @@ import { Logo } from "@/components/ui/Logo";
 import { APP_VERSION } from "@/lib/version";
 import { readTopExtra, setTopExtra, TOP_EXTRA } from "@/lib/insets";
 import { useUpdate } from "@/lib/update";
-import { makeBackup, readBackup, restoreBackup, summary, type BackupFile } from "@/lib/backup";
+import { ago, lastBackup, makeBackup, markBackup, readBackup, restoreBackup, summary, type BackupFile } from "@/lib/backup";
 import { canShare, saveFile, shareFile } from "@/lib/saveFile";
 import { API_MODELS, apiKey, LOCAL_MODELS, loadAi, PROVIDERS, saveAi, setApiKey, type AiSettings, type ApiModel, type LocalSize } from "@/lib/ai/settings";
 import { gpuInfo, localCached, localDelete, localEngine, runApi, type GpuInfo } from "@/lib/ai/run";
@@ -422,7 +422,7 @@ function TypographyRows() {
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {FONTS.map(([k, name, stack]) => (
-            <button key={k} type="button" role="radio" aria-checked={t.font === k} onClick={() => up({ font: k })} className="rounded-xl border border-line px-2 py-2.5 text-center transition-colors aria-checked:border-accent aria-checked:bg-surface-2 hover:bg-surface-2">
+            <button key={k} type="button" role="radio" aria-checked={t.font === k} onClick={() => up({ font: k })} className="rounded-xl border border-line px-2 py-2.5 text-center transition-colors aria-checked:border-accent aria-checked:bg-surface2 hover:bg-surface2">
               <span className="block text-2xl leading-none" style={{ fontFamily: stack }}>Aa</span>
               <span className="mt-1.5 block text-xs text-muted">{name}</span>
             </button>
@@ -698,12 +698,35 @@ function TrashDays() {
   );
 }
 
+function StorageRow() {
+  const [u, setU] = useState<{ used: number; quota: number } | null>(null);
+  useEffect(() => {
+    void navigator.storage?.estimate?.().then((e) => e.usage !== undefined && e.quota !== undefined && setU({ used: e.usage, quota: e.quota }));
+  }, []);
+  if (!u) return null;
+  const pct = Math.min(100, Math.max(1, Math.round((u.used / u.quota) * 100)));
+  return (
+    <div className="s-card" data-testid="storage-row">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-medium">Speicher von Nodra</p>
+        <p className="text-xs text-muted">{formatBytes(u.used)} von etwa {formatBytes(u.quota)}</p>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
+        <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1.5 text-xs text-muted">Seiten, Anhänge und, falls geladen, das KI-Modell auf diesem Gerät. Unter „Anhänge aufräumen“ lässt sich Platz schaffen.</p>
+    </div>
+  );
+}
+
 function BackupRows() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<{ blob: Blob; name: string } | null>(null);
   const [incoming, setIncoming] = useState<BackupFile | null>(null);
+  const [when, setWhen] = useState<number | null>(null);
+  useEffect(() => setWhen(lastBackup()), []);
   const input = useRef<HTMLInputElement>(null);
 
   const save = async () => {
@@ -714,7 +737,9 @@ function BackupRows() {
       const b = await makeBackup();
       const r = await saveFile(b.blob, b.name);
       setLast({ blob: b.blob, name: b.name });
-      setMsg(`${b.pages} Seiten, ${b.attachments} Anhänge, ${formatBytes(b.blob.size)}. ${r?.where === "Teilen" ? "Zum Speichern geteilt." : `Gespeichert unter ${r?.where}: ${b.name}`}`);
+      markBackup();
+      setWhen(Date.now());
+      setMsg(`${b.pages} Seiten, ${b.attachments} Anhänge, ${b.versions} Verlaufsstände, ${formatBytes(b.blob.size)}. ${r?.where === "Teilen" ? "Zum Speichern geteilt." : `Gespeichert unter ${r?.where}: ${b.name}`}`);
     } catch (e) {
       setMsg(null);
       setErr(e instanceof Error ? e.message : "Sichern hat nicht geklappt.");
@@ -750,7 +775,7 @@ function BackupRows() {
   const sum = incoming ? summary(incoming) : null;
   return (
     <>
-      <Row title="Alle Daten sichern" desc="Alle Workspaces, Seiten, Zeichnungen und Anhänge in einer Datei, zum Beispiel für den Umzug aufs andere Gerät.">
+      <Row title="Alle Daten sichern" desc={`Alle Workspaces, Seiten, Zeichnungen, Anhänge und der Seitenverlauf in einer Datei, zum Beispiel für den Umzug aufs andere Gerät. ${when ? `Letzte Sicherung: ${ago(when)}.` : "Noch keine Sicherung gemacht."}`}>
         <div className="flex gap-2">
           {last && canShare() && (
             <button type="button" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => void shareFile(last.blob, last.name)}>
@@ -762,6 +787,7 @@ function BackupRows() {
           </button>
         </div>
       </Row>
+      <StorageRow />
       <Row title="Sicherung einspielen" desc="Eine .nodra-Datei von diesem oder einem anderen Gerät laden.">
         <button type="button" data-testid="backup-pick" className={ghostBtn + " !py-1.5 text-xs"} disabled={busy} onClick={() => input.current?.click()}>
           Datei wählen
@@ -783,7 +809,7 @@ function BackupRows() {
       {sum && (
         <div className="mb-4 rounded-lg border border-accent bg-accent-soft/40 p-3.5 text-sm" data-testid="backup-confirm">
           <p>
-            Sicherung vom <b>{sum.date}</b> (Nodra {sum.version}): {sum.workspaces} Workspace{sum.workspaces === 1 ? "" : "s"}, {sum.pages} Seiten, {sum.attachments} Anhänge.
+            Sicherung vom <b>{sum.date}</b> (Nodra {sum.version}): {sum.workspaces} Workspace{sum.workspaces === 1 ? "" : "s"}, {sum.pages} Seiten, {sum.attachments} Anhänge{sum.versions ? `, ${sum.versions} Verlaufsstände` : ""}.
           </p>
           <p className="mt-2 text-xs text-muted">
             <b>Zusammenführen</b> behält alles hier und ergänzt die Sicherung. Bei gleichen Seiten werden beide Stände vereint, nichts geht verloren.{" "}
@@ -802,6 +828,24 @@ function BackupRows() {
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+function FeedbackRows() {
+  const setDialog = useUi((s) => s.setDialog);
+  return (
+    <>
+      <Row title="Rückmeldung geben" desc="Einen Fehler melden oder etwas vorschlagen, was Nodra besser machen könnte.">
+        <button type="button" data-testid="open-feedback" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => setDialog("feedback")}>
+          Öffnen
+        </button>
+      </Row>
+      <Row title="Was ist neu" desc="Die Neuerungen der letzten Versionen.">
+        <button type="button" data-testid="open-whatsnew" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => setDialog("whatsnew")}>
+          Ansehen
+        </button>
+      </Row>
     </>
   );
 }
@@ -879,6 +923,7 @@ function UeberTab() {
         </div>
       </div>
       <UpdateRow />
+      <FeedbackRows />
       <DemoRow />
       <Head>Roadmap</Head>
       <p className="mb-3 text-xs text-muted">Was fertig ist, woran gerade gearbeitet wird und was als Nächstes kommt.</p>

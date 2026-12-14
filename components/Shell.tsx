@@ -24,6 +24,11 @@ import { EmptyTrashDialog, FolderDialog, MoveDialog, NewWorkspaceDialog, RenameD
 import { setOriginPage } from "@/lib/attachments";
 import { animateTheme, applyLook, loadLook } from "@/lib/appearance";
 import { applyTypo, loadTypo } from "@/lib/typography";
+import { initErrorLog } from "@/lib/errorLog";
+import { markSeen, seenVersion } from "@/lib/whatsNew";
+import { APP_VERSION } from "@/lib/version";
+import { WhatsNewDialog } from "@/components/dialogs/WhatsNew";
+import { FeedbackDialog } from "@/components/dialogs/Feedback";
 import { ensureSeed, purgeTrash, trashDays, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { usePwaSetup } from "@/lib/pwa";
@@ -127,6 +132,18 @@ export function Shell() {
   useEffect(() => setupInsets(), []);
   useEffect(() => applyLook(loadLook()), []);
   useEffect(() => applyTypo(loadTypo()), []);
+  useEffect(() => initErrorLog(), []);
+  // nach einem Update die Neuerungen zeigen; bei Erstinstallation nur merken
+  useEffect(() => {
+    const seen = seenVersion();
+    if (!seen) return markSeen();
+    if (seen === APP_VERSION) return;
+    const t = setTimeout(() => {
+      if (!useUi.getState().dialog) useUi.getState().setDialog("whatsnew");
+      else markSeen();
+    }, 1800);
+    return () => clearTimeout(t);
+  }, []);
   const pageKey = useUi((s) => s.view);
   const activeId = (active as { id?: string } | null | undefined)?.id;
   useEffect(() => {
@@ -205,6 +222,8 @@ export function Shell() {
       {dialog === "palette" && <CommandPalette />}
       {dialog === "settings" && <SettingsDialog />}
       {dialog === "update" && <UpdateDialog />}
+      {dialog === "whatsnew" && <WhatsNewDialog />}
+      {dialog === "feedback" && <FeedbackDialog />}
       {dialog === "export" && <ExportDialog />}
       {dialog === "import" && <ImportDialog />}
       {dialog === "share" && <ShareDialog />}

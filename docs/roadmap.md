@@ -14,9 +14,9 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Tests im Repository (erledigt, 0.13.12):** Zwölf Prüfungen für Start, Einstellungen, Roadmap und Zeichnen laufen mit `npm run test:e2e` und bei jedem Push auf GitHub.
 - **Tablet-Test:** Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen.
 - **Schneller Start:** Schwere Teile wie KI und PDF erst laden, wenn man sie braucht.
-- **Was ist neu:** Nach einem Update zeigt Nodra die Neuerungen.
-- **Rückmeldung: Fehler und Vorschläge:** Ein Fenster für beides. Art wählen (Fehler oder Verbesserungsvorschlag), kurz beschreiben; bei Vorschlägen optional: warum es praktisch wäre und was dafür nötig sein könnte; optional Bild, bei Fehlern Geräteinfo und Protokoll (vorher sichtbar). Erst zum Kopieren und Teilen, später direkt zu uns und mit Status zurück.
-- **Vollständige Sicherung:** Seitenverlauf mit sichern, Erinnerung an die letzte Sicherung, Speicherübersicht.
+- **Was ist neu (erledigt, 0.13.14):** Nach einem Update zeigt Nodra die Neuerungen, auch unter Einstellungen → Über.
+- **Rückmeldung: Fehler und Vorschläge (erledigt, 0.13.14):** Ein Fenster für beides. Bei Vorschlägen optional: warum es praktisch wäre und was dafür nötig sein könnte. Geräteinfo und Protokoll sind vorher sichtbar und abwählbar. „Senden“ geht direkt zu uns (Supabase, Tabelle `feedback`, siehe `supabase/feedback.sql`), „Kopieren“ und „Teilen“ bleiben bei dir. Noch offen: Status zurück an den Absender, Bild anhängen.
+- **Vollständige Sicherung (teils erledigt, 0.13.14):** Seitenverlauf ist in der Sicherung, die letzte Sicherung und der Speicher werden angezeigt. Noch offen: Erinnerung, wenn lange keine Sicherung gemacht wurde.
 - **Absturz-Wiederherstellung:** Ungespeicherte Entwürfe kommen zurück.
 
 ## V0.15 — Stückliste und Zuschnitt (geplant)

@@ -1,10 +1,11 @@
 import * as Y from "yjs";
-import { db, type Attachment, type Doc, type Folder, type Page, type Workspace } from "@/lib/db";
+import { db, type Attachment, type Doc, type Folder, type Page, type Version, type Workspace } from "@/lib/db";
 import { base64ToBytes, blobToBase64 } from "@/lib/saveFile";
 import { APP_VERSION } from "@/lib/version";
 
 type AttOut = Omit<Attachment, "blob" | "original"> & { blob: string; original?: string };
 type DocOut = { page_id: string; update: string; updated_at: number };
+type VersionOut = Omit<Version, "update"> & { update: string };
 export type BackupFile = {
   app: "nodra";
   format: 1;
@@ -15,6 +16,8 @@ export type BackupFile = {
   pages: Page[];
   docs: DocOut[];
   attachments: AttOut[];
+  /** Seitenverlauf (ab 0.13.14, älteren Sicherungen fehlt er) */
+  versions?: VersionOut[];
   tagColors?: Record<string, string>;
 };
 
@@ -35,13 +38,14 @@ async function readMaybeGzip(file: Blob): Promise<string> {
   return file.text();
 }
 
-export async function makeBackup(): Promise<{ blob: Blob; name: string; pages: number; attachments: number }> {
-  const [workspaces, folders, pages, docs, atts] = await Promise.all([
+export async function makeBackup(): Promise<{ blob: Blob; name: string; pages: number; attachments: number; versions: number }> {
+  const [workspaces, folders, pages, docs, atts, versions] = await Promise.all([
     db.workspaces.toArray(),
     db.folders.toArray(),
     db.pages.toArray(),
     db.docs.toArray(),
     db.attachments.toArray(),
+    db.versions.toArray(),
   ]);
   const tagColors = (await db.meta.get("tagColors"))?.value;
   const out: BackupFile = {
@@ -56,11 +60,12 @@ export async function makeBackup(): Promise<{ blob: Blob; name: string; pages: n
     attachments: await Promise.all(
       atts.map(async ({ blob, original, ...rest }) => ({ ...rest, blob: await blobToBase64(blob), ...(original ? { original: await blobToBase64(original) } : {}) })),
     ),
+    versions: await Promise.all(versions.map(async (v) => ({ ...v, update: await bytesB64(v.update) }))),
     ...(tagColors ? { tagColors: JSON.parse(tagColors) as Record<string, string> } : {}),
   };
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return { blob: await gzip(JSON.stringify(out)), name: `nodra-sicherung-${stamp}.nodra`, pages: pages.filter((p) => !p.deleted_at).length, attachments: atts.length };
+  return { blob: await gzip(JSON.stringify(out)), name: `nodra-sicherung-${stamp}.nodra`, pages: pages.filter((p) => !p.deleted_at).length, attachments: atts.length, versions: versions.length };
 }
 
 export async function readBackup(file: Blob): Promise<BackupFile> {
@@ -79,6 +84,7 @@ const toAtt = ({ blob, original, ...rest }: AttOut): Attachment => ({
   blob: new Blob([base64ToBytes(blob) as BlobPart], { type: rest.mime }),
   ...(original ? { original: new Blob([base64ToBytes(original) as BlobPart], { type: rest.mime }) } : {}),
 });
+const toVersion = (v: VersionOut): Version => ({ ...v, update: base64ToBytes(v.update) });
 const toDoc = (d: DocOut): Doc => ({ page_id: d.page_id, update: base64ToBytes(d.update), updated_at: d.updated_at });
 
 // Zusammenführen: Neueres gewinnt, Seiteninhalte werden über Yjs verlustfrei vereint. Ersetzen: alles Lokale weg.
@@ -92,6 +98,7 @@ export async function restoreBackup(data: BackupFile, mode: "merge" | "replace")
       await db.pages.bulkPut(data.pages);
       await db.docs.bulkPut(data.docs.map(toDoc));
       await db.attachments.bulkPut(data.attachments.map(toAtt));
+      await db.versions.bulkPut((data.versions ?? []).map(toVersion));
       const first = [...data.workspaces].filter((w) => !w.deleted_at).sort((a, b) => a.order - b.order)[0];
       if (first) await db.meta.put({ key: "activeWorkspace", value: first.id });
       if (data.tagColors) await db.meta.put({ key: "tagColors", value: JSON.stringify(data.tagColors) });
@@ -114,6 +121,7 @@ export async function restoreBackup(data: BackupFile, mode: "merge" | "replace")
       else await db.docs.put({ page_id: d.page_id, update: Y.mergeUpdates([cur.update, inc]), updated_at: Math.max(cur.updated_at, d.updated_at) });
     }
     for (const a of data.attachments) if (!(await db.attachments.get(a.id))) await db.attachments.put(toAtt(a));
+    for (const v of data.versions ?? []) if (!(await db.versions.get(v.id))) await db.versions.put(toVersion(v));
     if (data.tagColors) {
       let cur: Record<string, string> = {};
       try {
@@ -132,6 +140,27 @@ export function summary(data: BackupFile) {
     workspaces: data.workspaces.filter((w) => !w.deleted_at).length,
     pages: data.pages.filter((p) => !p.deleted_at).length,
     attachments: data.attachments.length,
+    versions: data.versions?.length ?? 0,
     version: data.version,
   };
+}
+
+const LAST = "nodra-last-backup";
+export const markBackup = () => {
+  try {
+    localStorage.setItem(LAST, String(Date.now()));
+  } catch {}
+};
+export const lastBackup = (): number | null => {
+  try {
+    const v = Number(localStorage.getItem(LAST));
+    return v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+};
+/** „heute“, „vor 3 Tagen“ */
+export function ago(t: number): string {
+  const d = Math.floor((Date.now() - t) / 86400000);
+  return d <= 0 ? "heute" : d === 1 ? "gestern" : `vor ${d} Tagen`;
 }

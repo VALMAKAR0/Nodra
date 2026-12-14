@@ -49,7 +49,7 @@ for (const file of files) {
       console.log(`  ok    ${file.replace(".test.mjs", "")} › ${name} (${Date.now() - t0} ms)`);
     } catch (e) {
       failed++;
-      console.log(`  FEHLER ${file.replace(".test.mjs", "")} › ${name}\n        ${String(e.message ?? e).split("\n")[0]}`);
+      console.log(`  FEHLER ${file.replace(".test.mjs", "")} › ${name}\n        ${String(e.message ?? e).split("\n").slice(0, 6).join("\n        ")}`);
     }
     await page.close();
   }

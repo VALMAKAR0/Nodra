@@ -14,7 +14,7 @@ export const TREE_SORTS: [TreeSort, string][] = [
   ["kind", "Nach Art"],
 ];
 
-const KIND_ORDER = { text: 0, drawing: 1, freehand: 2, mindmap: 3 } as const;
+const KIND_ORDER = { text: 0, drawing: 1, freehand: 2, mindmap: 3, report: 4 } as const;
 
 export function sortTreePages(list: Page[], s: TreeSort) {
   const l = [...list];

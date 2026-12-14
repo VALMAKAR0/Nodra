@@ -28,6 +28,7 @@ import { insertFreehand } from "@/components/editor/freehandNode";
 import { FreehandPage } from "@/components/free/FreehandPage";
 import { insertMindmap } from "@/components/editor/mindmapNode";
 import { MindmapPage } from "@/components/mind/MindmapPage";
+import { ReportPage } from "@/components/report/ReportPage";
 
 function AddBlockRow() {
   const editor = useEditorStore((s) => s.editor);
@@ -309,7 +310,7 @@ export function EditorView() {
   const sheet = page.kind === "text" ? sheetOf(page, sheetDef) : { bg: "blank" as const, paged: false };
   return (
     <div className="flex h-full flex-col">
-      {page.kind !== "mindmap" && <ModeBar />}
+      {page.kind !== "mindmap" && page.kind !== "report" && <ModeBar />}
       <div className="relative flex min-h-0 flex-1 flex-col">
       {page.kind === "text" && <FindBar />}
       {page.kind === "text" && <SelectionMenu />}
@@ -327,7 +328,7 @@ export function EditorView() {
           <TagsRow page={page} />
 
           <div className="mt-6">
-            {page.kind === "text" ? (<><TextEditor key={page.id + ":" + docRev} page={page} /><AddBlockRow /></>) : page.kind === "freehand" ? <FreehandPage key={page.id + ":" + docRev} page={page} /> : <MindmapPage key={page.id + ":" + docRev} page={page} />}
+            {page.kind === "text" ? (<><TextEditor key={page.id + ":" + docRev} page={page} /><AddBlockRow /></>) : page.kind === "freehand" ? <FreehandPage key={page.id + ":" + docRev} page={page} /> : page.kind === "report" ? <ReportPage key={page.id} page={page} /> : <MindmapPage key={page.id + ":" + docRev} page={page} />}
           </div>
 
           <Backlinks id={page.id} />

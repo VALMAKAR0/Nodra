@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { db, type Attachment, type Doc, type Folder, type Page, type Version, type Workspace } from "@/lib/db";
+import { db, type Attachment, type Doc, type Folder, type Page, type ReportDay, type ReportWeek, type Version, type Workspace } from "@/lib/db";
 import { base64ToBytes, blobToBase64 } from "@/lib/saveFile";
 import { APP_VERSION } from "@/lib/version";
 
@@ -18,6 +18,9 @@ export type BackupFile = {
   attachments: AttOut[];
   /** Seitenverlauf (ab 0.13.14, älteren Sicherungen fehlt er) */
   versions?: VersionOut[];
+  /** Berichtsheft (ab 0.16.0) */
+  reportDays?: ReportDay[];
+  reportWeeks?: ReportWeek[];
   tagColors?: Record<string, string>;
 };
 
@@ -39,13 +42,15 @@ async function readMaybeGzip(file: Blob): Promise<string> {
 }
 
 export async function makeBackup(): Promise<{ blob: Blob; name: string; pages: number; attachments: number; versions: number }> {
-  const [workspaces, folders, pages, docs, atts, versions] = await Promise.all([
+  const [workspaces, folders, pages, docs, atts, versions, reportDays, reportWeeks] = await Promise.all([
     db.workspaces.toArray(),
     db.folders.toArray(),
     db.pages.toArray(),
     db.docs.toArray(),
     db.attachments.toArray(),
     db.versions.toArray(),
+    db.reportDays.toArray(),
+    db.reportWeeks.toArray(),
   ]);
   const tagColors = (await db.meta.get("tagColors"))?.value;
   const out: BackupFile = {
@@ -61,6 +66,7 @@ export async function makeBackup(): Promise<{ blob: Blob; name: string; pages: n
       atts.map(async ({ blob, original, ...rest }) => ({ ...rest, blob: await blobToBase64(blob), ...(original ? { original: await blobToBase64(original) } : {}) })),
     ),
     versions: await Promise.all(versions.map(async (v) => ({ ...v, update: await bytesB64(v.update) }))),
+    ...(reportDays.length || reportWeeks.length ? { reportDays, reportWeeks } : {}),
     ...(tagColors ? { tagColors: JSON.parse(tagColors) as Record<string, string> } : {}),
   };
   const d = new Date();
@@ -89,16 +95,18 @@ const toDoc = (d: DocOut): Doc => ({ page_id: d.page_id, update: base64ToBytes(d
 
 // Zusammenführen: Neueres gewinnt, Seiteninhalte werden über Yjs verlustfrei vereint. Ersetzen: alles Lokale weg.
 export async function restoreBackup(data: BackupFile, mode: "merge" | "replace") {
-  const tables = [db.workspaces, db.folders, db.pages, db.docs, db.attachments, db.meta, db.versions];
+  const tables = [db.workspaces, db.folders, db.pages, db.docs, db.attachments, db.meta, db.versions, db.reportDays, db.reportWeeks];
   await db.transaction("rw", tables, async () => {
     if (mode === "replace") {
-      await Promise.all([db.workspaces.clear(), db.folders.clear(), db.pages.clear(), db.docs.clear(), db.attachments.clear(), db.versions.clear()]);
+      await Promise.all([db.workspaces.clear(), db.folders.clear(), db.pages.clear(), db.docs.clear(), db.attachments.clear(), db.versions.clear(), db.reportDays.clear(), db.reportWeeks.clear()]);
       await db.workspaces.bulkPut(data.workspaces);
       await db.folders.bulkPut(data.folders ?? []);
       await db.pages.bulkPut(data.pages);
       await db.docs.bulkPut(data.docs.map(toDoc));
       await db.attachments.bulkPut(data.attachments.map(toAtt));
       await db.versions.bulkPut((data.versions ?? []).map(toVersion));
+      await db.reportDays.bulkPut(data.reportDays ?? []);
+      await db.reportWeeks.bulkPut(data.reportWeeks ?? []);
       const first = [...data.workspaces].filter((w) => !w.deleted_at).sort((a, b) => a.order - b.order)[0];
       if (first) await db.meta.put({ key: "activeWorkspace", value: first.id });
       if (data.tagColors) await db.meta.put({ key: "tagColors", value: JSON.stringify(data.tagColors) });
@@ -121,6 +129,14 @@ export async function restoreBackup(data: BackupFile, mode: "merge" | "replace")
       else await db.docs.put({ page_id: d.page_id, update: Y.mergeUpdates([cur.update, inc]), updated_at: Math.max(cur.updated_at, d.updated_at) });
     }
     for (const a of data.attachments) if (!(await db.attachments.get(a.id))) await db.attachments.put(toAtt(a));
+    for (const r of data.reportDays ?? []) {
+      const cur = await db.reportDays.get(r.id);
+      if (!cur || r.updated_at > cur.updated_at) await db.reportDays.put(r);
+    }
+    for (const r of data.reportWeeks ?? []) {
+      const cur = await db.reportWeeks.get(r.id);
+      if (!cur || r.updated_at > cur.updated_at) await db.reportWeeks.put(r);
+    }
     for (const v of data.versions ?? []) if (!(await db.versions.get(v.id))) await db.versions.put(toVersion(v));
     if (data.tagColors) {
       let cur: Record<string, string> = {};

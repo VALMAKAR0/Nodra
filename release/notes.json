@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.16.0",
+    "date": "2026-12-14",
+    "notes": [
+      "Neu: Berichtsheft. Über „Neu“ in der Bibliothek anlegen. Jeder Tag hat einen Eintrag mit Ort (Betrieb, Schule, überbetrieblich, frei, krank), Stunden und Tätigkeit",
+      "Die Woche ist die Einheit: Status Offen, Fertig oder Abgegeben, Wochenstunden, fehlende Tage sind markiert, dazu eine Liste aller Wochen",
+      "Wochenbericht: selbst schreiben oder aus den Tagesstichworten einen Entwurf machen lassen (Claude-App, Gerät oder API), du prüfst und übernimmst ihn",
+      "Wochenblatt als PDF mit Tagen, Stunden, Wochenbericht und Unterschriftenzeilen",
+      "Erinnerung oben: ab 15 Uhr, wenn heute noch nichts steht, und wenn eine Woche nicht abgegeben ist. Das Berichtsheft ist in der Sicherung enthalten"
+    ]
+  },
+  {
     "version": "0.15.0",
     "date": "2026-12-14",
     "notes": [

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  ArrowUpDown, ChevronRight, Download, FileText, FileUp, Folder as FolderIcon, FolderPlus, Hash, LayoutGrid, List, MoreHorizontal, Network, PenLine, Plus,
+  ArrowUpDown, BookOpenCheck, ChevronRight, Download, FileText, FileUp, Folder as FolderIcon, FolderPlus, Hash, LayoutGrid, List, MoreHorizontal, Network, PenLine, Plus,
   Ruler, Star, X,
 } from "lucide-react";
 import { DndContext, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -23,7 +23,7 @@ import { KindIcon } from "@/components/kindIcon";
 import { thumbKind, usePageMenu } from "@/components/pageMenu";
 import { useFolderMenu } from "@/components/PageTree";
 
-type KindFilter = "all" | "text" | "drawing" | "freehand" | "mindmap";
+type KindFilter = "all" | "text" | "drawing" | "freehand" | "mindmap" | "report";
 type Sort = "updated" | "created" | "name" | "own";
 const KINDS: [KindFilter, string][] = [
   ["all", "Alle"],
@@ -31,6 +31,7 @@ const KINDS: [KindFilter, string][] = [
   ["drawing", "Zeichnungen"],
   ["freehand", "Freihand"],
   ["mindmap", "Mindmaps"],
+  ["report", "Berichtsheft"],
 ];
 const SORTS: [Sort, string][] = [
   ["updated", "Zuletzt geändert"],
@@ -279,6 +280,7 @@ export function Library() {
     { label: "Ordner", icon: FolderPlus, onSelect: () => setDialog("folder", "new:" + (fid ?? "root")) },
     { label: "Freihand-Seite", icon: PenLine, onSelect: () => active && void newPageAndOpen(active.id, "freehand", "Neue Freihand-Seite", fid) },
     { label: "Mindmap", icon: Network, onSelect: () => active && void newPageAndOpen(active.id, "mindmap", "Neue Mindmap", fid) },
+    { label: "Berichtsheft", icon: BookOpenCheck, onSelect: () => active && void newPageAndOpen(active.id, "report", "Berichtsheft", fid) },
     { divider: true },
     { label: "Importieren", icon: FileUp, onSelect: () => setDialog("import") },
   ];

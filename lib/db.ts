@@ -1,7 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import type { ImageEdit } from "@/lib/imageEdit";
 
-export type PageKind = "text" | "freehand" | "drawing" | "mindmap";
+export type PageKind = "text" | "freehand" | "drawing" | "mindmap" | "report";
 
 type Base = {
   id: string;
@@ -40,6 +40,13 @@ export type Attachment = Base & { name: string; mime: string; size: number; blob
 
 export type Meta = { key: string; value: string };
 
+/** Berichtsheft: ein Eintrag pro Tag (id = Seite:Datum) */
+export type ReportPlace = "betrieb" | "schule" | "ueb" | "frei" | "krank";
+export type ReportDay = { id: string; page_id: string; date: string; place: ReportPlace; hours: number | null; text: string; updated_at: number };
+/** Berichtsheft: eine Woche (id = Seite:Montag) mit Status und Wochenbericht */
+export type ReportWeekState = "offen" | "fertig" | "abgegeben";
+export type ReportWeek = { id: string; page_id: string; week: string; state: ReportWeekState; summary: string; submitted_at?: number; updated_at: number };
+
 /** Gespeicherter Stand einer Seite (Seitenverlauf) */
 export type Version = { id: string; page_id: string; created_at: number; update: Uint8Array; words: number; preview: string; text?: string; reason: "auto" | "manual" | "restore" };
 
@@ -51,6 +58,8 @@ class NodraDB extends Dexie {
   attachments!: Table<Attachment, string>;
   folders!: Table<Folder, string>;
   versions!: Table<Version, string>;
+  reportDays!: Table<ReportDay, string>;
+  reportWeeks!: Table<ReportWeek, string>;
 
   constructor() {
     super("nodra");
@@ -74,6 +83,7 @@ class NodraDB extends Dexie {
     this.version(3).stores({ attachments: "id" });
     this.version(4).stores({ folders: "id, workspace_id", pages: "id, workspace_id, order, *links" });
     this.version(5).stores({ versions: "id, page_id, created_at" });
+    this.version(6).stores({ reportDays: "id, page_id, date", reportWeeks: "id, page_id, week" });
   }
 }
 

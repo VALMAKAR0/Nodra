@@ -52,6 +52,7 @@ export const kindLabel: Record<PageKind, string> = {
   freehand: "Freihand",
   drawing: "Zeichnung",
   mindmap: "Mindmap",
+  report: "Berichtsheft",
 };
 
 export const thumbKind = (page: Page) => (page.preview || page.seed ? page.kind : ("empty" as const));

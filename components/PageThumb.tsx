@@ -53,6 +53,17 @@ export function PageThumb({ kind, src }: { kind: ThumbKind; src?: string }) {
           ))}
         </g>
       )}
+      {kind === "report" && (
+        <g>
+          <rect x="44" y="14" width="112" height="104" rx="4" fill="var(--paper)" stroke="var(--line)" />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <g key={i}>
+              <rect x="54" y={26 + i * 18} width="16" height="8" rx="2" fill={i < 3 ? "var(--accent)" : "var(--line)"} />
+              <rect x="78" y={28 + i * 18} width={i === 1 ? 52 : 68} height="4" rx="2" fill="var(--muted)" opacity=".5" />
+            </g>
+          ))}
+        </g>
+      )}
       {kind === "empty" && (
         <g>
           <rect x="52" y="14" width="96" height="104" rx="4" fill="var(--paper)" stroke="var(--line)" strokeDasharray="4 4" />

@@ -1,9 +1,16 @@
 {
-  "version": "0.14.0",
-  "build": 36,
+  "version": "0.14.1",
+  "build": 37,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.14.0/nodra-0.14.0.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.14.1/nodra-0.14.1.apk",
   "history": [
+    {
+      "version": "0.14.1",
+      "date": "2026-12-14",
+      "notes": [
+        "Liste: „Aus Zeichnung füllen“ liest jetzt auch Teile ohne Positionsnummer aus den Werkstoff-Schraffuren (Werkstoff, Maße, Menge). Teile, die in mehreren Ansichten vorkommen, zählen dabei mehrfach, deshalb bitte kurz prüfen"
+      ]
+    },
     {
       "version": "0.14.0",
       "date": "2026-12-14",
@@ -138,14 +145,6 @@
         "Animationsstufen Aus, Dezent und Lebendig: Seiten und Fenster blenden weich ein, Lebendig fügt Federn, Drücken und bewegtes Leuchten hinzu; „weniger Bewegung“ im System wird beachtet",
         "„Aussehen zurücksetzen“ in den Einstellungen",
         "Das Zeichnen, die Normen und das Aussehen der Zeichnungen sind unverändert (das Blatt bleibt weiß)"
-      ]
-    },
-    {
-      "version": "0.13.2",
-      "date": "2026-12-13",
-      "notes": [
-        "Mehrere Maßstäbe: jede Zeichnung lässt sich wieder entfernen, auch die erste (Maßstab-Knopf antippen, „Diese Zeichnung entfernen“, bei vorhandenen Objekten mit Rückfrage)",
-        "Neuer Augen-Knopf neben den Maßstäben zeigt alle Zeichnungen eines Blatts gleich stark, damit man die ganze Zeichnung sieht; ausgeschaltet sind die nicht aktiven blass"
       ]
     }
   ]

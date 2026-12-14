@@ -146,7 +146,8 @@ const A: Record<Kind, Adapter> = {
 // ——— Zustand ———
 
 export type Phase = "off" | "login" | "locked" | "idle" | "syncing" | "offline" | "error";
-type State = { phase: Phase; email?: string; last?: number; error?: string; pending: number; ready: boolean };
+/** Fortschritt während des Abgleichs: Text, erledigt, gesamt (0 = unbekannt) */
+type State = { phase: Phase; email?: string; last?: number; error?: string; pending: number; ready: boolean; step?: string; done?: number; total?: number };
 export const useSync = create<State>(() => ({ phase: "off", pending: 0, ready: false }));
 const set = (p: Partial<State>) => useSync.setState(p);
 
@@ -301,6 +302,8 @@ async function applyRow(row: api.Row, touched: Set<string>): Promise<void> {
   if (kind === "page") touched.add(row.id);
 }
 
+let pulled = 0;
+
 async function pull() {
   const touched = new Set<string>();
   const last = (await kvGet<number>("lastRev")) ?? 0;
@@ -309,6 +312,7 @@ async function pull() {
   for (;;) {
     const rows = await api.pullRows(uid, cursor, 100);
     if (!rows.length) break;
+    set({ step: "Holt Änderungen vom Server", done: pulled, total: 0 });
     const sorted = [...rows].sort((x, y) => ORDER.indexOf(x.kind as Kind) - ORDER.indexOf(y.kind as Kind));
     applying = true;
     try {
@@ -316,6 +320,8 @@ async function pull() {
     } finally {
       applying = false;
     }
+    pulled += rows.length;
+    set({ step: "Holt Änderungen vom Server", done: pulled, total: 0 });
     cursor = rows[rows.length - 1]!.rev;
     top = Math.max(top, cursor);
     if (rows.length < 100) break;
@@ -337,7 +343,8 @@ export async function syncNow(opts: { rescan?: boolean } = {}) {
   }
   running = true;
   clearTimeout(timer);
-  set({ phase: "syncing", error: undefined });
+  pulled = 0;
+  set({ phase: "syncing", error: undefined, step: "Prüft deine Inhalte", done: 0, total: 0 });
   try {
     if (full || opts.rescan) {
       await fullScan();
@@ -345,17 +352,21 @@ export async function syncNow(opts: { rescan?: boolean } = {}) {
     }
     for (let round = 0; round < 4; round++) {
       let conflict = false;
-      for (const k of [...dirty].sort((x, y) => ORDER.indexOf(split(x)[0]) - ORDER.indexOf(split(y)[0]))) {
+      const queue = [...dirty].sort((x, y) => ORDER.indexOf(split(x)[0]) - ORDER.indexOf(split(y)[0]));
+      let n = 0;
+      for (const k of queue) {
+        set({ step: "Sendet verschlüsselt an den Server", done: n, total: queue.length });
         const r = await pushOne(k);
         if (r === "ok") dirty.delete(k);
         else conflict = true;
+        n++;
         set({ pending: dirty.size });
       }
       await pull();
       if (!conflict && !dirty.size) break;
     }
     await kvSet("last", Date.now());
-    set({ phase: "idle", last: Date.now(), pending: dirty.size });
+    set({ phase: "idle", last: Date.now(), pending: dirty.size, step: undefined, done: 0, total: 0 });
   } catch (e) {
     if (e instanceof KeyError) set({ phase: "error", error: e.message });
     else if (e instanceof TypeError) set({ phase: "offline", error: "Keine Verbindung. Nodra gleicht ab, sobald es wieder geht." });

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.1",
+    "date": "2026-12-14",
+    "notes": [
+      "Sync einrichten ist übersichtlicher: oben zeigt eine Schrittleiste (E-Mail, Code, Passphrase, Schlüssel), wo du gerade bist. Jeder Knopf zeigt beim Warten, was passiert („Prüfe den Code …“, „Verschlüssele …“, „Entsperre …“)",
+      "Deutlicher Hinweis, im Spam-Ordner nachzuschauen, wenn der Code nicht kommt. „Code noch mal schicken“ gibt es nach 30 Sekunden",
+      "Beim Festlegen der Passphrase siehst du sofort, ob sie lang genug ist, wie stark sie ist und ob beide Eingaben gleich sind. Der Knopf geht erst bei passender Eingabe",
+      "Der Abgleich zeigt einen Fortschrittsbalken mit Text („Sendet verschlüsselt an den Server“, „Holt Änderungen vom Server“) und Zähler, auch beim ersten Abgleich nach dem Einrichten"
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "2026-12-14",
     "notes": [

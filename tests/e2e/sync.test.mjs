@@ -45,6 +45,8 @@ export const tests = {
     await openSettings(a, "Daten & Sync");
     await a.getByTestId("sync-email").fill(MAIL);
     await a.getByTestId("sync-send").click();
+    assert.match(await a.getByTestId("sync-spam-hint").innerText(), /Spam-Ordner/, "Hinweis auf den Spam-Ordner");
+    assert.equal(await a.getByTestId("sync-resend").isDisabled(), true, "Erneut schicken wartet kurz");
     await a.getByTestId("sync-code").fill("wrong1");
     await a.getByTestId("sync-verify").click();
     await a.getByTestId("sync-error").waitFor();
@@ -52,7 +54,12 @@ export const tests = {
     await a.getByTestId("sync-verify").click();
     await a.locator("[data-step=create]").waitFor({ timeout: 8000 });
     await a.getByTestId("sync-pass").fill("werkbank-2026");
+    await a.getByTestId("sync-pass2").fill("werkbank-20");
+    assert.match(await a.getByTestId("sync-pass-check").innerText(), /noch nicht gleich/, "Abweichung wird angezeigt");
+    assert.equal(await a.getByTestId("sync-create").isDisabled(), true, "Anlegen erst bei gleicher Passphrase");
     await a.getByTestId("sync-pass2").fill("werkbank-2026");
+    assert.match(await a.getByTestId("sync-pass-check").innerText(), /Beide Eingaben sind gleich/, "Übereinstimmung wird angezeigt");
+    assert.match(await a.getByTestId("sync-strength").innerText(), /\S/, "Stärke wird angezeigt");
     await a.getByTestId("sync-create").click();
     await a.getByTestId("sync-recovery-key").waitFor({ timeout: 15000 });
     const recovery = (await a.getByTestId("sync-recovery-key").innerText()).trim();

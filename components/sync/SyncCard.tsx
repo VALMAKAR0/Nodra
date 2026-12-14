@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Cloud, CloudOff, Copy, Download, KeyRound, Loader2, Mail, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, Circle, Cloud, CloudOff, Copy, Download, KeyRound, Loader2, Mail, RefreshCw, ShieldCheck } from "lucide-react";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
 import { createKey, disable, enable, login, requestCode, syncNow, unlock, useSync, wipeCloud } from "@/lib/sync/engine";
 import { getProfile } from "@/lib/sync/api";
@@ -20,6 +20,71 @@ const when = (t?: number) => {
 
 type Step = "email" | "code" | "unlock" | "create" | "recovery";
 
+const STEPS = ["E-Mail", "Code", "Passphrase", "Schlüssel"];
+const stepNo = (s: Step) => (s === "email" ? 0 : s === "code" ? 1 : s === "recovery" ? 3 : 2);
+
+/** Kleine Schrittanzeige oben im Einrichten */
+function Stepper({ at }: { at: number }) {
+  return (
+    <ol className="flex items-center gap-1.5 text-[11px] text-muted" aria-label="Fortschritt der Einrichtung" data-testid="sync-steps">
+      {STEPS.map((n, i) => (
+        <li key={n} className="flex min-w-0 flex-1 flex-col gap-1" aria-current={i === at ? "step" : undefined}>
+          <span className={"h-1 rounded-full transition-colors duration-300 " + (i < at ? "bg-accent" : i === at ? "bg-accent/60" : "bg-line")} />
+          <span className={"truncate " + (i === at ? "font-medium text-fg" : "")}>{i + 1}. {n}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Balken mit Text; ohne bekannte Gesamtzahl läuft er unbestimmt */
+function Progress({ label, done, total }: { label: string; done?: number; total?: number }) {
+  const known = !!total && total > 0;
+  const pct = known ? Math.min(100, Math.round(((done ?? 0) / total!) * 100)) : 0;
+  return (
+    <div className="space-y-1.5" role="status" aria-live="polite" data-testid="sync-progress">
+      <div className="flex items-center justify-between gap-3 text-xs text-muted">
+        <span className="inline-flex items-center gap-1.5"><Loader2 size={13} className="animate-spin" /> {label} …</span>
+        <span className="tabular-nums">{known ? `${done ?? 0} von ${total}` : done ? `${done} geholt` : ""}</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-line">
+        {known ? (
+          <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.max(pct, 4)}%` }} />
+        ) : (
+          <div className="h-full w-1/3 animate-pulse rounded-full bg-accent/70" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const Btn = ({ busy, text, busyText, icon }: { busy: boolean; text: string; busyText: string; icon?: React.ReactNode }) =>
+  busy ? (
+    <>
+      <Loader2 size={15} className="animate-spin" /> {busyText}
+    </>
+  ) : (
+    <>
+      {icon} {text}
+    </>
+  );
+
+function strength(p: string): { score: number; label: string } {
+  let sc = 0;
+  if (p.length >= 8) sc++;
+  if (p.length >= 12) sc++;
+  const kinds = [/[a-zäöüß]/, /[A-ZÄÖÜ]/, /\d/, /[^\wäöüßÄÖÜ]/].filter((r) => r.test(p)).length;
+  if (kinds >= 2) sc++;
+  if (kinds >= 3 && p.length >= 10) sc++;
+  return { score: sc, label: ["zu kurz", "schwach", "okay", "gut", "stark"][p.length < 8 ? 0 : Math.max(1, sc)]! };
+}
+
+const Check1 = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => (
+  <li className={"flex items-center gap-1.5 text-xs transition-colors " + (ok ? "text-accent" : "text-muted")}>
+    {ok ? <Check size={13} /> : <Circle size={13} />} {children}
+  </li>
+);
+
 /** Cloud-Sync einrichten und verwalten (Einstellungen → Daten & Sync) */
 export function SyncCard() {
   const s = useSync();
@@ -35,6 +100,13 @@ export function SyncCard() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
+  const [wait, setWait] = useState(0); // Sekunden bis „Code noch mal schicken“
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
   // Angemeldet, aber ohne Schlüssel (zum Beispiel neues Gerät): gleich zur richtigen Eingabe
   useEffect(() => {
@@ -92,6 +164,7 @@ export function SyncCard() {
           <span className="text-muted">Zuletzt {when(s.last)}</span>
           {s.pending > 0 && <span className="text-muted">{s.pending} offen</span>}
         </div>
+        {s.phase === "syncing" && <Progress label={s.step ?? "Gleicht ab"} done={s.done} total={s.total} />}
         {s.error && <p className="text-sm text-danger">{s.error}</p>}
         {error}
         <div className="flex flex-wrap gap-2">
@@ -128,6 +201,7 @@ export function SyncCard() {
   return (
     <div className="s-card space-y-3" data-testid="sync-card" data-phase={s.phase} data-step={step}>
       {head}
+      <Stepper at={stepNo(step)} />
 
       {step === "email" && (
         <form
@@ -137,6 +211,7 @@ export function SyncCard() {
             void run(async () => {
               await requestCode(email);
               setStep("code");
+              setWait(30);
             });
           }}
         >
@@ -146,8 +221,9 @@ export function SyncCard() {
           </label>
           {error}
           <button type="submit" data-testid="sync-send" className={primaryBtn} disabled={busy || !email.includes("@")}>
-            <Mail size={15} /> Code per E-Mail schicken
+            <Btn busy={busy} busyText="Schicke den Code …" text="Code per E-Mail schicken" icon={<Mail size={15} />} />
           </button>
+          <p className="text-xs text-muted">Du brauchst kein Passwort. Wir schicken dir einen Code per E-Mail.</p>
         </form>
       )}
 
@@ -164,11 +240,27 @@ export function SyncCard() {
           }}
         >
           <p className="text-sm">Wir haben einen Code an <strong>{email}</strong> geschickt. Er gilt kurz.</p>
+          <div className="flex items-start gap-2.5 rounded-lg border border-line bg-bg px-3 py-2.5" data-testid="sync-spam-hint">
+            <Mail size={16} className="mt-0.5 shrink-0 text-accent" />
+            <p className="text-sm">
+              <strong>Schau auch im Spam-Ordner nach.</strong> Die Mail kommt meist in ein bis zwei Minuten, beim ersten Mal landet sie oft dort.
+            </p>
+          </div>
           <input inputMode="numeric" autoComplete="one-time-code" required data-testid="sync-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code aus der E-Mail" className={input + " tracking-widest"} />
           {error}
+          {busy && <Progress label="Prüfe den Code" />}
           <div className="flex flex-wrap gap-2">
             <button type="submit" data-testid="sync-verify" className={primaryBtn} disabled={busy || code.replace(/\s/g, "").length < 6}>
-              Anmelden
+              <Btn busy={busy} busyText="Prüfe den Code …" text="Anmelden" />
+            </button>
+            <button
+              type="button"
+              className={ghostBtn}
+              disabled={busy || wait > 0}
+              data-testid="sync-resend"
+              onClick={() => void run(async () => { await requestCode(email); setWait(30); })}
+            >
+              {wait > 0 ? `Noch mal schicken (${wait})` : "Code noch mal schicken"}
             </button>
             <button type="button" className={ghostBtn} onClick={() => { setStep("email"); setCode(""); setErr(null); }}>
               Andere Adresse
@@ -195,9 +287,31 @@ export function SyncCard() {
           </p>
           <input type="password" autoComplete="new-password" required minLength={8} data-testid="sync-pass" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Passphrase (mindestens 8 Zeichen)" className={input} />
           <input type="password" autoComplete="new-password" required minLength={8} data-testid="sync-pass2" value={pass2} onChange={(e) => setPass2(e.target.value)} placeholder="Passphrase wiederholen" className={input} />
+          {(() => {
+            const st = strength(pass);
+            const long = pass.length >= 8;
+            const same = pass2.length > 0 && pass === pass2;
+            return (
+              <div className="space-y-1.5" data-testid="sync-pass-check">
+                <div className="flex items-center gap-2">
+                  <div className="flex flex-1 gap-1" aria-hidden>
+                    {[1, 2, 3, 4].map((n) => (
+                      <span key={n} className={"h-1 flex-1 rounded-full transition-colors " + (pass && n <= (long ? Math.max(1, st.score) : 1) ? (long ? "bg-accent" : "bg-danger") : "bg-line")} />
+                    ))}
+                  </div>
+                  <span className="w-12 text-right text-[11px] text-muted" data-testid="sync-strength">{pass ? st.label : ""}</span>
+                </div>
+                <ul className="space-y-0.5">
+                  <Check1 ok={long}>Mindestens 8 Zeichen</Check1>
+                  <Check1 ok={same}>{pass2 && !same ? "Die beiden Eingaben sind noch nicht gleich" : "Beide Eingaben sind gleich"}</Check1>
+                </ul>
+              </div>
+            );
+          })()}
           {error}
-          <button type="submit" data-testid="sync-create" className={primaryBtn} disabled={busy}>
-            <KeyRound size={15} /> Schlüssel anlegen
+          {busy && <Progress label="Erzeuge den Schlüssel, das dauert einen Moment" />}
+          <button type="submit" data-testid="sync-create" className={primaryBtn} disabled={busy || pass.length < 8 || pass !== pass2}>
+            <Btn busy={busy} busyText="Verschlüssele …" text="Schlüssel anlegen" icon={<KeyRound size={15} />} />
           </button>
         </form>
       )}
@@ -231,6 +345,7 @@ export function SyncCard() {
             <input type="checkbox" data-testid="sync-saved" checked={saved} onChange={(e) => setSaved(e.target.checked)} /> Ich habe den Schlüssel sicher aufbewahrt
           </label>
           {error}
+          {busy && <Progress label={s.phase === "syncing" ? s.step ?? "Gleicht ab" : "Richte den Sync ein"} done={s.done} total={s.total} />}
           <button
             type="button"
             data-testid="sync-start"
@@ -242,7 +357,7 @@ export function SyncCard() {
               setStep("email");
             })}
           >
-            Sync starten
+            <Btn busy={busy} busyText="Starte …" text="Sync starten" />
           </button>
         </div>
       )}
@@ -268,9 +383,10 @@ export function SyncCard() {
             <input type="password" autoComplete="current-password" data-testid="sync-pass" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="Passphrase" className={input} />
           )}
           {error}
+          {busy && <Progress label={s.phase === "syncing" ? s.step ?? "Gleicht ab" : "Prüfe die Passphrase"} done={s.done} total={s.total} />}
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" data-testid="sync-unlock" className={primaryBtn} disabled={busy || !(useRecovery ? recovery : pass)}>
-              Entsperren
+              <Btn busy={busy} busyText="Entsperre …" text="Entsperren" />
             </button>
             <button type="button" className="text-xs text-muted underline-offset-2 hover:underline" onClick={() => { setUseRecovery(!useRecovery); setErr(null); }}>
               {useRecovery ? "Doch mit Passphrase" : "Passphrase vergessen?"}

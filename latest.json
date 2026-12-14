@@ -1,9 +1,20 @@
 {
-  "version": "0.18.0",
-  "build": 47,
+  "version": "0.18.1",
+  "build": 48,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.18.0/nodra-0.18.0.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v0.18.1/nodra-0.18.1.apk",
   "history": [
+    {
+      "version": "0.18.1",
+      "date": "2026-12-14",
+      "notes": [
+        "Kästchen überall schicker: Checklisten im Text, Aufgaben auf der Startseite, Auswahl in der Bibliothek, Einstellungen, Dialoge und Zeichner haben jetzt dieselbe ruhige Form (abgerundet, im Hellen und Dunklen passend zur Akzentfarbe, mit weich einblendendem Haken)",
+        "Teilen an Nodra (Android): In anderen Apps „Teilen“ → Nodra. Text und Links werden zu einer neuen Seite (Links anklickbar, Betreff als Titel), geteilte Bilder landen als Bilder in der Seite. In der installierten Web-App geht das ebenfalls für Text und Links",
+        "Verknüpfungen: Langer Druck auf das Nodra-Symbol zeigt „Schnellnotiz“, „Neue Notiz“ und „Heute“. In der installierten Web-App gibt es „Schnellnotiz“ und „Neue Notiz“ ebenfalls",
+        "Sprachnotiz: Der Mikrofon-Knopf (Schreibleiste und über der Tastatur) nimmt auf, ein zweiter Druck legt die Aufnahme mit Player in die Seite. Sie ist eine Audiodatei, kein Text. Beim ersten Mal fragt Android nach der Mikrofon-Berechtigung",
+        "Fix: Wenn Nodra zum ersten Mal über „Teilen“ oder eine Verknüpfung startet, öffnet sich nicht mehr danach die Willkommensseite darüber"
+      ]
+    },
     {
       "version": "0.18.0",
       "date": "2026-12-14",
@@ -136,14 +147,6 @@
         "Zeichnen: Eine Warnung erscheint, wenn ein Strich über den Zeichenrahmen hinausgeht oder im Schriftfeld liegt (auch beim Verschieben)",
         "Beides lässt sich im Fang-Menü unter den Zeichen-Einstellungen abschalten",
         "Roadmap: Rückmeldung (Fehler und Verbesserungsvorschläge in einem Fenster) für V0.14 beschrieben"
-      ]
-    },
-    {
-      "version": "0.13.12",
-      "date": "2026-12-14",
-      "notes": [
-        "Für Entwickler: automatische Tests (Start, Einstellungen, Roadmap, Zeichnen) liegen jetzt im Projekt und laufen bei jedem Push auf GitHub",
-        "In der App ändert sich nichts"
       ]
     }
   ]

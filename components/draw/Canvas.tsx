@@ -7,7 +7,7 @@ import { cachedPrims, boxSelect, hitTest, lassoSelect } from "@/lib/draw/ops";
 import { applyMove, attachments, partOf, pointName, type Attach } from "@/lib/draw/part";
 import { primPath } from "@/lib/draw/export";
 import { fastLabelPoint, fromPaper, frameLines, hatchLabelGrips, titleFields, type TitleField, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
-import { SNAP_LABEL, snap, type SnapResult } from "@/lib/draw/snap";
+import { SNAP_LABEL, anchorPoints, snap, type SnapResult, type SnapSettings } from "@/lib/draw/snap";
 import { isGeo, layerOf, layerShown, rootOf, scaleTextOf, shareSheet, type DrawingDoc, type Ent, type P, type SheetDoc } from "@/lib/draw/types";
 import { fastFrom, fastOneClick, makeDim, surfFrom, NEEDS_SEL, nextPos, rowDims, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
 
@@ -1080,17 +1080,19 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
       {tbEdit && <TitleInput f={tbEdit} view={view} onDone={() => setTbEdit(null)} />}
       {cur?.type === "touch" && scr && ((marker && (cur.snap.label || SNAP_LABEL[marker])) || info) ? (
         // Finger verdeckt, was daneben steht: Hinweise mittig an den Rand, auf die Seite, die der Finger nicht berührt
-        <div data-testid="touch-hints" className="pointer-events-none absolute left-1/2 z-10 flex max-w-[92%] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5" style={scr[1] < size.h / 2 ? { bottom: 10 } : { top: 10 }}>
-          {marker && (cur.snap.label || SNAP_LABEL[marker]) && (
-            <span data-testid="snap-label" className="rounded-md bg-[#16a34a] px-2.5 py-1 text-[13px] font-medium text-white shadow">
-              {cur.snap.label || SNAP_LABEL[marker]}
-            </span>
-          )}
-          {info && (
-            <span data-testid="live-info" className="rounded-md bg-[#111]/85 px-2.5 py-1 font-mono text-[13px] text-white shadow">
-              {info}
-            </span>
-          )}
+        <div data-testid="touch-hints" className="pointer-events-none absolute left-0 right-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2" style={scr[1] < size.h / 2 ? { bottom: 10 } : { top: 10 }}>
+          {/* Zahlen in fester Breite mittig, der Fanghinweis steht links daneben: nichts springt hin und her */}
+          <span className="flex justify-end">
+            {marker && (cur.snap.label || SNAP_LABEL[marker]) && (
+              <span data-testid="snap-label" className="whitespace-nowrap rounded-md bg-[#16a34a] px-2.5 py-1 text-[13px] font-medium text-white shadow">
+                {cur.snap.label || SNAP_LABEL[marker]}
+              </span>
+            )}
+          </span>
+          <span data-testid="live-info" className="inline-block w-[21ch] whitespace-nowrap rounded-md bg-[#111]/85 px-2 py-1 text-center font-mono text-[13px] tabular-nums text-white shadow" style={{ visibility: info ? "visible" : "hidden" }}>
+            {info ?? "\u00a0"}
+          </span>
+          <span />
         </div>
       ) : (
         <>
@@ -1113,6 +1115,7 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
           <Scene doc={doc} sel={sel} hover={hover} minW={minW} hidden={hiddenSet} scaleTxt={scaleTxt} />
           {live?.ents.map((e) => <EntView key={"ll" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.4} />)}
           {pv.map((e) => <EntView key={"lp" + e.id} e={e} xf={xf} doc={doc} color={ACC} minW={minW * 1.2} />)}
+          <LoupeAnchors doc={doc} xf={xf} center={cursorP} px={1 / (view.z * beh.loupeMag)} snapSet={snapSet} />
         </Loupe>
       )}
     </div>
@@ -1190,6 +1193,26 @@ function liveInfo(s: ToolState, cur: P): string | null {
     return `${f(a)}°`;
   }
   return `${f(cur[0])} / ${f(cur[1])}`;
+}
+
+/** In der Lupe: Enden, Mitten, Kreismitten und Quadranten als kleine Zeichen, damit man sieht, wo es einrastet */
+function LoupeAnchors({ doc, xf, center, px, snapSet }: { doc: DrawingDoc; xf: ReturnType<typeof sheetXf>; center: P; px: number; snapSet: SnapSettings }) {
+  // px: Blatt-mm je Bildschirmpunkt in der Lupe; das Fenster ist so groß wie der sichtbare Ausschnitt
+  const half = (px * 140) / xf.s;
+  const pts = anchorPoints(doc, [center[0] - half, center[1] - half, center[0] + half, center[1] + half], snapSet);
+  if (!pts.length) return null;
+  return (
+    <g data-testid="loupe-anchors" pointerEvents="none" opacity={0.9}>
+      {pts.map((a, i) => {
+        const q = toPaper(xf, a.p);
+        return (
+          <g key={i} transform={`translate(${q[0]} ${q[1]}) scale(${px * 0.8})`}>
+            <SnapMarker kind={a.kind} x={0} y={0} />
+          </g>
+        );
+      })}
+    </g>
+  );
 }
 
 function SnapMarker({ kind, x, y }: { kind: string; x: number; y: number }) {

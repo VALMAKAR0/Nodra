@@ -280,3 +280,51 @@ export const SNAP_LABEL: Record<SnapKind, string> = {
   polar: "Winkel",
   free: "",
 };
+
+/** Fangpunkte (Enden, Mitten, Kreismitten, Quadranten) im Fenster, für die Lupe: so sieht man, wo man einrasten kann */
+export function anchorPoints(doc: DrawingDoc, win: [number, number, number, number], st: SnapSettings): { p: P; kind: SnapKind }[] {
+  const out: { p: P; kind: SnapKind }[] = [];
+  const inside = (p: P) => p[0] >= win[0] && p[0] <= win[2] && p[1] >= win[1] && p[1] <= win[3];
+  const put = (p: P, kind: SnapKind) => {
+    if (out.length < 200 && inside(p)) out.push({ p, kind });
+  };
+  const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  for (const e of doc.ents) {
+    if (!isGeo(e) || !doc.layers[layerOf(e)].visible) continue;
+    const b = entBox(e);
+    if (b[0] > win[2] || b[2] < win[0] || b[1] > win[3] || b[3] < win[1]) continue;
+    if (e.t === "line") {
+      if (st.end) {
+        put(e.a, "end");
+        put(e.b, "end");
+      }
+      if (st.mid) put(mid(e.a, e.b), "mid");
+    } else if (e.t === "poly") {
+      const n = e.pts.length;
+      for (let i = 0; i < n; i++) {
+        if (st.end) put(e.pts[i]!, "end");
+        const j = i + 1 < n ? i + 1 : e.closed ? 0 : -1;
+        if (st.mid && j >= 0) put(mid(e.pts[i]!, e.pts[j]!), "mid");
+      }
+      if (st.mid && e.closed && n === 4) put(mid(e.pts[0]!, e.pts[2]!), "mid");
+    } else if (e.t === "circle" || e.t === "arc") {
+      if (st.cen) put(e.c, "cen");
+      if (st.quad)
+        for (let q = 0; q < 4; q++) {
+          const a = (q * Math.PI) / 2;
+          if (e.t === "circle" || onArc(a, e.a0, e.a1)) put(polar(e.c, e.r, a), "quad");
+        }
+      if (e.t === "arc") {
+        if (st.end) {
+          put(polar(e.c, e.r, e.a0), "end");
+          put(polar(e.c, e.r, e.a1), "end");
+        }
+        if (st.mid) {
+          const sw = (((e.a1 - e.a0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) || Math.PI * 2;
+          put(polar(e.c, e.r, e.a0 + sw / 2), "mid");
+        }
+      }
+    }
+  }
+  return out;
+}

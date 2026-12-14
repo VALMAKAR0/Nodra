@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.10",
+    "date": "2026-12-14",
+    "notes": [
+      "Zeichnen: Die Lupe (Detailansicht beim Ziehen mit dem Finger) zeigt jetzt auch die Fangpunkte – Enden, Mitten, Kreismitten und Quadranten als kleine Zeichen –, damit man sieht, wo es einrastet.",
+      "Zeichnen: Die Zahlenanzeige am Rand hat eine feste Breite mit gleich breiten Ziffern und springt nicht mehr hin und her; der Fanghinweis steht fest links daneben."
+    ]
+  },
+  {
     "version": "1.0.9",
     "date": "2026-12-14",
     "notes": [

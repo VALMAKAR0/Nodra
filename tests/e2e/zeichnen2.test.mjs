@@ -173,4 +173,23 @@ export const tests = {
     await page.mouse.click(bb.x + 350, bb.y + 400); // nochmal antippen nimmt wieder weg
     assert.match(await page.getByTestId("props").innerText(), /Linie/);
   },
+  "Lupe zeigt Fangpunkte, die Zahlenanzeige oben hat feste Breite": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [500, 300]);
+    await page.getByRole("button", { name: /Linie/ }).first().click();
+    const cdp = await page.context().newCDPSession(page);
+    const hold = (x, y) => cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: bb.x + x, y: bb.y + y }] });
+    const move = (x, y) => cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: bb.x + x, y: bb.y + y }] });
+    await hold(400, 303);
+    await move(402, 304);
+    await page.waitForTimeout(300);
+    assert.equal(await page.getByTestId("loupe").count(), 1, "Lupe ist da");
+    assert.ok((await page.locator("[data-testid=loupe-anchors] > g").count()) >= 1, "die Mitte der Linie ist in der Lupe markiert");
+    const w1 = (await page.getByTestId("live-info").boundingBox())?.width;
+    await move(700, 520);
+    await page.waitForTimeout(300);
+    const w2 = (await page.getByTestId("live-info").boundingBox())?.width;
+    assert.ok(w1 && w2 && Math.abs(w1 - w2) < 1, `Breite bleibt gleich: ${w1} / ${w2}`);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  },
 };

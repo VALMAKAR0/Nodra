@@ -88,7 +88,7 @@ export function TasksCard() {
                   onClick={() => void setTaskDone(t.page.id, t, !t.done)}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                 >
-                  <span className={"flex h-5 w-5 items-center justify-center rounded border-2 transition-colors " + (t.done ? "border-accent bg-accent text-accent-contrast" : "border-muted")}>{t.done && <Check size={13} strokeWidth={3} />}</span>
+                  <span className="nd-box" data-on={t.done}><Check size={13} strokeWidth={3.2} /></span>
                 </button>
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left" onClick={() => openPage(t.page.id, t.page.kind)}>
                   <span className={"min-w-0 flex-1 truncate text-sm " + (t.done ? "text-muted line-through" : "")}>{t.text}</span>

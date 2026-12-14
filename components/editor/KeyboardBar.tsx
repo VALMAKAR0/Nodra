@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef } from "react";
-import { Bold, Camera, Heading2, IndentDecrease, IndentIncrease, Keyboard, List, ListChecks, ListOrdered, Table } from "lucide-react";
+import { Bold, Camera, Mic, Square, Heading2, IndentDecrease, IndentIncrease, Keyboard, List, ListChecks, ListOrdered, Table } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import { useEditorStore } from "@/store/editor";
 import { usePhoneView } from "@/lib/phoneView";
 import { useKeyboard } from "@/lib/keyboard";
 import { insertFiles } from "@/lib/insertFiles";
+import { useVoice } from "@/lib/voice";
 import { indentSel } from "@/components/editor/textExtras";
 
 function K({ icon: Icon, label, active, onClick }: { icon: LucideIcon; label: string; active?: boolean; onClick: () => void }) {
@@ -34,6 +35,7 @@ export function KeyboardBar() {
   const kb = useKeyboard();
   const editor = useEditorStore((s) => s.editor);
   const cam = useRef<HTMLInputElement>(null);
+  const voice = useVoice(editor);
   const st = useEditorState({
     editor,
     selector: ({ editor: e }) =>
@@ -74,6 +76,21 @@ export function KeyboardBar() {
       <K icon={IndentDecrease} label="Ausrücken" onClick={() => indentSel(editor, -1)} />
       <K icon={Table} label="Tabelle einfügen" onClick={() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />
       <K icon={Camera} label="Foto aufnehmen" onClick={() => cam.current?.click()} />
+      {voice.supported && (
+        <button
+          type="button"
+          aria-label={voice.on ? "Aufnahme beenden und einfügen" : "Sprachnotiz aufnehmen"}
+          aria-pressed={voice.on}
+          data-testid="voice-btn"
+          onPointerDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => void voice.toggle()}
+          className={"inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors " + (voice.on ? "bg-danger text-white" : "text-muted active:bg-surface2")}
+        >
+          {voice.on ? <Square size={16} fill="currentColor" /> : <Mic size={20} />}
+          {voice.on && <span className="tabular-nums">{Math.floor(voice.secs / 60)}:{String(voice.secs % 60).padStart(2, "0")}</span>}
+        </button>
+      )}
       <span className="flex-1" />
       <K icon={Keyboard} label="Tastatur schließen" onClick={() => editor.commands.blur()} />
     </div>

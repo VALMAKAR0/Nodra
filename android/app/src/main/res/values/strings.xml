@@ -4,4 +4,10 @@
     <string name="title_activity_main">Nodra</string>
     <string name="package_name">app.nodra.workspace</string>
     <string name="custom_url_scheme">app.nodra.workspace</string>
+    <string name="shortcut_quick_short">Schnellnotiz</string>
+    <string name="shortcut_quick_long">Schnellnotiz an die Tagesnotiz hängen</string>
+    <string name="shortcut_new_short">Neue Notiz</string>
+    <string name="shortcut_new_long">Neue Notiz anlegen</string>
+    <string name="shortcut_today_short">Heute</string>
+    <string name="shortcut_today_long">Tagesnotiz öffnen</string>
 </resources>

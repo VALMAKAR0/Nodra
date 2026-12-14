@@ -6,7 +6,7 @@ import {
   Highlighter, Image as ImageIcon, Info, Italic, Lasso, Layers, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered,
   Magnet, Minus, Network, Paperclip, Pen, PenLine, Pilcrow, Palette, Quote, Redo2, RectangleHorizontal, Ruler,
   RulerDimensionLine, Scaling, Scissors, Shapes, Sigma, Slice, Spline, Square, SquareCode, Strikethrough, Table, Type,
-  Underline, Undo2, PanelsTopLeft, Waypoints, Hand,
+  Underline, Undo2, PanelsTopLeft, Waypoints, Hand, Mic,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AlignCenter, AlignLeft, AlignRight, CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, Maximize2, PencilRuler, Rows3, Trash2, WandSparkles, WrapText } from "lucide-react";
@@ -33,6 +33,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
 import { SHEET_BGS, setPageSheet, sheetOf } from "@/lib/sheetStyle";
 import { usePhoneView } from "@/lib/phoneView";
+import { useVoice } from "@/lib/voice";
 import {
   BG_KEYS, TABLE_TEMPLATES, filterOf, insertSum, insertTemplate, moveColumn, moveRow, setAlign, setBg, setColWidth, setFilter, setZebra,
   sortColumn, tableState, type Bg,
@@ -124,6 +125,7 @@ const highlightColors = [
 function Schreiben() {
   const phone = usePhoneView();
   const editor = useEditorStore((s) => s.editor);
+  const voice = useVoice(editor);
   const setDialog = useUi((s) => s.setDialog);
   const st = useEditorState({
     editor,
@@ -298,6 +300,7 @@ function Schreiben() {
         <Btn icon={LinkIcon} label="Link einfügen" disabled={off} active={st?.link} onClick={() => setDialog("link")} />
         <Btn icon={ImageIcon} label="Bild einfügen" disabled={off} onClick={() => imgInput.current?.click()} />
         <Btn icon={Paperclip} label="Datei anhängen" disabled={off} onClick={() => fileInput.current?.click()} />
+        {voice.supported && <Btn icon={voice.on ? Square : Mic} text={voice.on ? `${Math.floor(voice.secs / 60)}:${String(voice.secs % 60).padStart(2, "0")}` : undefined} label={voice.on ? "Aufnahme beenden und einfügen" : "Sprachnotiz aufnehmen"} disabled={off} active={voice.on} onClick={() => void voice.toggle()} />}
         <Btn
           icon={Table}
           label="Tabelle"

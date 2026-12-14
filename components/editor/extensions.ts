@@ -218,9 +218,26 @@ export const FileAttachment = Node.create({
       open.setAttribute("aria-label", "Datei öffnen");
       let att = node.attrs.att as string | null;
       open.addEventListener("click", () => att && void openAttachment(att));
-      dom.append(badge, meta, open);
+      // Sprachnotizen und andere Audiodateien: Player direkt im Block
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "metadata";
+      audio.className = "nodra-file-audio";
+      audio.hidden = true;
+      let unwatch: (() => void) | undefined;
+      let shown: string | null = null;
+      dom.append(badge, meta, open, audio);
       const fill = (n: PMNode) => {
         att = n.attrs.att as string | null;
+        const isAudio = String(n.attrs.mime).startsWith("audio/") && !!att;
+        audio.hidden = !isAudio;
+        if (isAudio && att !== shown) {
+          unwatch?.();
+          shown = att;
+          unwatch = watchAttachmentUrl(att!, (u) => {
+            if (u) audio.src = u;
+          });
+        }
         badge.textContent = ext(n.attrs.name as string);
         name.textContent = n.attrs.name as string;
         size.textContent = formatBytes(n.attrs.size as number);
@@ -233,7 +250,10 @@ export const FileAttachment = Node.create({
           fill(n);
           return true;
         },
-        stopEvent: (e: Event) => (e.target as HTMLElement).closest("button") !== null,
+        stopEvent: (e: Event) => (e.target as HTMLElement).closest("button, audio") !== null,
+        destroy() {
+          unwatch?.();
+        },
       };
     };
   },

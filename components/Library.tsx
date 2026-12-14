@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { DndContext, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
-import { CheckSquare, FolderInput, Square, SquareCheckBig, Trash2 } from "lucide-react";
+import { Check, CheckSquare, FolderInput, Trash2 } from "lucide-react";
 import type { Folder, Page } from "@/lib/db";
 import { movePageToFolder, placeFolder, reorderPages, toggleFavorite } from "@/lib/actions";
 import { endPoint } from "@/lib/dnd";
@@ -106,7 +106,11 @@ function Draggable({ id, children }: { id: string; children: React.ReactNode }) 
 }
 
 function PickBox({ on }: { on: boolean }) {
-  return on ? <SquareCheckBig size={18} className="shrink-0 text-accent" /> : <Square size={18} className="shrink-0 text-muted" />;
+  return (
+    <span className="nd-box" data-on={on}>
+      <Check size={13} strokeWidth={3.2} />
+    </span>
+  );
 }
 
 function FolderTile({ folder, count, workspaceId }: { folder: Folder; count: number; workspaceId: string }) {

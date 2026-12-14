@@ -42,6 +42,8 @@ import { BackupBanner } from "@/components/BackupBanner";
 import { ReportReminder } from "@/components/report/ReportReminder";
 import { BottomBar } from "@/components/BottomBar";
 import { usePhoneView } from "@/lib/phoneView";
+import { useAppLinks } from "@/lib/appLinks";
+import { useShareInbox } from "@/lib/share";
 import { OnlineToast } from "@/components/OfflineStatus";
 import { installBack, runBack, setBackFallback, useBack } from "@/lib/back";
 import { useEditorStore } from "@/store/editor";
@@ -56,6 +58,8 @@ export function Shell() {
   const sidebarOpen = useUi((s) => s.sidebarOpen);
   const focus = useUi((s) => s.focus);
   const phone = usePhoneView();
+  useAppLinks(active?.id);
+  useShareInbox(active?.id);
 
   // Zurück-Geste: offene Ebenen schließen, zuletzt vorherige Ansicht
   useEffect(() => {
@@ -135,7 +139,7 @@ export function Shell() {
     const unsub = useUi.subscribe((st) => setOriginPage(st.pageId));
     void ensureSeed()
       .then((seeded) => {
-        if (seeded) useUi.getState().openPage(seeded.start, "text");
+        if (seeded && useUi.getState().view === "library" && !useUi.getState().pageId) useUi.getState().openPage(seeded.start, "text");
       })
       .catch(() => {})
       .then(done)

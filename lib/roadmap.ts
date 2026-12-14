@@ -30,7 +30,7 @@ export const roadmap: RoadmapStep[] = [
     name: "Fundament",
     state: "jetzt",
     items: [
-      i("Tests im Repository", "Die Prüfungen für Zeichnen, Maßstäbe, Farbwelten und Einstellungen laufen bei jedem Stand automatisch."),
+      i("Tests im Repository (erledigt, 0.13.12)", "Zwölf Prüfungen für Start, Einstellungen, Roadmap und Zeichnen laufen mit `npm run test:e2e` und bei jedem Push auf GitHub."),
       i("Tablet-Test", "Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen."),
       i("Schneller Start", "Schwere Teile wie KI und PDF erst laden, wenn man sie braucht."),
       i("Was ist neu", "Nach einem Update zeigt Nodra die Neuerungen."),

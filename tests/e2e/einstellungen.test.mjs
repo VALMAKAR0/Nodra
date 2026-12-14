@@ -1,0 +1,54 @@
+import { assert, open, openSettings } from "./helpers.mjs";
+
+export const tests = {
+  "Farbwelt wechseln wird übernommen": async (page, base) => {
+    await open(page, base);
+    await openSettings(page, /Erscheinung/);
+    await page.locator("[data-theme-pick=glut]").scrollIntoViewIfNeeded();
+    await page.locator("[data-theme-pick=glut]").click();
+    await page.waitForTimeout(600);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "glut");
+    const acc = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+    assert.ok(acc.length > 0);
+  },
+  "Hell und Dunkel wechseln": async (page, base) => {
+    await open(page, base);
+    await openSettings(page, /Erscheinung/);
+    const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
+    await page.getByText("Hell", { exact: true }).click();
+    await page.waitForTimeout(900);
+    assert.equal(await dark(), false);
+    await page.getByText("Dunkel", { exact: true }).click();
+    await page.waitForTimeout(900);
+    assert.equal(await dark(), true);
+  },
+  "Umschalter und Schalter reagieren": async (page, base) => {
+    await open(page, base);
+    await openSettings(page, /Erscheinung/);
+    assert.equal(await page.locator("[data-testid=sheet-default] [data-bg]").count(), 4);
+    await page.locator("[data-testid=sheet-default] [data-bg=grid]").click();
+    assert.equal(await page.locator("[data-testid=sheet-default] [data-bg=grid]").getAttribute("aria-checked"), "true");
+    const sw = page.getByRole("switch", { name: "Weißes Blatt" });
+    const before = await sw.getAttribute("aria-checked");
+    await sw.click();
+    assert.notEqual(await sw.getAttribute("aria-checked"), before);
+  },
+  "Editor-Typografie wirkt in der Vorschau und bleibt nach dem Neuladen": async (page, base) => {
+    await open(page, base);
+    await openSettings(page, /Editor/);
+    await page.locator("[aria-label=Schriftart] [role=radio]").nth(1).click();
+    await page.getByRole("radio", { name: "20" }).click();
+    await page.getByRole("radio", { name: "Luftig" }).click();
+    const cs = await page.locator("[data-testid=typo-preview] .nodra-prose").evaluate((e) => {
+      const c = getComputedStyle(e);
+      return { f: c.fontFamily, s: c.fontSize, l: parseFloat(c.lineHeight) };
+    });
+    assert.match(cs.f, /Source Serif/);
+    assert.equal(cs.s, "20px");
+    assert.ok(cs.l > 36);
+    await page.reload();
+    await page.getByRole("button", { name: "Einstellungen" }).waitFor();
+    await page.waitForTimeout(1200);
+    assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue("--ed-size")), "1.25rem");
+  },
+};

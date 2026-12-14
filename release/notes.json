@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.13.12",
+    "date": "2026-12-14",
+    "notes": [
+      "Für Entwickler: automatische Tests (Start, Einstellungen, Roadmap, Zeichnen) liegen jetzt im Projekt und laufen bei jedem Push auf GitHub",
+      "In der App ändert sich nichts"
+    ]
+  },
+  {
     "version": "0.13.11",
     "date": "2026-12-14",
     "notes": [

@@ -1,6 +1,6 @@
 // Nodra Service Worker: macht die App offline startbar.
 // Statischer Export: beim Installieren werden die Startseite und alle ihre Dateien vorab geladen.
-const VERSION = "nodra-0.13.11";
+const VERSION = "nodra-0.13.12";
 const CORE = ["/", "/icon.svg", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 async function precache() {

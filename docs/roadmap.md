@@ -11,7 +11,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Zeichnen: Bedienung (0.13.11):** Leistenposition oben, links oder rechts per Knopf, aufgeräumte Hinweisleiste mit Schrittanzeige, Blatt-Menü öffnet sauber nach oben.
 
 ## V0.14 — Fundament (in Arbeit)
-- **Tests im Repository:** Die Prüfungen für Zeichnen, Maßstäbe, Farbwelten und Einstellungen laufen bei jedem Stand automatisch.
+- **Tests im Repository (erledigt, 0.13.12):** Zwölf Prüfungen für Start, Einstellungen, Roadmap und Zeichnen laufen mit `npm run test:e2e` und bei jedem Push auf GitHub.
 - **Tablet-Test:** Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen.
 - **Schneller Start:** Schwere Teile wie KI und PDF erst laden, wenn man sie braucht.
 - **Was ist neu:** Nach einem Update zeigt Nodra die Neuerungen.

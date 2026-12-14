@@ -6,7 +6,7 @@ import { pointName } from "@/lib/draw/part";
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, Grid3x3,
+  ArrowRightToLine, Check, CircleHelp, TableProperties, CornerDownRight, MoveUpRight, Ruler, ChevronDown, Circle, Columns2, Copy, Crosshair, Diameter, DraftingCompass, Eye, EyeOff, FileDown, FlipHorizontal2, FlipVertical2, Grid3x3,
   Layers, Magnet, Maximize, Minus, MousePointer2, Move, PaintBucket, Printer, Radius, Redo2, RotateCw, RulerDimensionLine, Scissors, Settings2, Unlink, BetweenHorizontalStart, ZoomIn, Droplets, DoorOpen, Slice, Spline,
   Square, SquareRoundCorner, Trash2, TriangleRight, Type, Undo2, Ungroup, Waypoints, X, Eraser, Lasso, SquareDashed, LayoutDashboard, Combine, Rows3,
   PenTool, Wrench, SwatchBook, Heading, Scan, ArrowLeftRight, Hash, Hammer, MoveHorizontal, Maximize2, Minimize2, ClipboardCopy, ClipboardList, ClipboardPaste, Scaling, Plus, Frame, ScissorsLineDashed, BoxSelect,
@@ -27,7 +27,7 @@ import { isPhoneNow, usePhoneView } from "@/lib/phoneView";
 import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolId } from "@/components/draw/store";
 import { download, safeName, toPdf, toPng, toSvg } from "@/lib/draw/export";
 import { toDxf } from "@/lib/draw/dxf";
-import { add, entBox, fmtNum, mul, norm, parseNum, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
+import { add, entBox, fmtNum, mirror as mirrorEnt, mul, norm, parseNum, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
 import { dimDrive, explode, filletNeighbours, followConnected, joinedSegs, refillet } from "@/lib/draw/ops";
 import { dimText, dimValue, FRAME, sheetSize, sheetXf, tbKind, tbSize } from "@/lib/draw/render";
 import { SNAP_LABEL } from "@/lib/draw/snap";
@@ -1888,6 +1888,10 @@ function ContextBar() {
 function Props() {
   const s = useDrawUi();
   const ents = s.doc.ents.filter((e) => s.sel.includes(e.id));
+  // „Verschieben“ gilt nur für die aktuelle Auswahl
+  useEffect(() => {
+    if (s.grab && (s.tool !== "select" || !ents.length)) s.set({ grab: false });
+  });
   if (s.tool !== "select" || !ents.length) return null;
   const one = ents.length === 1 ? ents[0]! : null;
   const names: Record<Ent["t"], string> = { line: "Linie", poly: "Polylinie", circle: "Kreis", arc: "Bogen", text: "Text", dim: "Maß", hatch: "Schraffur", sect: "Schnittverlauf", xline: "Hilfslinie", leader: "Hinweislinie", bom: "Stückliste", pos: "Positionsnummer", fast: "Verbindungsmittel", grain: "Faser- und Furnierrichtung", surf: "Oberflächenangabe", glue: "Verklebung", hw: "Beschlag", detail: "Einzelheit" };
@@ -1895,6 +1899,13 @@ function Props() {
     const b = ents.map(entBox).reduce((a, x) => [Math.min(a[0], x[0]), Math.min(a[1], x[1]), Math.max(a[2], x[2]), Math.max(a[3], x[3])]);
     const c: [number, number] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
     s.update(ents.map((e) => rotateEnt(e, c, Math.PI / 2)));
+  };
+  // Spiegeln an der Mitte der Auswahl, sofort und ohne Werkzeugwechsel
+  const flip = (vertical: boolean) => {
+    const b = ents.map(entBox).reduce((a, x) => [Math.min(a[0], x[0]), Math.min(a[1], x[1]), Math.max(a[2], x[2]), Math.max(a[3], x[3])]);
+    const c: [number, number] = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+    const axis: [number, number] = vertical ? [c[0], c[1] + 1] : [c[0] + 1, c[1]];
+    s.update(ents.map((e) => mirrorEnt(e, c, axis)));
   };
   const dup = () => {
     const d = 10 / (s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
@@ -2124,7 +2135,7 @@ function Props() {
         <button type="button" className={small} onClick={() => s.copySel()}>
           <ClipboardCopy size={14} /> Kopieren
         </button>
-        <button type="button" className={small} onClick={() => s.setTool("move")}>
+        <button type="button" className={small + (s.grab ? " !bg-accent-soft !text-accent" : "")} aria-pressed={s.grab} data-testid="props-grab" onClick={() => s.set({ grab: !s.grab })}>
           <Move size={14} /> Verschieben
         </button>
         <button type="button" className={small} onClick={dup}>
@@ -2133,8 +2144,11 @@ function Props() {
         <button type="button" className={small} onClick={rot90}>
           <RotateCw size={14} /> 90°
         </button>
-        <button type="button" className={small} onClick={() => s.setTool("mirror")}>
-          <FlipHorizontal2 size={14} /> Spiegeln
+        <button type="button" className={small} data-testid="props-flip-h" title="An der senkrechten Mittellinie spiegeln" onClick={() => flip(true)}>
+          <FlipHorizontal2 size={14} /> Links/Rechts
+        </button>
+        <button type="button" className={small} data-testid="props-flip-v" title="An der waagrechten Mittellinie spiegeln" onClick={() => flip(false)}>
+          <FlipVertical2 size={14} /> Oben/Unten
         </button>
         {ents.some((e) => e.t === "poly") && (
           <button

@@ -151,7 +151,7 @@ export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): Dra
       const at = ents.filter((e): e is LineEnt => e.t === "line" && len(e) >= TOL && (near(e.a, X) || near(e.b, X)));
       if (at.length !== 2) continue;
       const [l1, l2] = at as [LineEnt, LineEnt];
-      if (l1.lt !== l2.lt || l1.ch || l2.ch) continue;
+      if (l1.lt !== l2.lt || l1.ch || l2.ch || l1.br || l2.br) continue;
       // keine weiteren Kanten an diesem Punkt (Bogen, Polylinie, Linie mitten durch)
       const busy = ents.some((e) => {
         if (e.id === l1.id || e.id === l2.id) return false;

@@ -104,6 +104,7 @@ export const roadmap: RoadmapStep[] = [
       i("Bild ausfüllen (erledigt, 1.0.3)", "Auswählen, Marker, Formen, Haken und Kreuz, Textgröße; Bewegen und Zoomen neben dem Blatt, ohne dass ein Werkzeug auslöst."),
       i("Notizen als eigene Seitenart (erledigt, 1.0.4)", "Eigenes Icon, Titel aus der ersten Zeile, Bereich Notizen."),
       i("Zwei Seiten nebeneinander (erledigt, 1.0.5)", "Zweite Seite im eigenen Fenster neben der offenen, beide bearbeitbar, Breite verstellbar; ab 900 px Breite."),
+      i("Zeichner: Abzweigung, Greifen, Spiegeln (erledigt, 1.0.6)", "Linie auf Linie teilt sie in zwei; Auswahl direkt verschieben und spiegeln ohne Werkzeugwechsel."),
     ],
   },
   {

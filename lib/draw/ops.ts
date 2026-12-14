@@ -708,3 +708,43 @@ export function joinedSegs(doc: DrawingDoc, p: P, skip: string): [P, P][] {
   }
   return out;
 }
+
+/**
+ * Neue Linie liegt ganz auf einer vorhandenen (gleiche Richtung, beide Enden auf ihr): die vorhandene Linie wird an den Enden der
+ * neuen in Stücke geteilt, statt dass zwei Linien ineinander liegen. Es entsteht eine Abzweigung (Knoten) an diesem Punkt.
+ * Das Stück, das der neuen Linie entspricht, behält ihre Eigenschaften, die übrigen Stücke die der alten Linie.
+ * Gibt null zurück, wenn nichts zu teilen ist (die Linie liegt nicht auf einer anderen oder deckt sie genau).
+ */
+export function splitOverlap(doc: DrawingDoc, ne: LineEnt): { add: LineEnt[]; remove: string[] } | null {
+  const len = dist(ne.a, ne.b);
+  if (len < 1e-9) return null;
+  for (const L of doc.ents) {
+    if (L.t !== "line" || L.id === ne.id) continue;
+    const ll = dist(L.a, L.b);
+    if (ll < 1e-9) continue;
+    const u = norm(sub(L.b, L.a));
+    // beide Enden der neuen Linie müssen auf der Geraden der alten liegen und zwischen ihren Enden
+    const par = (p: P) => dot(sub(p, L.a), u);
+    const off = (p: P) => Math.abs(cross(sub(p, L.a), u));
+    if (off(ne.a) > JOIN_TOL || off(ne.b) > JOIN_TOL) continue;
+    const ta = par(ne.a);
+    const tb = par(ne.b);
+    if (Math.min(ta, tb) < -JOIN_TOL || Math.max(ta, tb) > ll + JOIN_TOL) continue;
+    const cuts = [ta, tb].filter((t) => t > JOIN_TOL && t < ll - JOIN_TOL).sort((x, y) => x - y);
+    if (!cuts.length) continue;
+    const stops = [0, ...cuts.filter((t, i) => i === 0 || t - cuts[i - 1]! > JOIN_TOL), ll];
+    const at = (t: number): P => (t <= 0 ? L.a : t >= ll ? L.b : add(L.a, mul(u, t)));
+    const out: LineEnt[] = [];
+    for (let i = 0; i + 1 < stops.length; i++) {
+      const a = at(stops[i]!);
+      const b = at(stops[i + 1]!);
+      const same = (dist(a, ne.a) < JOIN_TOL && dist(b, ne.b) < JOIN_TOL) || (dist(a, ne.b) < JOIN_TOL && dist(b, ne.a) < JOIN_TOL);
+      // br: Abzweigung, die Stücke bleiben getrennt und werden nicht wieder zu einer Linie verbunden
+      if (same) out.push({ ...ne, a, b, br: true });
+      else out.push({ ...L, id: out.length === 0 ? L.id : eid(), a, b, br: true });
+    }
+    // das Stück der neuen Linie, das schon in einem alten Stück steckt, gibt es nur einmal
+    return { add: out, remove: [L.id] };
+  }
+  return null;
+}

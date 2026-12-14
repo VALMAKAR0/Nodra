@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { add, angOf, boxOfPts, dist, entBox, inLoops, inPoly, mapEnt, polyArea, lineLine, mirror as mirrorEnt, mul, polar, rotate as rotateEnt, scaleEnt, sub, translate } from "@/lib/draw/geom";
 import { findRegion, werkstoffParams } from "@/lib/draw/hatch";
-import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, nextLetter, offset as offsetEnt, trim } from "@/lib/draw/ops";
+import { centerMark, corner, explode, extend, extendArc, filletCurved, hitTest, nextLetter, offset as offsetEnt, splitOverlap, trim } from "@/lib/draw/ops";
 import { defaultSnap, type SnapSettings } from "@/lib/draw/snap";
 import { healCorners, normalizeLines } from "@/lib/draw/topo";
 import { arrangeDims, autoPlace } from "@/lib/draw/place";
@@ -169,6 +169,8 @@ export type DrawState = {
   hist: Record<string, { past: DrawingDoc[]; future: DrawingDoc[] }>;
   /** Ziehen verschiebt die ganze Zeichnung auf dem Blatt (Versatz), nicht ihre Objekte */
   moveDraw: boolean;
+  /** Ziehen irgendwo verschiebt die Auswahl direkt (Knopf „Verschieben“ in den Eigenschaften) */
+  grab: boolean;
   /** alle Zeichnungen eines Blatts gleich stark zeigen (sonst sind die nicht aktiven blass) */
   showAll: boolean;
 };
@@ -306,6 +308,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   active: 0,
   hist: {},
   moveDraw: false,
+  grab: false,
   showAll: typeof window !== "undefined" && (() => { try { return localStorage.getItem("nodra-draw-showall") === "1"; } catch { return false; } })(),
 
   load: (book) =>
@@ -596,11 +599,12 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   setTool: (t) => {
     const s = get();
     const needs = NEEDS_SEL.includes(t);
-    set({ tool: t, moveDraw: false, pts: [], picks: [], textDraft: null, matDraft: null, place: false, fastDraft: false, typed: null, hl: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
+    set({ tool: t, moveDraw: false, grab: false, pts: [], picks: [], textDraft: null, matDraft: null, place: false, fastDraft: false, typed: null, hl: null, chain: null, phase: needs && !s.sel.length ? "pick" : "run", ...(needs || t === "select" ? {} : { sel: [] }) });
   },
   cancel: () => {
     const s = get();
     if (s.moveDraw) set({ moveDraw: false });
+    else if (s.grab) set({ grab: false });
     else if (s.pts.length || s.picks.length || s.chain) set({ pts: [], picks: [], chain: null });
     else if (s.tool !== "select") set({ tool: "select", phase: "run" });
     else set({ sel: [] });
@@ -1182,7 +1186,13 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
   switch (s.tool) {
     case "line":
       if (s.pts.length && dist(p, s.pts[0]!) < 1e-9) return;
-      if (s.pts.length) get().change([{ id: eid(), t: "line", a: s.pts[0]!, b: p, lt: o.lt }]);
+      if (s.pts.length) {
+        const ne: LineEnt = { id: eid(), t: "line", a: s.pts[0]!, b: p, lt: o.lt };
+        // liegt die neue Linie ganz auf einer vorhandenen, wird diese geteilt: an dem Punkt entsteht eine Abzweigung
+        const sp = splitOverlap(s.doc, ne);
+        if (sp) get().change(sp.add, sp.remove);
+        else get().change([ne]);
+      }
       set({ pts: [p] });
       return;
     case "poly":

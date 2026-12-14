@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.6",
+    "date": "2026-12-14",
+    "notes": [
+      "Zeichnen: Eine neue Linie, die ganz auf einer bestehenden liegt, teilt diese jetzt am Punkt in zwei Linien – es entsteht eine Abzweigung statt zwei Linien ineinander. Die Stücke bleiben getrennt.",
+      "Zeichnen: Ändert man bei einer Hälfte die Länge, wandert nur die Abzweigung mit, solange beide denselben Winkel haben. Bei anderem Winkel wird die Nachbarlinie wie bisher geschoben.",
+      "Zeichnen: „Verschieben“ in den Eigenschaften hängt die Auswahl direkt an Zeiger oder Finger – irgendwo auf dem Blatt ziehen, loslassen setzt ab, Esc beendet. Kein Werkzeugwechsel mehr.",
+      "Zeichnen: „Links/Rechts“ und „Oben/Unten“ spiegeln die Auswahl sofort an ihrer Mitte."
+    ]
+  },
+  {
     "version": "1.0.5",
     "date": "2026-12-14",
     "notes": [

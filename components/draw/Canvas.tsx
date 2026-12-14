@@ -357,6 +357,8 @@ type Press = {
   view0?: { x: number; y: number };
   additive?: boolean;
   lasso?: number[];
+  /** Knopf „Verschieben“: Ziehen irgendwo verschiebt die Auswahl ohne Basispunkt */
+  grab?: boolean;
 };
 
 export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => void; viewOnly?: boolean }) {
@@ -610,6 +612,16 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
       if (g) {
         p.mode = "grip";
         p.grip = g;
+      } else if (s.grab && s.sel.length) {
+        // Verschieben-Knopf: überall anfassen, die Auswahl geht mit dem Zeiger
+        const hit = hitTest(s.doc, toModel(sx, sy), tolModel(e.pointerType));
+        p.hitId = hit?.id;
+        const ids = new Set(s.sel);
+        if (s.beh.dragPart) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
+        p.mode = "drag";
+        p.grab = true;
+        p.ids = ids;
+        p.base = toModel(sx, sy);
       } else {
         const hit = hitTest(s.doc, toModel(sx, sy), tolModel(e.pointerType));
         p.hitId = hit?.id;
@@ -695,7 +707,8 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
         const ids = p.ids ?? new Set(s.sel);
         p.att ??= attachments(s.doc, ids, s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
         const sn = doSnap(sx, sy, e.pointerType, new Set([...ids, ...p.att.full]));
-        const d = sub(sn.p, p.base);
+        // beim Greifen geht die Auswahl genau um den Weg des Zeigers, ohne an Punkte zu springen
+        const d = sub(p.grab ? toModel(sx, sy) : sn.p, p.base);
         const ents = applyMove(s.doc, ids, p.att, d);
         setLive({ ents, hide: new Set(ents.map((x) => x.id)) });
         setCur({ snap: sn, sx, sy, type: e.pointerType });

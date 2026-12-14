@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, CalendarDays, Download, FilePlus2, FileUp, FolderPlus, Hash, ListTree, Maximize2, Search, Settings, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, CalendarDays, Download, FilePlus2, FileUp, FolderPlus, Hash, ListTree, Maximize2, Search, Settings, Sparkles, StickyNote, Trash2, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
 import { searchPages } from "@/components/views/SearchView";
 import { openDay } from "@/lib/daily";
 import { quickNote } from "@/lib/quickNote";
-import { newPageAndOpen } from "@/lib/uiActions";
+import { newNoteAndOpen, newPageAndOpen } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
 import { KindIcon } from "@/components/kindIcon";
@@ -42,6 +42,7 @@ export function CommandPalette() {
     { label: "Notizen (Kurznotizen, Seiten, Berichtsheft)", icon: CalendarDays, run: () => { setDialog(null); setView("notes"); } },
     { label: "Schnellnotiz (an die Tagesnotiz anhängen)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void quickNote(active.id); } } },
     { label: "Heute (Tagesnotiz mit Aufgaben)", icon: CalendarDays, run: () => { if (active) { setDialog(null); void openDay(active.id); } } },
+    { label: "Neue Notiz (Titel aus der ersten Zeile)", icon: StickyNote, run: () => { if (active) { setDialog(null); void newNoteAndOpen(active.id, null); } } },
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },
     { label: "Tags verwalten", icon: Hash, run: () => setDialog("tags") },
@@ -94,7 +95,7 @@ export function CommandPalette() {
               <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Seiten</p>
               {found.map((p) => (
                 <button key={p.id} type="button" className={row} onClick={() => openPage(p.id, p.kind)}>
-                  <KindIcon kind={p.kind} className="text-accent" /> {p.title}
+                  <KindIcon kind={p.kind} note={p.note} className="text-accent" /> {p.title}
                 </button>
               ))}
             </>

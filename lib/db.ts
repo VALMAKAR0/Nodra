@@ -36,6 +36,10 @@ export type Page = Base & {
   tasks?: TaskRef[];
   /** Tagesseite: Datum „JJJJ-MM-TT“ */
   daily?: string;
+  /** Notiz: eigene Art von Seite für Kurzes, mit eigenem Icon; im Bereich „Notizen“ */
+  note?: boolean;
+  /** Notiz: Titel kommt aus der ersten Zeile (aus, sobald man einen eigenen setzt) */
+  autoTitle?: boolean;
   archived_at?: number | null;
   /** Blattvorlage der Textseite */
   sheet?: { bg?: "blank" | "lines" | "grid" | "dots"; paged?: boolean };

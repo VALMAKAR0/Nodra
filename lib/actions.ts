@@ -105,7 +105,27 @@ export async function createPage(workspaceId: string, title = "Neue Seite", kind
 }
 
 export async function renamePage(id: string, title: string) {
-  await db.pages.update(id, { title: title.trim() || "Ohne Titel", updated_at: now() });
+  const p = await db.pages.get(id);
+  // wer einem Notiz-Titel einen eigenen gibt, schaltet den Titel aus der ersten Zeile ab
+  await db.pages.update(id, { title: title.trim() || "Ohne Titel", updated_at: now(), ...(p?.note && p.autoTitle !== false && title.trim() !== p.title ? { autoTitle: false } : {}) });
+}
+
+/** Neue Notiz: Seite mit Notiz-Icon, Titel aus der ersten Zeile */
+export async function createNote(workspaceId: string, folderId: string | null = null) {
+  return createPage(workspaceId, "Neue Notiz", "text", folderId, { note: true, autoTitle: true });
+}
+
+/** Seite zur Notiz machen oder zur normalen Seite zurück */
+export async function setNote(id: string, note: boolean) {
+  await db.pages.update(id, { note: note ? true : undefined, autoTitle: note ? false : undefined, updated_at: now() });
+}
+
+/** Titel einer Notiz aus der ersten Zeile oder selbst festlegen */
+export async function setAutoTitle(id: string, on: boolean) {
+  const p = await db.pages.get(id);
+  if (!p) return;
+  const first = (p.text ?? "").split("\n").map((l) => l.trim()).find(Boolean);
+  await db.pages.update(id, { autoTitle: on, ...(on ? { title: first ? first.slice(0, 60) : "Neue Notiz" } : {}), updated_at: now() });
 }
 
 export async function toggleFavorite(id: string) {

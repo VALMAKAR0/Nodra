@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookOpenCheck, CalendarPlus, ChevronRight, FileText, Plus } from "lucide-react";
+import { BookOpenCheck, CalendarPlus, ChevronRight, Plus, StickyNote } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { Page } from "@/lib/db";
 import { db } from "@/lib/db";
@@ -9,7 +9,7 @@ import { usePages, useWorkspaces } from "@/lib/hooks";
 import { formatWhen } from "@/lib/format";
 import { dailyTitle } from "@/lib/daily";
 import { quickNote } from "@/lib/quickNote";
-import { newPageAndOpen } from "@/lib/uiActions";
+import { newNoteAndOpen, newPageAndOpen } from "@/lib/uiActions";
 import { pageTree, textOf, type TNode } from "@/lib/export/tree";
 import { dayId, isFilled, todayIso } from "@/lib/report";
 import { chip, ghostBtn, primaryBtn } from "@/components/ui/styles";
@@ -58,6 +58,13 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="px-4 py-5 text-sm text-muted">{children}</p>;
 }
 
+/** Vorschau einer Notiz: der Text nach der ersten Zeile (die ist der Titel) */
+function noteSub(p: Page): string {
+  const rest = (p.text ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const body = p.autoTitle ? rest.slice(1) : rest;
+  return body.join(" · ").slice(0, 140);
+}
+
 function PageLine({ page, sub }: { page: Page; sub?: string }) {
   const openPage = useUi((s) => s.openPage);
   return (
@@ -67,10 +74,10 @@ function PageLine({ page, sub }: { page: Page; sub?: string }) {
       onClick={() => openPage(page.id, page.kind)}
       className="flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left last:border-0 hover:bg-surface2"
     >
-      <FileText size={17} className="shrink-0 text-accent" />
+      <StickyNote size={17} className="shrink-0 text-accent" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{page.title}</span>
-        {(sub ?? page.preview) && <span className="block truncate text-xs text-muted">{sub ?? page.preview}</span>}
+        {(sub ?? noteSub(page)) && <span className="block truncate text-xs text-muted">{sub ?? noteSub(page)}</span>}
       </span>
       <span className="hidden shrink-0 text-xs text-muted sm:block">{formatWhen(page.updated_at)}</span>
       <ChevronRight size={15} className="shrink-0 text-muted" />
@@ -132,7 +139,7 @@ export function NotesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
 
-  const notes = useMemo(() => (pages ?? []).filter((p) => p.kind === "text" && !p.daily).sort((a, b) => b.updated_at - a.updated_at), [pages]);
+  const notes = useMemo(() => (pages ?? []).filter((p) => p.note && p.kind === "text" && !p.daily).sort((a, b) => b.updated_at - a.updated_at), [pages]);
   const reports = useMemo(() => (pages ?? []).filter((p) => p.kind === "report"), [pages]);
   const shown = allPages ? notes : notes.slice(0, SHOW_PAGES);
   const grouped = useMemo(() => {
@@ -154,7 +161,7 @@ export function NotesView() {
             <button type="button" data-testid="notes-quick" onClick={() => active && void quickNote(active.id)} className={ghostBtn}>
               <CalendarPlus size={16} /> Kurz notieren
             </button>
-            <button type="button" data-testid="notes-new" onClick={() => active && void newPageAndOpen(active.id, "text", "Neue Seite", null)} className={primaryBtn}>
+            <button type="button" data-testid="notes-new" onClick={() => active && void newNoteAndOpen(active.id, null)} className={primaryBtn}>
               <Plus size={16} /> Neue Notiz
             </button>
           </div>
@@ -187,14 +194,14 @@ export function NotesView() {
 
         <Section
           title="Notizen"
-          hint={notes.length ? `${notes.length} ${notes.length === 1 ? "Seite" : "Seiten"}, zuletzt geändert zuerst` : undefined}
+          hint={notes.length ? `${notes.length} ${notes.length === 1 ? "Notiz" : "Notizen"}, zuletzt geändert zuerst` : undefined}
           action={
             <button type="button" className={chip} onClick={() => openFolder(null)}>
               Alle Seiten
             </button>
           }
         >
-          {pages === undefined ? <Empty>Lädt …</Empty> : !notes.length ? <Empty>Noch keine Notizseiten.</Empty> : shown.map((p) => <PageLine key={p.id} page={p} />)}
+          {pages === undefined ? <Empty>Lädt …</Empty> : !notes.length ? <Empty>Noch keine Notizen. „Neue Notiz“ legt eine an, die erste Zeile wird zum Titel. Normale Seiten findest du links unter „Seiten“.</Empty> : shown.map((p) => <PageLine key={p.id} page={p} />)}
           {notes.length > SHOW_PAGES && (
             <button type="button" onClick={() => setAllPages(!allPages)} className="w-full px-4 py-2.5 text-center text-xs font-medium text-muted hover:bg-surface2 hover:text-text">
               {allPages ? "Weniger anzeigen" : `Alle ${notes.length} anzeigen`}

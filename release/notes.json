@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.4",
+    "date": "2026-12-14",
+    "notes": [
+      "Notizen sind jetzt eine eigene Art von Seite mit eigenem Icon (Notizzettel), damit man sie nicht mit normalen Seiten verwechselt. „Neue Notiz“ (im Bereich Notizen, im Neu-Menü der Bibliothek und in der Befehlssuche) öffnet gleich den Text zum Losschreiben",
+      "Der Titel einer Notiz kommt aus der ersten Zeile, ein eigenes Titelfeld braucht es nicht. Wer will, setzt oben mit „Eigenen Titel setzen“ einen eigenen und kann später wieder zur ersten Zeile zurück",
+      "Der Bereich Notizen zeigt nur noch Notizen (mit Vorschau der weiteren Zeilen), normale Seiten bleiben unter „Seiten“. Im Seitenmenü gibt es „Als Notiz markieren“ und „Zur normalen Seite machen“ für bestehende Seiten"
+    ]
+  },
+  {
     "version": "1.0.3",
     "date": "2026-12-14",
     "notes": [

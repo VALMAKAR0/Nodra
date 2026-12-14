@@ -87,7 +87,7 @@ function PageRow({ page, depth, pos }: { page: Page; depth: number; pos: Pos | n
       }
     >
       <button type="button" onClick={() => openPage(page.id, page.kind)} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left text-sm">
-        <KindIcon kind={page.kind} className="shrink-0 opacity-70" />
+        <KindIcon kind={page.kind} note={page.note} className="shrink-0 opacity-70" />
         <span className="truncate">{page.title}</span>
       </button>
       <Menu

@@ -2,14 +2,14 @@
 
 import { OfflineStatus } from "@/components/OfflineStatus";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderOpen, Network, PenLine, Plus, Ruler, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, FolderOpen, Network, PenLine, Plus, Ruler, StickyNote, X } from "lucide-react";
 import { NodeSelection } from "@tiptap/pm/state";
 import { quietSelection } from "@/components/editor/beside";
 import { FindBar } from "@/components/editor/FindBar";
 import { SelectionMenu } from "@/components/editor/SelectionMenu";
 import { ImageHost } from "@/components/editor/ImageHost";
 import { sheetCss, sheetDefault, sheetOf } from "@/lib/sheetStyle";
-import { addTag, removeTag, renamePage } from "@/lib/actions";
+import { addTag, removeTag, renamePage, setAutoTitle } from "@/lib/actions";
 import type { Folder, Page } from "@/lib/db";
 import { formatWhen } from "@/lib/format";
 import { tagStyle, useAllTags, useBacklinks, useFolders, usePage, useTagColors } from "@/lib/hooks";
@@ -111,6 +111,29 @@ function saveScroll(id: string, y: number) {
     const keep = Object.entries(all).sort((a, b) => b[1].t - a[1].t).slice(0, 80);
     localStorage.setItem(SCROLL_KEY, JSON.stringify(Object.fromEntries(keep)));
   } catch {}
+}
+
+/** Notiz ohne eigenen Titel: die erste Zeile ist der Titel */
+function NoteBar({ page }: { page: Page }) {
+  return (
+    <div className="mb-3 flex items-center gap-2 text-xs text-muted" data-testid="note-bar">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 font-medium text-accent">
+        <StickyNote size={13} /> Notiz
+      </span>
+      {page.autoTitle ? (
+        <>
+          <span className="truncate">Der Titel kommt aus der ersten Zeile.</span>
+          <button type="button" data-testid="note-own-title" className="shrink-0 underline-offset-2 hover:text-text hover:underline" onClick={() => void setAutoTitle(page.id, false)}>
+            Eigenen Titel setzen
+          </button>
+        </>
+      ) : (
+        <button type="button" data-testid="note-auto-title" className="underline-offset-2 hover:text-text hover:underline" onClick={() => void setAutoTitle(page.id, true)}>
+          Titel wieder aus der ersten Zeile nehmen
+        </button>
+      )}
+    </div>
+  );
 }
 
 function TitleInput({ id, title }: { id: string; title: string }) {
@@ -324,7 +347,7 @@ function Backlinks({ id }: { id: string }) {
           {list.map((p) => (
             <li key={p.id}>
               <button type="button" onClick={() => open(p.id, p.kind)} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm hover:border-accent hover:text-accent">
-                <KindIcon kind={p.kind} size={15} className="text-muted" /> {p.title || "Ohne Titel"}
+                <KindIcon kind={p.kind} note={p.note} size={15} className="text-muted" /> {p.title || "Ohne Titel"}
               </button>
             </li>
           ))}
@@ -432,7 +455,8 @@ export function EditorView() {
           <div className={page.kind === "text" ? "pl-7 sm:pl-0" : undefined}>
             {page.daily && <DailyNav page={page} />}
             <FolderPath folderId={page.folder_id ?? null} />
-            <TitleInput key={page.id} id={page.id} title={page.title} />
+            {page.note && page.kind === "text" && <NoteBar page={page} />}
+            {!(page.note && page.autoTitle) && <TitleInput key={page.id} id={page.id} title={page.title} />}
             <TagsRow page={page} />
           </div>
 

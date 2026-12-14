@@ -59,6 +59,10 @@ export async function saveDoc(pageId: string, ydoc: Y.Doc, preview: string, inde
     await db.pages.where("id").equals(pageId).modify((page) => {
       page.preview = preview;
       page.updated_at = t;
+      if (index && page.note && page.autoTitle) {
+        const first = index.text.split("\n").map((l) => l.trim()).find(Boolean);
+        page.title = first ? first.slice(0, 60) : "Neue Notiz";
+      }
       if (index) {
         page.text = index.text;
         page.links = index.links;

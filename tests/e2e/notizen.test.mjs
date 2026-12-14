@@ -7,7 +7,31 @@ export const tests = {
     await page.getByTestId("notes-view").waitFor();
     assert.equal(await page.getByRole("heading", { name: "Kurznotizen" }).count(), 1);
     assert.equal(await page.getByRole("heading", { name: "Berichtsheft" }).count(), 1);
-    assert.ok((await page.getByTestId("note-row").count()) >= 1, "Beispielseiten erscheinen unter Notizen");
+    assert.equal(await page.getByTestId("note-row").count(), 0, "normale Seiten sind keine Notizen");
+
+    // Neue Notiz: Cursor steht gleich im Text, die erste Zeile wird zum Titel
+    await page.getByTestId("notes-new").click();
+    await page.getByTestId("note-bar").waitFor();
+    await page.waitForTimeout(600);
+    await page.keyboard.type("Zwingen holen");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Zehn Stück, 600 mm");
+    await page.waitForTimeout(1200);
+    assert.equal(await page.getByLabel("Titel der Seite").count(), 0, "kein eigenes Titelfeld");
+    await page.getByTestId("nav-notes").click();
+    await page.getByTestId("note-row").first().waitFor();
+    const row = await page.getByTestId("note-row").first().innerText();
+    assert.match(row, /Zwingen holen/);
+    assert.match(row, /Zehn Stück, 600 mm/);
+    assert.ok((await page.locator("[data-page-row] svg.lucide-sticky-note").count()) >= 1, "Notiz hat ein eigenes Icon in der Seitenleiste");
+    // eigenen Titel setzen
+    await page.getByTestId("note-row").first().click();
+    await page.getByTestId("note-own-title").click();
+    await page.getByLabel("Titel der Seite").waitFor();
+    assert.equal(await page.getByLabel("Titel der Seite").inputValue(), "Zwingen holen");
+    await page.getByTestId("nav-notes").click();
+    await page.getByTestId("notes-view").waitFor();
+    await page.getByTestId("report-new").waitFor({ timeout: 5000 });
     assert.equal(await page.getByTestId("report-new").count(), 1, "ohne Berichtsheft wird eines angeboten");
 
     // Kurznotiz anlegen, dann erscheint sie im Überblick

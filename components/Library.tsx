@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  ArrowUpDown, BookOpenCheck, ChevronRight, Download, FileText, FileUp, Folder as FolderIcon, FolderPlus, Hash, LayoutGrid, List, MoreHorizontal, Network, PenLine, Plus,
+  ArrowUpDown, BookOpenCheck, ChevronRight, StickyNote, Download, FileText, FileUp, Folder as FolderIcon, FolderPlus, Hash, LayoutGrid, List, MoreHorizontal, Network, PenLine, Plus,
   Ruler, Star, X,
 } from "lucide-react";
 import { DndContext, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -12,7 +12,7 @@ import type { Folder, Page } from "@/lib/db";
 import { movePageToFolder, placeFolder, reorderPages, toggleFavorite } from "@/lib/actions";
 import { endPoint } from "@/lib/dnd";
 import { formatWhen } from "@/lib/format";
-import { newPageAndOpen } from "@/lib/uiActions";
+import { newNoteAndOpen, newPageAndOpen } from "@/lib/uiActions";
 import { pageTags, useFolders, usePages, useWorkspaces } from "@/lib/hooks";
 import { promptInstall, usePwa } from "@/lib/pwa";
 import { useUi } from "@/store/ui";
@@ -203,7 +203,7 @@ function PageCard({ page, pickable }: { page: Page; pickable?: boolean }) {
         </div>
         <div className="space-y-1 p-3">
           <div className="flex items-center gap-2">
-            <KindIcon kind={page.kind} size={15} className="shrink-0 text-accent" />
+            <KindIcon kind={page.kind} note={page.note} size={15} className="shrink-0 text-accent" />
             <h3 className="truncate text-sm font-semibold">{page.title}</h3>
           </div>
           <p className="text-xs text-muted">{formatWhen(page.updated_at)}</p>
@@ -223,7 +223,7 @@ function PageRow({ page }: { page: Page }) {
   return (
     <div data-page-card={page.id} data-picked={pk.picking && pk.picked ? "1" : undefined} className={"flex items-center gap-1 border-b border-line last:border-0 hover:bg-surface2 " + (pk.picking && pk.picked ? "bg-accent-soft" : "")}>
       <button type="button" onClick={pk.onOpen} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
-        {pk.picking ? <PickBox on={pk.picked} /> : <KindIcon kind={page.kind} className="shrink-0 text-accent" />}
+        {pk.picking ? <PickBox on={pk.picked} /> : <KindIcon kind={page.kind} note={page.note} className="shrink-0 text-accent" />}
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{page.title}</span>
         <span className="hidden w-32 shrink-0 text-xs text-muted sm:block">{formatWhen(page.updated_at)}</span>
       </button>
@@ -283,6 +283,7 @@ export function Library() {
   const phone = usePhoneView();
   const newItems: MenuItem[] = [
     { label: "Neue Seite", icon: FileText, onSelect: () => active && void newPageAndOpen(active.id, "text", "Neue Seite", fid) },
+    { label: "Notiz", icon: StickyNote, onSelect: () => active && void newNoteAndOpen(active.id, fid) },
     ...(phone ? [] : [{ label: "Zeichnung", icon: Ruler, onSelect: () => active && void newPageAndOpen(active.id, "drawing", "Neue Zeichnung", fid) } as MenuItem]),
     { label: "Ordner", icon: FolderPlus, onSelect: () => setDialog("folder", "new:" + (fid ?? "root")) },
     { label: "Freihand-Seite", icon: PenLine, onSelect: () => active && void newPageAndOpen(active.id, "freehand", "Neue Freihand-Seite", fid) },

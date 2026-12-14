@@ -142,7 +142,7 @@ export function Sidebar() {
               onClick={() => openPage(p.id, p.kind)}
               className={navBtn + (view === "editor" && pageId === p.id ? " !bg-accent-soft !text-accent" : "")}
             >
-              <KindIcon kind={p.kind} className="shrink-0 text-muted" />
+              <KindIcon kind={p.kind} note={p.note} className="shrink-0 text-muted" />
               <span className="truncate">{p.title}</span>
             </button>
           ))}

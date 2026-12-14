@@ -5,7 +5,7 @@ import { liveQuery } from "dexie";
 import { create } from "zustand";
 import { db, type PageKind } from "@/lib/db";
 
-export type PageRef = { id: string; title: string; kind: PageKind; workspace_id: string; updated_at: number };
+export type PageRef = { id: string; title: string; kind: PageKind; note?: boolean; workspace_id: string; updated_at: number };
 
 type IndexState = { pages: Map<string, PageRef>; active: string | null };
 
@@ -21,7 +21,7 @@ export function usePageIndexSync() {
       next: ({ pages, active }) =>
         usePageIndex.setState({
           active,
-          pages: new Map(pages.map((p) => [p.id, { id: p.id, title: p.title, kind: p.kind, workspace_id: p.workspace_id, updated_at: p.updated_at }])),
+          pages: new Map(pages.map((p) => [p.id, { id: p.id, title: p.title, kind: p.kind, note: p.note, workspace_id: p.workspace_id, updated_at: p.updated_at }])),
         }),
     });
     return () => sub.unsubscribe();

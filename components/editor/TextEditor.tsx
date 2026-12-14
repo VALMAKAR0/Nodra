@@ -39,6 +39,12 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
 
   const editor = useEditor({
     immediatelyRender: false,
+    onCreate: ({ editor: ed }) => {
+      // neue Notiz: gleich losschreiben
+      if (!useUi.getState().focusBody) return;
+      useUi.setState({ focusBody: false });
+      setTimeout(() => !ed.isDestroyed && ed.commands.focus("end"), 60);
+    },
     extensions: [
       ...contentExtensions(),
       SlashCommand,

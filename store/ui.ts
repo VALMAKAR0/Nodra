@@ -35,13 +35,15 @@ type UiState = {
   dialog: Dialog;
   dialogTarget: string | null;
   focusTitle: boolean;
+  /** Beim Öffnen gleich in den Text schreiben (neue Notiz) */
+  focusBody: boolean;
   panel: Panel;
   query: string;
   settingsTab: SettingsTab;
   installDismissed: boolean;
   feature: { key: FeatureKey; trigger: HTMLElement | null } | null;
   setView: (v: View) => void;
-  openPage: (id: string, kind: PageKind, opts?: { focusTitle?: boolean }) => void;
+  openPage: (id: string, kind: PageKind, opts?: { focusTitle?: boolean; focusBody?: boolean }) => void;
   setMode: (m: Mode) => void;
   toggleRibbon: () => void;
   setLayout: (l: "cards" | "list") => void;
@@ -88,6 +90,7 @@ export const useUi = create<UiState>((set) => ({
   dialog: null,
   dialogTarget: null,
   focusTitle: false,
+  focusBody: false,
   panel: null,
   query: "",
   settingsTab: "erscheinung",
@@ -105,6 +108,7 @@ export const useUi = create<UiState>((set) => ({
       dialogTarget: null,
       panel: null,
       focusTitle: opts?.focusTitle ?? false,
+      focusBody: opts?.focusBody ?? false,
     }),
   setMode: (mode) => set((s) => ({ mode, ribbonOpen: s.mode === mode ? !s.ribbonOpen : true })),
   toggleRibbon: () => set((s) => ({ ribbonOpen: !s.ribbonOpen })),

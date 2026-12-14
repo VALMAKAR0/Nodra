@@ -161,7 +161,7 @@ export const PageLinkSuggest = Extension.create<{ pageId: string | null }>({
             title: p.title || "Ohne Titel",
             hint: p.workspace_id === usePageIndex.getState().active ? "Seite verlinken" : "In anderem Workspace",
             keywords: "",
-            icon: kindIconFor(p.kind),
+            icon: kindIconFor(p.kind, p.note),
             group: "Seiten",
             run: (ed) => ed.chain().focus().insertContent([{ type: "pageLink", attrs: { id: p.id, title: p.title } }, { type: "text", text: " " }]).run(),
           }));

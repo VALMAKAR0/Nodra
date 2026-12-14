@@ -47,7 +47,7 @@ export function TrashView() {
           <ul className="mt-5 overflow-hidden rounded-xl border border-line bg-surface">
             {trashed.map((p) => (
               <li key={p.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0">
-                <KindIcon kind={p.kind} className="shrink-0 text-muted" />
+                <KindIcon kind={p.kind} note={p.note} className="shrink-0 text-muted" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{p.title || "Ohne Titel"}</span>
                   <span className="text-xs text-muted">Gelöscht: {formatWhen(p.deleted_at ?? p.updated_at)}{left(p.deleted_at)}</span>
@@ -82,7 +82,7 @@ export function ArchiveView() {
             {list.map((p) => (
               <li key={p.id} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-0">
                 <button type="button" onClick={() => open(p.id, p.kind)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  <KindIcon kind={p.kind} className="shrink-0 text-muted" />
+                  <KindIcon kind={p.kind} note={p.note} className="shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{p.title || "Ohne Titel"}</span>
                     <span className="text-xs text-muted">Archiviert: {formatWhen(p.archived_at ?? p.updated_at)}</span>

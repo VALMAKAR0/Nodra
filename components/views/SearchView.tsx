@@ -155,7 +155,7 @@ export function SearchView() {
             {results.map(({ page: p, snippet }) => (
               <li key={p.id} className="border-b border-line last:border-0">
                 <button type="button" onClick={() => open(p.id, p.kind)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-surface2">
-                  <KindIcon kind={p.kind} className="mt-0.5 shrink-0 text-accent" />
+                  <KindIcon kind={p.kind} note={p.note} className="mt-0.5 shrink-0 text-accent" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium"><Marked text={p.title || "Ohne Titel"} query={query} /></span>
                     {snippet && query.trim() && <span className="mt-0.5 line-clamp-2 block text-xs text-muted"><Marked text={snippet} query={query} /></span>}

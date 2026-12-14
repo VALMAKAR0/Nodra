@@ -1,8 +1,8 @@
 import { useCallback } from "react";
-import { Archive, ArchiveRestore, Copy, Download, FileText, FolderInput, History, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, FileText, FolderInput, History, Pencil, StickyNote, Star, StarOff, Trash2 } from "lucide-react";
 import type { MenuItem } from "@/components/ui/Menu";
 import type { Page, PageKind } from "@/lib/db";
-import { archivePage, duplicatePage, toggleFavorite } from "@/lib/actions";
+import { archivePage, duplicatePage, setNote, toggleFavorite } from "@/lib/actions";
 import { trashAndLeave } from "@/lib/uiActions";
 import { useUi } from "@/store/ui";
 
@@ -22,6 +22,9 @@ export function usePageMenu() {
         onSelect: () => void toggleFavorite(page.id),
       },
       { label: "Verschieben", icon: FolderInput, onSelect: () => setDialog("move", page.id) },
+      ...(page.kind === "text" && !page.daily
+        ? [page.note ? { label: "Zur normalen Seite machen", icon: FileText, onSelect: () => void setNote(page.id, false) } : { label: "Als Notiz markieren", icon: StickyNote, onSelect: () => void setNote(page.id, true) }]
+        : []),
       { label: "Exportieren", icon: Download, onSelect: () => setDialog("export", page.id) },
       ...(variant === "editor"
         ? ([

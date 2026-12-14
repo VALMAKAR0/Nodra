@@ -1,9 +1,18 @@
 {
-  "version": "1.0.2",
-  "build": 52,
+  "version": "1.0.3",
+  "build": 53,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.2/nodra-1.0.2.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.3/nodra-1.0.3.apk",
   "history": [
+    {
+      "version": "1.0.3",
+      "date": "2026-12-14",
+      "notes": [
+        "Bild ausfüllen (Aufgabenblätter, Fotos): Mit einem Finger neben dem Blatt bewegst du die Ansicht, ohne dass ein Werkzeug etwas zeichnet, auch wenn eins gewählt ist. Die Werkzeuge arbeiten nur auf dem Blatt. Mit zwei Fingern zoomst du, dazu gibt es Zoom-Knöpfe und „Ganzes Blatt zeigen“",
+        "Neu: Auswählen. Antippen wählt einen Text, Strich oder eine Form, dann kannst du sie verschieben, an der Ecke größer oder kleiner ziehen, Farbe und Stärke ändern, doppeln oder entfernen. Doppeltippen auf einen Text ändert ihn",
+        "Textfelder: Größe mit A− und A+, fett, jede Farbe (auch eigene). Neue Werkzeuge: Marker, Linie, Pfeil, Rechteck, Kreis, Haken und Kreuz. Löschen entfernt beim Darüberziehen gleich mehrere Elemente. Rückgängig und Wiederholen über mehrere Schritte"
+      ]
+    },
     {
       "version": "1.0.2",
       "date": "2026-12-14",
@@ -139,13 +148,6 @@
       "notes": [
         "Reiter „Liste“ hat eine zweite Ansicht „Zuschnitt“: Teile mit Länge, Breite, Dicke, Faser und Kanten, nach Werkstoff sortiert, dazu die Fläche je Werkstoff in m² und ein CSV zum Laden",
         "Die Zuschnittliste liest nur aus Stückliste und Schraffuren und ändert nichts an der Zeichnung"
-      ]
-    },
-    {
-      "version": "0.14.1",
-      "date": "2026-12-14",
-      "notes": [
-        "Liste: „Aus Zeichnung füllen“ liest jetzt auch Teile ohne Positionsnummer aus den Werkstoff-Schraffuren (Werkstoff, Maße, Menge). Teile, die in mehreren Ansichten vorkommen, zählen dabei mehrfach, deshalb bitte kurz prüfen"
       ]
     }
   ]

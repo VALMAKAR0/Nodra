@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.3",
+    "date": "2026-12-14",
+    "notes": [
+      "Bild ausfüllen (Aufgabenblätter, Fotos): Mit einem Finger neben dem Blatt bewegst du die Ansicht, ohne dass ein Werkzeug etwas zeichnet, auch wenn eins gewählt ist. Die Werkzeuge arbeiten nur auf dem Blatt. Mit zwei Fingern zoomst du, dazu gibt es Zoom-Knöpfe und „Ganzes Blatt zeigen“",
+      "Neu: Auswählen. Antippen wählt einen Text, Strich oder eine Form, dann kannst du sie verschieben, an der Ecke größer oder kleiner ziehen, Farbe und Stärke ändern, doppeln oder entfernen. Doppeltippen auf einen Text ändert ihn",
+      "Textfelder: Größe mit A− und A+, fett, jede Farbe (auch eigene). Neue Werkzeuge: Marker, Linie, Pfeil, Rechteck, Kreis, Haken und Kreuz. Löschen entfernt beim Darüberziehen gleich mehrere Elemente. Rückgängig und Wiederholen über mehrere Schritte"
+    ]
+  },
+  {
     "version": "1.0.2",
     "date": "2026-12-14",
     "notes": [

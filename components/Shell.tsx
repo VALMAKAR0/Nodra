@@ -44,6 +44,7 @@ import { BottomBar } from "@/components/BottomBar";
 import { NotesView } from "@/components/views/NotesView";
 import { usePhoneView } from "@/lib/phoneView";
 import { useAppLinks } from "@/lib/appLinks";
+import { initSync } from "@/lib/sync/engine";
 import { useShareInbox } from "@/lib/share";
 import { OnlineToast } from "@/components/OfflineStatus";
 import { installBack, runBack, setBackFallback, useBack } from "@/lib/back";
@@ -60,6 +61,7 @@ export function Shell() {
   const focus = useUi((s) => s.focus);
   const phone = usePhoneView();
   useAppLinks(active?.id);
+  useEffect(() => void initSync(), []);
   useShareInbox(active?.id);
 
   // Zurück-Geste: offene Ebenen schließen, zuletzt vorherige Ansicht

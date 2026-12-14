@@ -1,5 +1,6 @@
 "use client";
 
+import { SyncChip } from "@/components/sync/SyncChip";
 import { useEffect, useState } from "react";
 import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun } from "lucide-react";
 import { usePage } from "@/lib/hooks";
@@ -77,6 +78,7 @@ export function Topbar() {
         <Search size={19} />
       </button>
 
+      <SyncChip />
       <button
         type="button"
         aria-label="KI"

@@ -52,8 +52,13 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Foto (erledigt, 0.18.0):** Der Kamera-Knopf über der Tastatur legt ein Foto direkt in die Seite.
 - **Sprachnotiz (erledigt, 0.18.1):** Mikrofon-Knopf nimmt auf und legt die Aufnahme als Audiodatei mit Player in die Seite. Sprache-zu-Text bräuchte ein Android-Plugin.
 
-## V1.0 — Veröffentlichung (jetzt)
-- **Feinschliff:** Alles aus V0.14 bis V0.18 rund machen, Tablet und Handy prüfen, als vollwertige Web-App und APK veröffentlichen.
+## V1.0 — Sync und Vollversion (fertig)
+- **Anmeldung (erledigt, 1.0.0):** E-Mail-Adresse und Code per Mail, kein Passwort nötig.
+- **Ende-zu-Ende-Verschlüsselung (erledigt, 1.0.0):** Passphrase und Wiederherstellungsschlüssel; der Server sieht nie Titel, Text oder Bilder.
+- **Abgleich (erledigt, 1.0.0):** Seiten, Ordner, Zeichnungen, Anhänge und Berichtsheft zwischen Handy, Tablet und Browser; Texte werden zusammengeführt.
+- **Offline zuerst (erledigt, 1.0.0):** Lokal bleibt die Grundlage, der Abgleich holt nach, sobald Netz da ist.
+
+## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.
 - **Zusammenbau:** Teile an Fugen zusammensetzen, auseinanderziehen (Explosion), Schnittebene durchs Möbel.
 - **Oberflächen:** Holzart und Beschichtung als Material, Licht und Schatten.
@@ -90,4 +95,4 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **App-Sperre:** PIN oder Fingerabdruck, einzelne Seiten verschlüsseln.
 - **Teilen:** Seiten als Link teilen, später gemeinsam bearbeiten.
 
-V1.0 liegt bewusst nach V0.18: Dann sind Stückliste, Berichtsheft, Tabellen und die Handy-Ansicht da, die im Alltag am meisten bringen. 3D (V1.1, V1.2) kommt danach und braucht ein neues Paket (three.js, MIT, kostenlos).
+V1.0 ist die Vollversion: Mit dem Sync laufen Handy, Tablet und Browser zusammen, nachdem Stückliste, Berichtsheft, Tabellen und die Handy-Ansicht da sind. 3D (V1.1, V1.2) kommt danach und braucht ein neues Paket (three.js, MIT, kostenlos).

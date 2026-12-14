@@ -27,7 +27,6 @@ export const features = {
   // V0.13 Appearance
 
   // später
-  cloudSync: f("Cloud-Sync", "Notizen geräteübergreifend synchronisieren. Lokal bleibt immer die Grundlage.", "später"),
   share: f("Teilen", "Eine Seite als Link teilen oder für gemeinsames Bearbeiten freigeben.", "später"),
   handwritingToText: f("Handschrift in Text", "Handschrift automatisch in getippten Text umwandeln.", "später"),
 } satisfies Record<string, Feature>;

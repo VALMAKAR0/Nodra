@@ -4,6 +4,7 @@ import { Select as Pick } from "@/components/ui/Select";
 import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
 import { loadSnippets, saveSnippets, type Snippet } from "@/lib/snippets";
 import { loadQuickTime, saveQuickTime } from "@/lib/quickNote";
+import { SyncCard } from "@/components/sync/SyncCard";
 import { comboLabel, comboOf, KEY_ACTIONS, keyOf, loadKeys, saveKeys } from "@/components/editor/textExtras";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -717,7 +718,7 @@ function DatenTab() {
         <span className="text-sm text-muted">Immer an</span>
       </Row>
       <BackupRows />
-      <Row title="Cloud-Sync" desc="Geräteübergreifend, lokal bleibt die Grundlage."><Select k="cloudSync" value="Aus" /></Row>
+      <SyncCard />
     </>
   );
 }

@@ -94,14 +94,19 @@ export const roadmap: RoadmapStep[] = [
   },
   {
     version: "V1.0",
-    name: "Veröffentlichung",
-    state: "jetzt",
-    items: [i("Feinschliff", "Alles aus V0.14 bis V0.18 rund machen, Tablet und Handy prüfen, als vollwertige Web-App und APK veröffentlichen.")],
+    name: "Sync und Vollversion",
+    state: "fertig",
+    items: [
+      i("Anmeldung (erledigt, 1.0.0)", "E-Mail-Adresse und Code per Mail, kein Passwort nötig."),
+      i("Ende-zu-Ende-Verschlüsselung (erledigt, 1.0.0)", "Passphrase und Wiederherstellungsschlüssel; der Server sieht nie Titel, Text oder Bilder."),
+      i("Abgleich (erledigt, 1.0.0)", "Seiten, Ordner, Zeichnungen, Anhänge und Berichtsheft zwischen Handy, Tablet und Browser; Texte werden zusammengeführt."),
+      i("Offline zuerst (erledigt, 1.0.0)", "Lokal bleibt die Grundlage, der Abgleich holt nach, sobald Netz da ist."),
+    ],
   },
   {
     version: "V1.1",
     name: "3D-Umgebung",
-    state: "geplant",
+    state: "jetzt",
     items: [
       i("3D-Ansicht", "Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben."),
       i("Zusammenbau", "Teile an Fugen zusammensetzen, auseinanderziehen (Explosion), Schnittebene durchs Möbel."),

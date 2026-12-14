@@ -218,11 +218,6 @@ export function Shell() {
         e.preventDefault();
         setDialog(useUi.getState().dialog === "palette" ? null : "palette");
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
-        e.preventDefault();
-        const st = useUi.getState();
-        st.setSidebarCollapsed(!st.sidebarCollapsed);
-      }
       // Fokusmodus: Strg+Umschalt+F an, Esc aus
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
         e.preventDefault();

@@ -31,11 +31,17 @@ export const Indent = Extension.create({
       const ed = this.editor;
       const { state } = ed;
       const { $from } = state.selection;
-      // Listen, Tabellen und Code regeln Tab selbst
+      // Listen, Tabellen und Code regeln Tab selbst; in Listen aber nur für die Zeile mit dem Cursor
       for (let i = $from.depth; i > 0; i--) {
         const n = $from.node(i).type.name;
-        if (n === "listItem" || n === "taskItem" || n === "tableCell" || n === "tableHeader" || n === "codeBlock") return false;
+        if (n === "listItem" || n === "taskItem") {
+          if (i === $from.depth - 1) isolateLine(ed, 2);
+          return false;
+        }
+        if (n === "tableCell" || n === "tableHeader" || n === "codeBlock") return false;
       }
+      // Absatz: nur die Zeile mit dem Cursor (Umschalt+Enter trennt Zeilen im selben Absatz)
+      isolateLine(ed);
       return indentSel(ed, d);
     };
     return { Tab: move(1), "Shift-Tab": move(-1) };
@@ -310,7 +316,7 @@ export const MarkerShortcuts = Extension.create({
 // ——— Überschrift nur für die Zeile mit dem Cursor ———
 
 /** teilt den Absatz an den Zeilenumbrüchen (Umschalt+Enter) um die Cursorzeile, damit nur sie zum Block wird */
-export function isolateLine(ed: Editor): boolean {
+export function isolateLine(ed: Editor, depth = 1): boolean {
   const { state } = ed;
   const { $from, $to } = state.selection;
   if ($from.parent !== $to.parent || !$from.parent.isTextblock) return false;
@@ -325,8 +331,8 @@ export function isolateLine(ed: Editor): boolean {
   const after = breaks.find((b) => b >= $to.pos);
   if (before === undefined && after === undefined) return false;
   let tr = state.tr;
-  if (after !== undefined) tr = tr.delete(after, after + 1).split(after);
-  if (before !== undefined) tr = tr.delete(before, before + 1).split(before);
+  if (after !== undefined) tr = tr.delete(after, after + 1).split(after, depth);
+  if (before !== undefined) tr = tr.delete(before, before + 1).split(before, depth);
   const map = tr.mapping;
   tr.setSelection(TextSelection.create(tr.doc, map.map($from.pos), map.map($to.pos)));
   ed.view.dispatch(tr);

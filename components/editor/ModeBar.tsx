@@ -27,7 +27,7 @@ import { FREE_COLORS, FREE_SIZES, type FreeBg, type FreeTool } from "@/lib/free/
 import { newPageAndOpen } from "@/lib/uiActions";
 import { useWorkspaces } from "@/lib/hooks";
 import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
-import { indentSel, setHeadingLine } from "@/components/editor/textExtras";
+import { indentSel, isolateLine, setHeadingLine } from "@/components/editor/textExtras";
 import { IndentDecrease, IndentIncrease, ListTree, TableOfContents, TextSearch } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
@@ -292,8 +292,8 @@ function Schreiben() {
         <Btn icon={List} label="Aufzählung" disabled={off} active={st?.bullet} onClick={() => run()?.toggleBulletList().run()} />
         <Btn icon={ListOrdered} label="Nummerierte Liste" disabled={off} active={st?.ordered} onClick={() => run()?.toggleOrderedList().run()} />
         <Menu label="Art der Nummerierung" keepFocus width={170} items={olItems} className={menuCls(st?.ordered && st.olKind !== "1")} trigger={<ChevronDown size={14} />} />
-        <Btn icon={IndentIncrease} label="Einrücken (Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? run()?.sinkListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run() : indentSel(editor, 1))} />
-        <Btn icon={IndentDecrease} label="Ausrücken (Umschalt+Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? run()?.liftListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run() : indentSel(editor, -1))} />
+        <Btn icon={IndentIncrease} label="Einrücken (Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? (isolateLine(editor, 2), run()?.sinkListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run()) : (isolateLine(editor), indentSel(editor, 1)))} />
+        <Btn icon={IndentDecrease} label="Ausrücken (Umschalt+Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? (isolateLine(editor, 2), run()?.liftListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run()) : (isolateLine(editor), indentSel(editor, -1)))} />
         <Btn icon={ListChecks} label="Checkliste" disabled={off} active={st?.task} onClick={() => run()?.toggleTaskList().run()} />
       </Group>
       <Group label="Einfügen">

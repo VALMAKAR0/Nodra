@@ -112,7 +112,7 @@ export function Sidebar() {
           <button
             type="button"
             aria-label="Seitenleiste einklappen"
-            title="Seitenleiste einklappen (Strg B)"
+            title="Seitenleiste einklappen"
             onClick={() => setSidebarCollapsed(true)}
             className={iconBtn + " hidden lg:inline-flex"}
           >

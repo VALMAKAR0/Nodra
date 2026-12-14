@@ -67,12 +67,11 @@ export const tests = {
     await click(60, 120);
     await click(10, 120);
     assert.match(await notice(), /Zeichenrahmen/);
-    await page.keyboard.press("Escape");
+    // die Linie ist fertig, der nächste Klick ist wieder ein Startpunkt
     // ins Schriftfeld (unten rechts, 32 mm hoch)
     await click(150, 100);
     await click(150, 20);
     assert.match(await notice(), /Schriftfeld/);
-    await page.keyboard.press("Escape");
     // normal im Feld: keine Warnung
     await page.locator("[data-testid=draw-notice]").waitFor({ state: "detached", timeout: 6000 });
     await click(60, 100);

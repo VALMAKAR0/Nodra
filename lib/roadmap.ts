@@ -106,6 +106,7 @@ export const roadmap: RoadmapStep[] = [
       i("Zwei Seiten nebeneinander (erledigt, 1.0.5)", "Zweite Seite im eigenen Fenster neben der offenen, beide bearbeitbar, Breite verstellbar; ab 900 px Breite."),
       i("Zeichner: Abzweigung, Greifen, Spiegeln (erledigt, 1.0.6)", "Linie auf Linie teilt sie in zwei; Auswahl direkt verschieben und spiegeln ohne Werkzeugwechsel."),
       i("Zeichner: flüssig auch auf schwachen Geräten (erledigt, 1.0.7)", "Ziehen vieler Objekte ohne Hängen, keine Punkt-Reste an Endpunkten."),
+      i("Zeichner und Schreiben überarbeitet (erledigt, 1.0.8)", "Linie einzeln, Parallele unter Zeichnen, Lasso wie Freihand, Eigenschaften mit Vorschau; Tab nur für die Cursorzeile, Strg+B nur fett."),
     ],
   },
   {

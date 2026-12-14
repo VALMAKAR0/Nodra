@@ -78,4 +78,52 @@ export const tests = {
     assert.equal(Math.min(...e1.flat()), Math.min(...e0.flat()), "linkes Ende bleibt");
     assert.equal(Math.max(...e1.flat()), Math.max(...e0.flat()), "rechtes Ende bleibt");
   },
+  "Linie: je zwei Punkte eine Linie, danach neuer Startpunkt": async (page, base) => {
+    const bb = await setup(page, base);
+    await page.keyboard.press("l");
+    await page.mouse.click(bb.x + 300, bb.y + 300);
+    await page.mouse.click(bb.x + 400, bb.y + 300);
+    assert.match(await page.getByTestId("prompt").innerText(), /Startpunkt/, "nach der Linie wieder Startpunkt");
+    await page.mouse.click(bb.x + 450, bb.y + 400);
+    await page.mouse.click(bb.x + 550, bb.y + 400);
+    assert.equal(await count(page), 2, "zwei getrennte Linien, nicht verbunden weitergezogen");
+  },
+  "Parallele steht in der Gruppe Zeichnen": async (page, base) => {
+    await newDrawing(page, base);
+    await page.locator("[data-testid=drawing-editor] [data-cat=aendern]:visible").click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.getByRole("button", { name: /Parallele/ }).count(), 0, "nicht mehr unter Ändern");
+    await page.locator("[data-testid=drawing-editor] [data-cat=zeichnen]:visible").click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.getByRole("button", { name: /Parallele/ }).count(), 1, "jetzt unter Zeichnen");
+  },
+  "Lasso zeichnet wie ein Stift und wählt beim Loslassen aus": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [320, 300], [420, 300]);
+    await page.keyboard.press("s");
+    await page.locator("[data-testid=drawing-editor] [data-cat=auswahl]:visible").click();
+    await page.getByTestId("sel-shape").click();
+    await page.mouse.move(bb.x + 280, bb.y + 250);
+    await page.mouse.down();
+    for (let i = 0; i <= 20; i++) await page.mouse.move(bb.x + 280 + i * 8, bb.y + 250 + Math.sin(i / 3) * 6 + i * 4, { steps: 2 });
+    for (let i = 0; i <= 12; i++) await page.mouse.move(bb.x + 440 - i * 12, bb.y + 340 - i * 6);
+    assert.equal(await page.getByTestId("lasso").count(), 1, "Strich ist sichtbar");
+    assert.ok((await page.getByTestId("lasso").locator("path").count()) >= 1);
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    assert.equal(await page.getByTestId("props").count(), 1, "Linie ist ausgewählt");
+  },
+  "Vorschau beim Tippen einer Länge zeigt das Ergebnis grün gestrichelt": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [500, 300]);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 400, bb.y + 300);
+    const f = page.locator("[data-geo=Länge]");
+    await f.click();
+    await f.fill("150");
+    assert.equal(await page.getByTestId("ghost").count(), 1);
+    await f.press("Enter");
+    await page.waitForTimeout(250);
+    assert.equal(await page.getByTestId("ghost").count(), 0, "Vorschau verschwindet nach dem Übernehmen");
+  },
 };

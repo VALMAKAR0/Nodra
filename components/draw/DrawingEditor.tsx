@@ -1913,13 +1913,17 @@ function Props() {
     s.change(copies, [], copies.map((e) => e.id));
   };
   const small = "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-10";
+  const act = "flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium leading-tight text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-16";
   return (
-    <MovablePanel id="props" testid="props" className="pop absolute right-2 top-2 z-10 max-h-[calc(100%-16px)] w-[min(300px,calc(100%-16px))] overflow-y-auto rounded-xl border border-line bg-surface/95 px-2.5 pb-2.5 pt-1 shadow-[var(--shadow)] backdrop-blur scroll-thin">
+    <MovablePanel id="props" testid="props" className="pop absolute right-2 top-2 z-10 max-h-[calc(100%-16px)] w-[min(344px,calc(100%-16px))] overflow-y-auto rounded-xl border border-line bg-surface/95 px-3 pb-0 pt-1 shadow-[var(--shadow)] backdrop-blur scroll-thin">
       {(grip) => (
       <>
       {grip}
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-sm font-semibold text-text">{one ? names[one.t] : `${ents.length} Objekte`}</span>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-text">{one ? names[one.t] : `${ents.length} Objekte`}</div>
+          <div className="truncate text-[11px] text-muted">{summary(ents)}</div>
+        </div>
         <button type="button" aria-label="Auswahl aufheben" className={ghost} onClick={() => s.set({ sel: [] })}>
           <X size={16} />
         </button>
@@ -2131,40 +2135,41 @@ function Props() {
           </div>
         </div>
       )}
-      <div className="flex flex-wrap gap-0.5">
-        <button type="button" className={small} onClick={() => s.copySel()}>
-          <ClipboardCopy size={14} /> Kopieren
+      <div className="sticky bottom-0 -mx-3 mt-2 grid grid-cols-4 gap-0.5 border-t border-line bg-surface/95 px-2 py-1.5 backdrop-blur" data-testid="props-actions">
+        <button type="button" className={act} onClick={() => s.copySel()}>
+          <ClipboardCopy size={17} /> Kopieren
         </button>
-        <button type="button" className={small + (s.grab ? " !bg-accent-soft !text-accent" : "")} aria-pressed={s.grab} data-testid="props-grab" onClick={() => s.set({ grab: !s.grab })}>
-          <Move size={14} /> Verschieben
+        <button type="button" className={act + (s.grab ? " !bg-accent-soft !text-accent" : "")} aria-pressed={s.grab} data-testid="props-grab" onClick={() => s.set({ grab: !s.grab })}>
+          <Move size={17} /> Verschieben
         </button>
-        <button type="button" className={small} onClick={dup}>
-          <Copy size={14} /> Duplizieren
+        <button type="button" className={act} onClick={dup}>
+          <Copy size={17} /> Duplizieren
         </button>
-        <button type="button" className={small} onClick={rot90}>
-          <RotateCw size={14} /> 90°
+        <button type="button" className={act} onClick={rot90}>
+          <RotateCw size={17} /> 90°
         </button>
-        <button type="button" className={small} data-testid="props-flip-h" title="An der senkrechten Mittellinie spiegeln" onClick={() => flip(true)}>
-          <FlipHorizontal2 size={14} /> Links/Rechts
+        <button type="button" className={act} data-testid="props-flip-h" title="An der senkrechten Mittellinie spiegeln" onClick={() => flip(true)}>
+          <FlipVertical2 size={17} />
+          Links/Rechts
         </button>
-        <button type="button" className={small} data-testid="props-flip-v" title="An der waagrechten Mittellinie spiegeln" onClick={() => flip(false)}>
-          <FlipVertical2 size={14} /> Oben/Unten
+        <button type="button" className={act} data-testid="props-flip-v" title="An der waagrechten Mittellinie spiegeln" onClick={() => flip(false)}>
+          <FlipHorizontal2 size={17} /> Oben/Unten
         </button>
         {ents.some((e) => e.t === "poly") && (
           <button
             type="button"
-            className={small}
+            className={act}
             onClick={() => {
               const polys = ents.filter((e) => e.t === "poly");
               const parts = polys.flatMap((p) => explode(p as never));
               s.change(parts, polys.map((p) => p.id), parts.map((p) => p.id));
             }}
           >
-            <Ungroup size={14} /> Auflösen
+            <Ungroup size={17} /> Auflösen
           </button>
         )}
-        <button type="button" className={small + " !text-danger"} onClick={() => s.deleteSel()}>
-          <Trash2 size={14} /> Löschen
+        <button type="button" className={act + " !text-danger"} onClick={() => s.deleteSel()}>
+          <Trash2 size={17} /> Löschen
         </button>
       </div>
       </>
@@ -2173,23 +2178,45 @@ function Props() {
   );
 }
 
+/** Eine Zeile über dem Panel: Größe und Lage der Auswahl in Werkstückmaß */
+function summary(ents: Ent[]): string {
+  const b = ents.map(entBox).reduce((a, x) => [Math.min(a[0], x[0]), Math.min(a[1], x[1]), Math.max(a[2], x[2]), Math.max(a[3], x[3])]);
+  const w = Math.abs(b[2] - b[0]);
+  const h = Math.abs(b[3] - b[1]);
+  return `Breite ${fmtNum(w, 1)} · Höhe ${fmtNum(h, 1)} mm`;
+}
+
 type Hl = NonNullable<ReturnType<typeof useDraw.getState>["hl"]>;
 const setHl = (hl: Hl | null) => useDraw.getState().set({ hl });
 
-function GeoField({ label, value, onSet, hl }: { label: string; value: number; onSet: (v: number) => void; hl?: () => Hl | null }) {
+function GeoField({ label, value, onSet, hl, preview }: { label: string; value: number; onSet: (v: number) => void; hl?: () => Hl | null; preview?: (v: number) => Hl["ghost"] | null }) {
+  const [delta, setDelta] = useState<string | null>(null);
   return (
-    <label className="flex items-center gap-1.5 text-xs text-muted">
+    <label className="flex min-w-0 flex-col gap-0.5 text-[11px] font-medium text-muted">
       {label}
       <input
         key={value}
         aria-label={label}
         data-geo={label}
         inputMode="decimal"
-        className={inputCls + " w-20 text-right font-mono"}
+        className={inputCls + " w-full min-w-[5.5rem] text-right font-mono"}
         defaultValue={fmtNum(value, 2)}
-        onFocus={() => hl && setHl(hl())}
+        onFocus={(e) => {
+          e.target.select();
+          if (hl) setHl(hl());
+        }}
+        onChange={(e) => {
+          // Vorschau: so sieht es nach dem Übernehmen aus (grün gestrichelt), das Alte bleibt orange
+          const v = parseNum(e.target.value);
+          const base = hl?.();
+          if (!base) return;
+          const g = v !== null && v !== value && preview ? preview(v) : null;
+          setHl(g ? { ...base, ghost: g } : base);
+          setDelta(v !== null && Math.abs(v - value) > 1e-9 ? `${v - value > 0 ? "+" : "−"}${fmtNum(Math.abs(v - value), 2)}` : null);
+        }}
         onBlur={(e) => {
           setHl(null);
+          setDelta(null);
           const v = parseNum(e.target.value);
           if (v !== null && Math.abs(v - value) > 1e-9) onSet(v);
         }}
@@ -2198,8 +2225,23 @@ function GeoField({ label, value, onSet, hl }: { label: string; value: number; o
           if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         }}
       />
+      {delta && <span className="text-right font-mono text-[11px] text-accent">{delta}</span>}
     </label>
   );
+}
+
+/** Kanten und Kreise, die ein Objekt auf dem Blatt zeichnet (für die Vorschau) */
+function ghostOf(ents: Ent[]): NonNullable<Hl["ghost"]> {
+  const segs: [P, P][] = [];
+  const circles: { c: P; r: number }[] = [];
+  for (const x of ents) {
+    if (x.t === "line") segs.push([x.a, x.b]);
+    else if (x.t === "poly") {
+      for (let i = 0; i + 1 < x.pts.length; i++) segs.push([x.pts[i]!, x.pts[i + 1]!]);
+      if (x.closed && x.pts.length > 2) segs.push([x.pts[x.pts.length - 1]!, x.pts[0]!]);
+    } else if (x.t === "circle" || x.t === "arc") circles.push({ c: x.c, r: x.r });
+  }
+  return { segs, circles };
 }
 
 /** Rechteck als geschlossene Polylinie mit vier rechten Winkeln */
@@ -2227,27 +2269,35 @@ function GeoFields({ e }: { e: Ent }) {
     if (A < 0) A += 360;
     // Winkel nach dem Blatt: waagrecht 0°, senkrecht 90°, egal in welcher Richtung gezeichnet
     const sheetA = A >= 180 - 1e-9 ? A - 180 : A;
-    const setLA = (l: number, aSheet: number) => {
-      if (l <= 0) return;
+    const planLA = (l: number, aSheet: number): Ent[] | null => {
+      if (l <= 0) return null;
       const n = ((aSheet % 180) + 180) % 180;
       const diff = (x: number) => Math.abs(((x - A + 540) % 360) - 180);
       const a = diff(n) <= diff(n + 180) ? n : n + 180;
       const r = (a * Math.PI) / 180;
-      setDir(l, [Math.cos(r), Math.sin(r)], a);
+      return planDir(l, [Math.cos(r), Math.sin(r)], a);
+    };
+    const setLA = (l: number, aSheet: number) => {
+      const pl = planLA(l, aSheet);
+      if (pl) update(pl);
     };
     // Breite (X) und Höhe (Y) der Linie auf dem Blatt, Richtung bleibt (links/rechts, oben/unten)
     const dx0 = e.b[0] - e.a[0];
     const dy0 = e.b[1] - e.a[1];
-    const setXY = (w: number | null, h: number | null) => {
+    const planXY = (w: number | null, h: number | null): Ent[] | null => {
       const nx = w === null ? dx0 : (dx0 < 0 ? -1 : 1) * Math.abs(w);
       const ny = h === null ? dy0 : (dy0 < 0 ? -1 : 1) * Math.abs(h);
       const l = Math.hypot(nx, ny);
-      if (l < 1e-9) return;
+      if (l < 1e-9) return null;
       let a = (Math.atan2(ny, nx) * 180) / Math.PI;
       if (a < 0) a += 360;
-      setDir(l, [nx / l, ny / l], a);
+      return planDir(l, [nx / l, ny / l], a);
     };
-    const setDir = (l: number, d: P, a: number) => {
+    const setXY = (w: number | null, h: number | null) => {
+      const pl = planXY(w, h);
+      if (pl) update(pl);
+    };
+    const planDir = (l: number, d: P, a: number): Ent[] => {
       const c: P = fix === "a" ? e.a : fix === "b" ? e.b : [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
       const ne: typeof e =
         fix === "a"
@@ -2262,7 +2312,7 @@ function GeoFields({ e }: { e: Ent }) {
       ];
       const pinned = fix === "a" ? [e.a] : fix === "b" ? [e.b] : [];
       const extra = follow ? followConnected(useDraw.getState().doc, moves, e.id, pinned, Math.abs(a - A) < 1e-9 || Math.abs(Math.abs(a - A) - 360) < 1e-9) : [];
-      update([ne, ...extra]);
+      return [ne, ...extra];
     };
     const moving = (): Hl => {
       const ends = fix === "a" ? [e.b] : fix === "b" ? [e.a] : [e.a, e.b];
@@ -2270,22 +2320,22 @@ function GeoFields({ e }: { e: Ent }) {
       return { segs: [[e.a, e.b], ...(follow ? ends.flatMap((p) => joinedSegs(doc, p, e.id)) : [])], pts: ends };
     };
     return (
-      <div className="mb-1.5 flex flex-col gap-1.5">
-        <div className="flex flex-wrap gap-2">
-          <GeoField label="Länge" value={L} onSet={(v) => setLA(v, sheetA)} hl={moving} />
-          <GeoField label="Winkel" value={sheetA} onSet={(v) => setLA(L, v)} hl={moving} />
-          <GeoField label="X" value={Math.abs(dx0)} onSet={(v) => setXY(v, null)} hl={moving} />
-          <GeoField label="Y" value={Math.abs(dy0)} onSet={(v) => setXY(null, v)} hl={moving} />
+      <div className="mb-2 flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <GeoField label="Länge" value={L} onSet={(v) => setLA(v, sheetA)} hl={moving} preview={(v) => { const p = planLA(v, sheetA); return p && ghostOf(p); }} />
+          <GeoField label="Winkel" value={sheetA} onSet={(v) => setLA(L, v)} hl={moving} preview={(v) => { const p = planLA(L, v); return p && ghostOf(p); }} />
+          <GeoField label="X" value={Math.abs(dx0)} onSet={(v) => setXY(v, null)} hl={moving} preview={(v) => { const p = planXY(v, null); return p && ghostOf(p); }} />
+          <GeoField label="Y" value={Math.abs(dy0)} onSet={(v) => setXY(null, v)} hl={moving} preview={(v) => { const p = planXY(null, v); return p && ghostOf(p); }} />
         </div>
-        <div className="flex items-center gap-1 text-xs text-muted">
+        <div className="flex flex-col gap-1 text-[11px] font-medium text-muted">
           Fest bleibt
           <Chips value={fix} testid="line-fix" items={[["a", "Punkt A"], ["m", "Mitte"], ["b", "Punkt B"]]} onPick={setFix} />
         </div>
-        <span className="text-[11px] leading-snug text-muted">A und B stehen auf dem Blatt an der Linie. Winkel: waagrecht 0°, senkrecht 90°.</span>
         <label className="flex items-center gap-2 text-xs text-muted">
           <input type="checkbox" data-testid="follow-connected" checked={follow} onChange={(ev) => setFollow(ev.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
           Angeschlossene Kanten mitziehen
         </label>
+        <span className="text-[11px] leading-snug text-muted">Orange: wandert beim Ändern. Grün gestrichelt: so wird es. Winkel: waagrecht 0°, senkrecht 90°.</span>
       </div>
     );
   }
@@ -2302,9 +2352,9 @@ function GeoFields({ e }: { e: Ent }) {
       update([{ ...e, r: v }]);
     };
     return (
-      <div className="mb-1.5 flex flex-wrap gap-2">
-        <GeoField label="Radius" value={e.r} onSet={setR} hl={hl} />
-        {e.t === "circle" && <GeoField label="Ø" value={e.r * 2} onSet={(v) => v > 0 && update([{ ...e, r: v / 2 }])} hl={hl} />}
+      <div className="mb-2 grid grid-cols-2 gap-2">
+        <GeoField label="Radius" value={e.r} onSet={setR} hl={hl} preview={(v) => (v > 0 ? { segs: [], circles: [{ c: e.c, r: v }] } : null)} />
+        {e.t === "circle" && <GeoField label="Ø" value={e.r * 2} onSet={(v) => v > 0 && update([{ ...e, r: v / 2 }])} hl={hl} preview={(v) => (v > 0 ? { segs: [], circles: [{ c: e.c, r: v / 2 }] } : null)} />}
       </div>
     );
   }
@@ -2315,20 +2365,20 @@ function GeoFields({ e }: { e: Ent }) {
       // Breite: Seite 1–2 wandert, Höhe: Seite 2–3 wandert
       const u = norm(sub(pts[1]!, pts[0]!));
       const v = norm(sub(pts[2]!, pts[1]!));
-      const setW = (w: number) => {
-        if (w <= 0) return;
+      const planW = (w: number): Ent[] | null => {
+        if (w <= 0) return null;
         const d = mul(u, w - ri.w);
-        update([{ ...e, pts: pts.map((p, i) => (i === 1 || i === 2 ? add(p, d) : p)) }]);
+        return [{ ...e, pts: pts.map((p, i) => (i === 1 || i === 2 ? add(p, d) : p)) }];
       };
-      const setH = (h: number) => {
-        if (h <= 0) return;
+      const planH = (h: number): Ent[] | null => {
+        if (h <= 0) return null;
         const d = mul(v, h - ri.h);
-        update([{ ...e, pts: pts.map((p, i) => (i === 2 || i === 3 ? add(p, d) : p)) }]);
+        return [{ ...e, pts: pts.map((p, i) => (i === 2 || i === 3 ? add(p, d) : p)) }];
       };
       return (
-        <div className="mb-1.5 flex flex-wrap gap-2">
-          <GeoField label="Breite" value={ri.w} onSet={setW} hl={() => ({ segs: [[pts[1]!, pts[2]!]], pts: [pts[1]!, pts[2]!] })} />
-          <GeoField label="Höhe" value={ri.h} onSet={setH} hl={() => ({ segs: [[pts[2]!, pts[3]!]], pts: [pts[2]!, pts[3]!] })} />
+        <div className="mb-2 grid grid-cols-2 gap-2">
+          <GeoField label="Breite" value={ri.w} onSet={(w) => { const pl = planW(w); if (pl) update(pl); }} hl={() => ({ segs: [[pts[1]!, pts[2]!]], pts: [pts[1]!, pts[2]!] })} preview={(w) => { const pl = planW(w); return pl && ghostOf(pl); }} />
+          <GeoField label="Höhe" value={ri.h} onSet={(h) => { const pl = planH(h); if (pl) update(pl); }} hl={() => ({ segs: [[pts[2]!, pts[3]!]], pts: [pts[2]!, pts[3]!] })} preview={(h) => { const pl = planH(h); return pl && ghostOf(pl); }} />
         </div>
       );
     }
@@ -2341,13 +2391,13 @@ function GeoFields({ e }: { e: Ent }) {
       <div className="mb-1.5 grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto">
         {segs.map(([i, j], k) => {
           const L = Math.hypot(pts[j]![0] - pts[i]![0], pts[j]![1] - pts[i]![1]);
-          const set = (l: number) => {
-            if (l <= 0 || L < 1e-9) return;
+          const plan = (l: number): Ent[] | null => {
+            if (l <= 0 || L < 1e-9) return null;
             const d = mul(norm(sub(pts[j]!, pts[i]!)), l - L);
             // Endpunkt der Seite und alle folgenden Punkte wandern mit
-            update([{ ...e, pts: pts.map((p, x) => (j === 0 ? x === 0 : x >= j) ? add(p, d) : p) }]);
+            return [{ ...e, pts: pts.map((p, x) => (j === 0 ? x === 0 : x >= j) ? add(p, d) : p) }];
           };
-          return <GeoField key={k} label={`${pointName(i)}–${pointName(j)}`} value={L} onSet={set} hl={() => ({ segs: [[pts[i]!, pts[j]!]], pts: [pts[j]!] })} />;
+          return <GeoField key={k} label={`${pointName(i)}–${pointName(j)}`} value={L} onSet={(l) => { const pl = plan(l); if (pl) update(pl); }} hl={() => ({ segs: [[pts[i]!, pts[j]!]], pts: [pts[j]!] })} preview={(l) => { const pl = plan(l); return pl && ghostOf(pl); }} />;
         })}
       </div>
     );
@@ -3001,9 +3051,9 @@ const CATS: [Cat, string, LucideIcon][] = [
 const CAT_FIRST: Partial<Record<Cat, ToolId>> = { auswahl: "select", zeichnen: "line", bemassen: "dim", aendern: "move", ansichten: "xline", werkstoff: "mat", verbinder: "fast" };
 const TOOL_CAT: Partial<Record<ToolId, Cat>> = {
   erase: "auswahl", piece: "auswahl", gap: "aendern", groove: "aendern", glue: "werkstoff", hw: "verbinder", detail: "ansichten",
-  line: "zeichnen", poly: "zeichnen", rect: "zeichnen", circle: "zeichnen", arc: "zeichnen", text: "zeichnen",
+  line: "zeichnen", poly: "zeichnen", rect: "zeichnen", circle: "zeichnen", arc: "zeichnen", offset: "zeichnen", text: "zeichnen",
   dim: "bemassen", dimd: "bemassen", dimr: "bemassen", dima: "bemassen", leader: "bemassen", measure: "bemassen", dimpart: "bemassen", dimrow: "bemassen",
-  move: "aendern", copy: "aendern", rotate: "aendern", mirror: "aendern", scale: "aendern", trim: "aendern", extend: "aendern", offset: "aendern", fillet: "aendern", chamfer: "aendern", array: "aendern",
+  move: "aendern", copy: "aendern", rotate: "aendern", mirror: "aendern", scale: "aendern", trim: "aendern", extend: "aendern", fillet: "aendern", chamfer: "aendern", array: "aendern",
   xline: "ansichten", cmark: "ansichten", sect: "ansichten", vlabel: "ansichten",
   mat: "werkstoff", hatch: "werkstoff", grain: "werkstoff", pos: "werkstoff", surf: "werkstoff",
   fast: "verbinder",
@@ -3322,6 +3372,7 @@ function ToolStrip({ cat, onBom, side }: { cat: Cat; onBom: () => void; side?: "
           <ToolBtn id="rect" icon={Square} label="Rechteck" />
           <ToolBtn id="circle" icon={Circle} label="Kreis" />
           <ToolBtn id="arc" icon={Spline} label="Bogen" />
+          <ToolBtn id="offset" icon={Columns2} label="Parallele" />
           <ToolBtn id="text" icon={Type} label="Text" />
           <Sep />
           <div className="flex shrink-0 flex-col items-center gap-0.5">
@@ -3357,7 +3408,6 @@ function ToolStrip({ cat, onBom, side }: { cat: Cat; onBom: () => void; side?: "
           <Sep />
           <ToolBtn id="trim" icon={Scissors} label="Trimmen" />
           <ToolBtn id="extend" icon={ArrowRightToLine} label="Verlängern" />
-          <ToolBtn id="offset" icon={Columns2} label="Parallele" />
           <ToolBtn id="fillet" icon={SquareRoundCorner} label="Abrunden" />
           <ToolBtn id="chamfer" icon={Combine} label="Fase" />
           <Sep />

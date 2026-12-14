@@ -216,7 +216,8 @@ const initialOpts = (): Opts => ({
   detailK: 5,
 });
 
-export type Highlight = { segs: [P, P][]; pts?: P[]; circles?: { c: P; r: number }[] };
+/** ghost: so sieht es nach dem Übernehmen aus (Vorschau beim Tippen), gestrichelt in Grün */
+export type Highlight = { segs: [P, P][]; pts?: P[]; circles?: { c: P; r: number }[]; ghost?: { segs: [P, P][]; circles?: { c: P; r: number }[]; pts?: P[] } };
 export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phase" | "sel" | "opts" | "chain" | "place" | "typed">;
 
 type Actions = {
@@ -1197,7 +1198,8 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
         if (sp) get().change(sp.add, sp.remove);
         else get().change([ne]);
       }
-      set({ pts: [p] });
+      // eine Linie je zwei Punkte: danach neuer Startpunkt, nicht weiter verbunden ziehen
+      set({ pts: s.pts.length ? [] : [p] });
       return;
     case "poly":
       if (s.pts.length >= 3 && dist(p, s.pts[0]!) < 1e-9) return get().finish(true);

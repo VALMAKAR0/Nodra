@@ -317,6 +317,21 @@ function preview(s: ToolState, cur: P): Ent[] {
   }
 }
 
+/** Linienzug durch die Punkte, mit den Mitten als Stützpunkten geglättet (fließender Strich wie beim Freihandstift) */
+function smoothPath(pts: number[]): string {
+  const n = pts.length / 2;
+  if (n < 2) return pts.length >= 2 ? `M${pts[0]} ${pts[1]}` : "";
+  const f = (v: number) => Math.round(v * 10) / 10;
+  let d = `M${f(pts[0]!)} ${f(pts[1]!)}`;
+  for (let i = 1; i < n - 1; i++) {
+    const x = pts[2 * i]!;
+    const y = pts[2 * i + 1]!;
+    d += `Q${f(x)} ${f(y)} ${f((x + pts[2 * i + 2]!) / 2)} ${f((y + pts[2 * i + 3]!) / 2)}`;
+  }
+  d += `L${f(pts[2 * n - 2]!)} ${f(pts[2 * n - 1]!)}`;
+  return d;
+}
+
 const HOVER_TOOLS = new Set(["trim", "erase", "extend", "cmark", "dimd", "dimr", "dima", "offset", "fillet", "chamfer", "select", "text"]);
 const hoverFilter = (tool: string, picks: number) => (e: Ent) => {
   switch (tool) {
@@ -708,8 +723,12 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
       if (p.mode === "tap" && p.moved) p.mode = "box";
       if (p.mode === "box") {
         if (useDraw.getState().beh.shape === "lasso") {
+          // wie Freihandzeichnen: alle Zwischenpunkte des Fingers/Stifts mitnehmen, dicht und fließend
           const pts = (p.lasso ??= [p.sx, p.sy]);
-          if (Math.hypot(sx - pts[pts.length - 2]!, sy - pts[pts.length - 1]!) > 3) pts.push(sx, sy);
+          const el = box.current?.getBoundingClientRect();
+          const evs = typeof e.nativeEvent.getCoalescedEvents === "function" ? e.nativeEvent.getCoalescedEvents() : [];
+          const list = evs.length && el ? evs.map((c) => [c.clientX - el.left, c.clientY - el.top] as const) : [[sx, sy] as const];
+          for (const [qx, qy] of list) if (Math.hypot(qx - pts[pts.length - 2]!, qy - pts[pts.length - 1]!) > 1.5) pts.push(qx, qy);
           setBoxSel({ x0: p.sx, y0: p.sy, x1: sx, y1: sy, lasso: pts.slice() });
         } else setBoxSel({ x0: p.sx, y0: p.sy, x1: sx, y1: sy });
         return;
@@ -939,6 +958,23 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
                 const pq = toPaper(xf, q);
                 return <circle key={"hp" + i} cx={pq[0]} cy={pq[1]} r={5 / view.z} fill="#f59e0b" stroke="#fff" strokeWidth={1.5 / view.z} />;
               })}
+              {st.hl.ghost && (
+                <g data-testid="ghost">
+                  {st.hl.ghost.segs.map(([a, b], i) => {
+                    const pa = toPaper(xf, a);
+                    const pb = toPaper(xf, b);
+                    return <line key={"gs" + i} x1={pa[0]} y1={pa[1]} x2={pb[0]} y2={pb[1]} stroke="#16a34a" strokeWidth={2.5 / view.z} strokeDasharray={`${6 / view.z} ${4 / view.z}`} strokeLinecap="round" />;
+                  })}
+                  {st.hl.ghost.circles?.map((c, i) => {
+                    const pc = toPaper(xf, c.c);
+                    return <circle key={"gc" + i} cx={pc[0]} cy={pc[1]} r={c.r * xf.s} fill="none" stroke="#16a34a" strokeWidth={2.5 / view.z} strokeDasharray={`${6 / view.z} ${4 / view.z}`} />;
+                  })}
+                  {st.hl.ghost.pts?.map((q, i) => {
+                    const pq = toPaper(xf, q);
+                    return <circle key={"gp" + i} cx={pq[0]} cy={pq[1]} r={5 / view.z} fill="#16a34a" stroke="#fff" strokeWidth={1.5 / view.z} />;
+                  })}
+                </g>
+              )}
             </g>
           )}
           {tool !== "select" &&
@@ -984,7 +1020,12 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
           );
         })()}
         {boxSel?.lasso && (
-          <polygon points={boxSel.lasso.join(" ")} fill={s0.beh.box === "inside" ? "rgba(124,58,237,.08)" : "rgba(22,163,74,.08)"} stroke={s0.beh.box === "inside" ? "#7c3aed" : "#16a34a"} strokeDasharray={s0.beh.box === "inside" ? undefined : "5 3"} data-testid="lasso" />
+          <g data-testid="lasso" pointerEvents="none">
+            {/* Fläche, die beim Loslassen ausgewählt wird */}
+            <path d={smoothPath(boxSel.lasso)} fill={s0.beh.box === "inside" ? "rgba(124,58,237,.10)" : "rgba(22,163,74,.10)"} stroke="none" />
+            {/* der Strich selbst wie ein Stift, ohne Rand zurück zum Anfang */}
+            <path d={smoothPath(boxSel.lasso)} fill="none" stroke={s0.beh.box === "inside" ? "#7c3aed" : "#16a34a"} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          </g>
         )}
         {boxSel && !boxSel.lasso && (
           <rect

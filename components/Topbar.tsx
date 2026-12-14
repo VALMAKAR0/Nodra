@@ -33,7 +33,7 @@ export function Topbar() {
       <button
         type="button"
         aria-label="Seitenleiste öffnen"
-        title="Seitenleiste öffnen (Strg B)"
+        title="Seitenleiste öffnen"
         onClick={() => (window.matchMedia("(min-width: 1024px)").matches ? setSidebarCollapsed(false) : setSidebarOpen(true))}
         className={iconBtn + (sidebarCollapsed ? "" : " lg:hidden")}
       >

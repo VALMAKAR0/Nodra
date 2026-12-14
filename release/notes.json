@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.8",
+    "date": "2026-12-14",
+    "notes": [
+      "Schreiben: Tab und Umschalt+Tab wirken nur auf die Zeile mit dem Cursor – auch wenn sie per Umschalt+Enter im selben Absatz oder Listenpunkt steht (sie wird dafür ein eigener Absatz/Punkt).",
+      "Schreiben: Strg+B macht nur noch fett und schaltet die Seitenleiste nicht mehr um.",
+      "Zeichnen: Die Linie zieht jetzt je zwei Punkte eine einzelne Linie, danach neuer Startpunkt – nicht mehr verbunden weiter.",
+      "Zeichnen: „Parallele“ steht jetzt in der Gruppe Zeichnen.",
+      "Zeichnen: Das Lasso läuft wie ein Freihandstift: fließender Strich mit allen Zwischenpunkten, die Fläche wird beim Loslassen ausgewählt.",
+      "Zeichnen: Eigenschaften-Feld rechts überarbeitet – breiter, übersichtliche Zahlenfelder, Kopfzeile mit Breite/Höhe der Auswahl, feste Aktionsleiste unten. Beim Tippen einer Länge, eines Winkels oder Maßes zeigt das Blatt sofort die Vorschau (grün gestrichelt) und den Unterschied (+/−), das Wandernde bleibt orange."
+    ]
+  },
+  {
     "version": "1.0.7",
     "date": "2026-12-14",
     "notes": [

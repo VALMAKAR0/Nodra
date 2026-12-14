@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.15.0",
+    "date": "2026-12-14",
+    "notes": [
+      "Reiter „Liste“ hat drei neue Ansichten: Material (Dichte, Gewicht, Plattenformat, Preis, Kosten je Werkstoff), Kanten (Meter Anleimer und ABS je Art) und Platten (Vorschlag, wie die Teile auf die Platten kommen, mit Skizze, Sägeschnitt und Rand einstellbar)",
+      "Alles lässt sich als PDF speichern, einzeln oder als ein Heft mit Stückliste, Zuschnitt, Material, Kanten und Plattenplänen",
+      "Die Plattenaufteilung ist ein Vorschlag im Streifenverfahren und beachtet die Faser; die Zeichnung bleibt unverändert"
+    ]
+  },
+  {
     "version": "0.14.2",
     "date": "2026-12-14",
     "notes": [

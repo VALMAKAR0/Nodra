@@ -142,6 +142,28 @@ export const tests = {
     const text = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
     assert.match(text, /Pos\.;Menge;Benennung;Werkstoff;Länge;Breite;Dicke;Faser;Kanten/);
   },
+  "Material, Kanten, Plattenaufteilung und PDF aus der Beispiel-Zeichnung": async (page, base) => {
+    await open(page, base);
+    await page.getByText("Beispiel: Korpus").first().click();
+    await page.locator("[data-cat=liste]:visible").first().waitFor();
+    await page.locator("[data-cat=liste]:visible").first().click();
+    const panel = page.locator("[data-testid=bom-panel]");
+    await panel.locator("[data-view=material]").click();
+    await page.locator("[data-testid=mat-view]").waitFor();
+    assert.ok((await page.locator("[data-testid=mat-card]").count()) >= 2);
+    assert.match(await page.locator("[data-testid=mat-total]").innerText(), /kg/);
+    await panel.locator("[data-view=kanten]").click();
+    await page.locator("[data-testid=edge-view]").waitFor();
+    await panel.locator("[data-view=platten]").click();
+    await page.locator("[data-testid=plates-view]").waitFor();
+    assert.ok((await page.locator("[data-testid=plan-card]").count()) >= 1);
+    assert.ok((await page.locator("[data-testid=plate-svg]").count()) >= 1);
+    assert.match(await page.locator("[data-testid=plan-sum]").first().innerText(), /%/);
+    const [dl] = await Promise.all([page.waitForEvent("download"), panel.getByTestId("list-pdf").first().click()]);
+    assert.match(dl.suggestedFilename(), /\.pdf$/);
+    const buf = await (await import("node:fs/promises")).readFile(await dl.path());
+    assert.equal(buf.subarray(0, 5).toString(), "%PDF-");
+  },
   "Mehrere Maßstäbe: anlegen, wechseln, entfernen": async (page, base) => {
     await newDrawing(page, base);
     const bb = await page.locator("[data-testid=draw-canvas]").boundingBox();

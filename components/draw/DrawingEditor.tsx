@@ -18,6 +18,9 @@ import {
 import { PanelLeft, PanelRight, PanelTop } from "lucide-react";
 import { Menu } from "@/components/ui/Menu";
 import { useBack } from "@/lib/back";
+import { EdgesView, MaterialView, PdfButton, PlatesView, sections as listSections, useCtx, type Ctx as ListCtx } from "@/components/draw/ListViews";
+import { faserText } from "@/lib/draw/lists";
+import type { PdfSection } from "@/lib/export/listPdf";
 import { Canvas } from "@/components/draw/Canvas";
 import { fastIcon } from "@/components/draw/fastIcons";
 import { NEEDS_SEL, nextPos, prompt, TOOL_FIELDS, useDraw, useDrawUi, type ToolId } from "@/components/draw/store";
@@ -2797,70 +2800,47 @@ function BomDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Reiter „Liste“: Stückliste und Zuschnittliste neben der Zeichnung */
+/** Reiter „Liste“: Stückliste, Zuschnitt, Material, Kanten und Plattenaufteilung neben der Zeichnung */
+type ListView = "liste" | "zuschnitt" | "material" | "kanten" | "platten";
 function BomPanel() {
   const ctl = useState<string[][]>(initialBomRows);
-  const [view, setView] = useState<"liste" | "zuschnitt">("liste");
+  const [view, setView] = useState<ListView>("liste");
+  const book = useDraw((s) => s.book)();
+  const ctx = useCtx(ctl[0], book);
+  const title = useDraw((s) => s.doc.sheet.fields.title) || "Zeichnung";
+  const tabs: [ListView, string][] = [["liste", "Stückliste"], ["zuschnitt", "Zuschnitt"], ["material", "Material"], ["kanten", "Kanten"], ["platten", "Platten"]];
+  const all = () => listSections(ctx, ["liste", "zuschnitt", "material", "kanten", "platten"]);
   return (
-    <aside data-testid="bom-panel" aria-label="Stückliste und Zuschnitt" className="scroll-thin w-[min(600px,60vw)] shrink-0 overflow-y-auto border-l border-line bg-surface p-3">
-      <div role="tablist" aria-label="Ansicht der Liste" className="mb-3 inline-flex rounded-full border border-line p-0.5 text-xs font-medium">
-        {(
-          [
-            ["liste", "Stückliste"],
-            ["zuschnitt", "Zuschnitt"],
-          ] as const
-        ).map(([k, t]) => (
-          <button key={k} type="button" role="tab" aria-selected={view === k} data-view={k} onClick={() => setView(k)} className={"rounded-full px-3 py-1.5 transition-colors " + (view === k ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}>
-            {t}
-          </button>
-        ))}
+    <aside data-testid="bom-panel" aria-label="Listen zur Zeichnung" className="scroll-thin w-[min(620px,62vw)] shrink-0 overflow-y-auto border-l border-line bg-surface p-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" aria-label="Ansicht der Liste" className="inline-flex flex-wrap rounded-full border border-line p-0.5 text-xs font-medium">
+          {tabs.map(([k, t]) => (
+            <button key={k} type="button" role="tab" aria-selected={view === k} data-view={k} onClick={() => setView(k)} className={"rounded-full px-3 py-1.5 transition-colors " + (view === k ? "bg-accent text-accent-contrast" : "text-muted hover:text-text")}>
+              {t}
+            </button>
+          ))}
+        </div>
+        <PdfButton title={title} secs={all} name={`${safeName(title)}-listen.pdf`} />
       </div>
-      {view === "liste" ? <BomEditor inline onClose={() => {}} ctl={ctl} /> : <CutList rows={ctl[0]} />}
+      {view === "liste" && <BomEditor inline onClose={() => {}} ctl={ctl} />}
+      {view === "zuschnitt" && <CutList ctx={ctx} pdf={() => listSections(ctx, ["zuschnitt"])} />}
+      {view === "material" && <MaterialView ctx={ctx} setDb={ctx.setDb} pdf={() => listSections(ctx, ["material"])} />}
+      {view === "kanten" && <EdgesView ctx={ctx} pdf={() => listSections(ctx, ["kanten"])} />}
+      {view === "platten" && <PlatesView ctx={ctx} setOpts={ctx.setOpts} pdf={() => listSections(ctx, ["platten"])} />}
     </aside>
   );
 }
 
-/** Maße „L × B × D“ in Zahlen, „–“ und Leeres werden zu NaN */
-const parseSize = (t: string): [number, number, number] => {
-  const p = t.split(/[×x]/i).map((x) => parseNum(x.replace("–", "").trim()) ?? NaN);
-  return [p[0] ?? NaN, p[1] ?? NaN, p[2] ?? NaN];
-};
-
-type CutRow = { pos: string; n: number; name: string; mat: string; l: number; b: number; d: number; faser: string; kante: string };
-
 /** Zuschnittliste: aus der Stückliste (Maße) und den verknüpften Schraffuren (Faser, Kanten), nach Werkstoff sortiert. Nur lesend. */
-function CutList({ rows }: { rows: string[][] }) {
-  const book = useDraw((s) => s.book)();
-  const hatchOf = new Map<string, HatchEnt>();
-  for (const sh of book.sheets)
-    for (const e of sh.ents)
-      if (e.t === "pos" && e.hid) {
-        const h = sh.ents.find((x) => x.id === e.hid);
-        if (h?.t === "hatch" && h.mat && !hatchOf.has(String(e.n))) hatchOf.set(String(e.n), h);
-      }
-  const cuts: CutRow[] = [];
-  const open: string[][] = [];
-  for (const r of rows) {
-    if (!r.slice(1).some((x) => x.trim())) continue;
-    const [l, b, d] = parseSize(r[4] ?? "");
-    const h = hatchOf.get((r[0] ?? "").trim());
-    const m = h?.mat;
-    const faser = m?.faser === "laengs" ? "längs" : m?.faser === "quer" ? "quer" : "";
-    const kante = m?.edge ? edgeLabel(m.edge) : "";
-    if (Number.isNaN(l) && Number.isNaN(b) && Number.isNaN(d)) {
-      open.push(r);
-      continue;
-    }
-    cuts.push({ pos: r[0] ?? "", n: Math.max(1, Math.round(parseNum(r[1] ?? "") ?? 1)), name: r[2] ?? "", mat: r[3] ?? "", l, b, d, faser, kante });
-  }
-  cuts.sort((a, b) => a.mat.localeCompare(b.mat, "de") || (b.l || 0) - (a.l || 0));
+function CutList({ ctx, pdf }: { ctx: ListCtx; pdf: () => PdfSection[] }) {
+  const { cuts, open } = ctx;
   const f = (x: number) => (Number.isNaN(x) ? "–" : fmtNum(x, 1));
   const area = new Map<string, number>();
   for (const c of cuts) if (!Number.isNaN(c.l) && !Number.isNaN(c.b)) area.set(c.mat, (area.get(c.mat) ?? 0) + (c.n * c.l * c.b) / 1e6);
   const csv = () => {
     const q = (x: string) => (/[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x);
     const head = ["Pos.", "Menge", "Benennung", "Werkstoff", "Länge", "Breite", "Dicke", "Faser", "Kanten"];
-    const lines = [head, ...cuts.map((c) => [c.pos, String(c.n), c.name, c.mat, f(c.l), f(c.b), f(c.d), c.faser, c.kante])].map((r) => r.map(q).join(";"));
+    const lines = [head, ...cuts.map((c) => [c.pos, String(c.n), c.name, c.mat, f(c.l), f(c.b), f(c.d), faserText(c.faser), c.kante])].map((r) => r.map(q).join(";"));
     download(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), `${safeName(useDraw.getState().doc.sheet.fields.title || "zuschnitt")}-zuschnitt.csv`);
   };
   return (
@@ -2891,7 +2871,7 @@ function CutList({ rows }: { rows: string[][] }) {
                   <td className="px-1.5 py-1.5 text-right font-mono text-xs">{f(c.l)}</td>
                   <td className="px-1.5 py-1.5 text-right font-mono text-xs">{f(c.b)}</td>
                   <td className="px-1.5 py-1.5 text-right font-mono text-xs">{f(c.d)}</td>
-                  <td className="px-1.5 py-1.5 text-xs">{c.faser}</td>
+                  <td className="px-1.5 py-1.5 text-xs">{faserText(c.faser)}</td>
                   <td className="px-1.5 py-1.5 text-xs">{c.kante}</td>
                 </tr>
               ))}
@@ -2911,10 +2891,11 @@ function CutList({ rows }: { rows: string[][] }) {
         </div>
       )}
       {open.length > 0 && <p className="mt-2 text-xs text-muted">{open.length} {open.length === 1 ? "Zeile" : "Zeilen"} ohne Maße (zum Beispiel Verbindungsmittel) {open.length === 1 ? "steht" : "stehen"} nicht in der Zuschnittliste.</p>}
-      <div className="mt-3">
+      <div className="mt-3 flex gap-2">
         <button type="button" data-testid="cut-csv" className={chipCls(false)} onClick={csv} disabled={!cuts.length}>
           CSV
         </button>
+        <PdfButton title="Zuschnittliste" secs={pdf} name="zuschnittliste.pdf" disabled={!cuts.length} />
       </div>
     </div>
   );

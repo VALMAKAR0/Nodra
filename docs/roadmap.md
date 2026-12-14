@@ -1,0 +1,92 @@
+# Nodra: Roadmap (Stand 14.12.2026)
+
+Die Reihenfolge ist ein Vorschlag und lässt sich verschieben. Die Anzeige in der App (Einstellungen → Über → Roadmap) kommt aus `lib/roadmap.ts`; wer hier etwas ändert, ändert dort mit. Die Ideensammlung mit allem Weiteren steht in [`ideen-spaeter.md`](ideen-spaeter.md) und ist kein Arbeitsplan; ihre alten Versionsnummern (V1.1 bis V3.0) gelten nicht mehr, maßgeblich ist diese Datei.
+
+Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unangetastet. Neues im Zeichner ist Zusatz oder nur lesend, und wenn etwas unsicher ist, wird gefragt. Die Leisten um die Zeichnung dürfen sich ändern.
+
+## V0.13 — Anpassung (fertig)
+- **Farbwelten und Akzente:** Elf Farbwelten, freie Akzentfarbe, Hintergrund, Glas, Rundungen.
+- **Bewegung:** Animationsstufen, gleitende Umschalter, ohne Wippen.
+- **Editor-Typografie:** Schriftart, Größe, Zeilenhöhe und Textbreite.
+- **Zeichnen: Bedienung (0.13.11):** Leistenposition oben, links oder rechts per Knopf, aufgeräumte Hinweisleiste mit Schrittanzeige, Blatt-Menü öffnet sauber nach oben.
+
+## V0.14 — Fundament (in Arbeit)
+- **Tests im Repository:** Die Prüfungen für Zeichnen, Maßstäbe, Farbwelten und Einstellungen laufen bei jedem Stand automatisch.
+- **Tablet-Test:** Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen.
+- **Schneller Start:** Schwere Teile wie KI und PDF erst laden, wenn man sie braucht.
+- **Was ist neu:** Nach einem Update zeigt Nodra die Neuerungen.
+- **Problem melden:** Fehlerprotokoll und Geräteinfo zum Kopieren.
+- **Vollständige Sicherung:** Seitenverlauf mit sichern, Erinnerung an die letzte Sicherung, Speicherübersicht.
+- **Absturz-Wiederherstellung:** Ungespeicherte Entwürfe kommen zurück.
+
+## V0.15 — Stückliste und Zuschnitt (geplant)
+- **Stückliste als Reiter:** Eigener Reiter neben den Zeichen-Menüs: Tabelle mit Position, Anzahl, Benennung, Werkstoff und Maßen, aus der Zeichnung gefüllt (nur lesend). Aufs Blatt legen bleibt möglich.
+- **Zuschnittliste:** Teile mit Länge, Breite, Dicke, Faserrichtung und Kanten, sortiert nach Werkstoff.
+- **Export:** PDF und CSV für Stückliste und Zuschnittliste.
+- **Werkstoff-Datenbank:** Dichte und Plattenmaße, daraus Gewicht und Kosten je Teil.
+- **Plattenverschnitt-Planer:** Teile auf Platten verteilen (zum Beispiel 2800 × 2070) und Reste zeigen.
+- **Kantenliste:** Anleimer und ABS je Teil, in Metern gesamt.
+
+## V0.16 — Berichtsheft und Tagesnotizen (geplant)
+- **Berichtsheft-Seite:** Jeder Tag hat einen Eintrag: Datum, Tätigkeit, Stunden, Ort (Betrieb, Schule, überbetrieblich).
+- **Wochenansicht und Abgabe:** Eine Woche besteht aus ihren Tagen und wird wöchentlich abgegeben. Status offen, fertig oder abgegeben; fehlende Tage sind markiert.
+- **Erinnerungen:** Hinweis am Ende des Tages und vor der Abgabe, wenn Einträge fehlen.
+- **Wochenbericht-Assistent:** Aus den Stichworten der Tage formuliert die KI einen Entwurf, du bestätigst.
+- **Export:** Wochenblatt als PDF in der Form fürs Berichtsheft.
+- **Tagesnotizen und Aufgaben:** Eine Tagesseite pro Tag, Aufgaben mit Fälligkeit, gesammelt auf der Startseite.
+
+## V0.17 — Tabellen (geplant)
+- **Schöneres Aussehen:** Kopfzeile, Zebra-Streifen, feine Linien, Rundungen und Abstände passend zur Farbwelt.
+- **Zellen gestalten:** Zellfarben, Ausrichtung, Spaltenbreite ziehen, Zeilen und Spalten verschieben.
+- **Zahlen und Formeln:** Zahlen rechtsbündig, Summe, Mittelwert, einfache Formeln.
+- **Sortieren und Filtern:** Nach Spalte sortieren, Zeilen ausblenden.
+- **Tabellen-Vorlagen:** Fertige Tabellen, etwa Zeitplan, Materialliste, Notenübersicht.
+- **Am Handy lesbar:** Breite Tabellen scrollen sauber, mit festgehaltener erster Spalte.
+
+## V0.18 — Handy (geplant)
+- **Handy-Ansicht:** Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt.
+- **Schnellnotiz:** Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb.
+- **Mitschreib-Ansicht:** Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen.
+- **Zeichnen gesperrt:** Auf dem Handy öffnet das Zeichnen nicht, stattdessen ein Hinweis. Zeichnungen lassen sich ansehen, Freihand bleibt möglich.
+- **Android-Verknüpfungen:** Langer Druck aufs Icon: Neue Notiz, Tagesnotiz. Teilen an Nodra aus anderen Apps.
+- **Foto und Sprache:** Foto oder Sprachnotiz direkt in die Seite.
+
+## V1.0 — Veröffentlichung (geplant)
+- **Feinschliff:** Alles aus V0.14 bis V0.18 rund machen, Tablet und Handy prüfen, als vollwertige Web-App und APK veröffentlichen.
+- **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.
+- **Zusammenbau:** Teile an Fugen zusammensetzen, auseinanderziehen (Explosion), Schnittebene durchs Möbel.
+- **Oberflächen:** Holzart und Beschichtung als Material, Licht und Schatten.
+- **Export:** Bild und 3D-Datei zum Teilen.
+
+## V1.2 — 3D-Bau (geplant)
+- **Korpus-Assistent:** Breite, Höhe, Tiefe und Plattenstärke eingeben: Zeichnung, 3D, Stückliste und Zuschnitt entstehen zusammen.
+- **Verbindungs-Assistent:** Zinken, Zapfen, Dübel und Schlitz aus Parametern erzeugen.
+- **Zeichnungs-Prüfer:** Hinweise auf fehlende Maße, Maßketten und leeres Schriftfeld, ohne etwas zu ändern.
+
+## V1.3 — Schule und Lernen (geplant)
+- **Lernkarten mit Wiederholplan:** Die KI-Karten kommen in sinnvollen Abständen wieder.
+- **Quiz und Prüfungs-Countdown:** Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin.
+- **Vorlagen:** Lernzettel, Projektplanung, Zeichnungsblatt.
+- **Notenrechner, Stundenplan, Glossar:** Kleine Werkzeuge für den Schulalltag.
+- **Text aus Fotos:** Tafel oder Skript fotografieren und als Text einfügen.
+
+## V1.4 — Stift und PDF (geplant)
+- **PDF annotieren:** Aufgabenblätter importieren und darauf schreiben und zeichnen.
+- **Handschrift in Text:** Handschrift in getippten Text umwandeln.
+- **Stift-Kürzel:** Doppeltipp wechselt Werkzeug oder Radierer.
+- **Zwei Seiten nebeneinander:** Zeichnung und Notiz im geteilten Bild.
+
+## V1.5 — Anpassen und Organisation (geplant)
+- **Eigene Kürzel:** Tasten und Stift-Aktionen frei belegen.
+- **Eigene Schrift und Farbwelt:** Schriftart per Datei, Farbwelt selbst bauen.
+- **Startseite mit Widgets:** Zuletzt benutzt, Favoriten, Aufgaben, Zeichnen-Schnellstart.
+- **Smart-Ordner:** Gespeicherte Suchen, Tag-Hierarchie, Wissens-Graph.
+- **Zeichnen: Zeitraffer und Wiedergabe:** Die Zeichnung Schritt für Schritt abspielen.
+
+## V1.6 — Sync und Sicherheit (geplant)
+- **Cloud-Sync:** Mehrere Geräte, Ende-zu-Ende-verschlüsselt, lokal bleibt die Grundlage.
+- **Auto-Backup:** Automatische Sicherung in einen Ordner oder in die Cloud.
+- **App-Sperre:** PIN oder Fingerabdruck, einzelne Seiten verschlüsseln.
+- **Teilen:** Seiten als Link teilen, später gemeinsam bearbeiten.
+
+V1.0 liegt bewusst nach V0.18: Dann sind Stückliste, Berichtsheft, Tabellen und die Handy-Ansicht da, die im Alltag am meisten bringen. 3D (V1.1, V1.2) kommt danach und braucht ein neues Paket (three.js, MIT, kostenlos).

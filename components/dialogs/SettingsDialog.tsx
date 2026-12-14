@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check, ChevronDown, Database, Download, Eye, EyeOff, Info, Keyboard, Loader2, Palette, Sparkles, Type, type LucideIcon } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
+import { roadmap } from "@/lib/roadmap";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { FONTS, LINES, SIZES, TYPO_DEFAULT, WIDTHS, loadTypo, saveTypo, type Typo } from "@/lib/typography";
 import { db } from "@/lib/db";
@@ -879,26 +880,42 @@ function UeberTab() {
       </div>
       <UpdateRow />
       <DemoRow />
-      <h3 className="mb-2 text-sm font-semibold">Roadmap</h3>
-      <p className="mb-3 text-xs text-muted">Alles, was noch ein Platzhalter ist, nach Version sortiert.</p>
+      <Head>Roadmap</Head>
+      <p className="mb-3 text-xs text-muted">Was fertig ist, woran gerade gearbeitet wird und was als Nächstes kommt.</p>
+      <div className="space-y-2" data-testid="roadmap">
+        {roadmap.map((r) => (
+          <details key={r.version} open={r.state === "jetzt"} className="s-card group !p-0">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm">
+              <span className={"inline-flex h-2 w-2 shrink-0 rounded-full " + (r.state === "fertig" ? "bg-accent" : r.state === "jetzt" ? "animate-pulse bg-accent" : "bg-line")} aria-hidden="true" />
+              <span className="font-mono text-xs text-muted">{r.version}</span>
+              <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
+              <span className="shrink-0 text-xs text-muted">{r.state === "fertig" ? "fertig" : r.state === "jetzt" ? "in Arbeit" : `${r.items.length} ${r.items.length === 1 ? "Punkt" : "Punkte"}`}</span>
+            </summary>
+            <ul className="space-y-2 border-t border-line px-4 py-3">
+              {r.items.map((it) => (
+                <li key={it.title} className="text-sm">
+                  <span className="font-medium">{it.title}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{it.text}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
+      <Head>Noch Platzhalter in der App</Head>
       <div className="space-y-2">
         {versionOrder.map((v) => {
           const list = entries.filter(([, f]) => f.version === v);
           if (list.length === 0) return null;
           return (
-            <details key={v} className="group rounded-lg border border-line">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-sm font-medium">
-                <span>{versionLabel(v)}</span>
-                <span className="text-xs text-muted">{list.length} {list.length === 1 ? "Funktion" : "Funktionen"}</span>
-              </summary>
-              <ul className="border-t border-line px-3.5 py-2 text-sm text-muted">
+            <div key={v} className="s-card">
+              <p className="text-xs text-muted">{versionLabel(v)}</p>
+              <ul className="mt-1 text-sm">
                 {list.map(([key, f]) => (
-                  <li key={key} className="py-1">
-                    <span className="text-text">{f.title}</span>
-                  </li>
+                  <li key={key} className="py-0.5">{f.title}</li>
                 ))}
               </ul>
-            </details>
+            </div>
           );
         })}
       </div>

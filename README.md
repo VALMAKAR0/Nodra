@@ -1,6 +1,6 @@
 # Nodra
 
-Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.13.10 (V0.2 bis V0.13 gebaut, dazu die Verbesserungen aus den Tests). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
+Notizen, Freihand und technisches Zeichnen in einem Workspace. Stand: 0.13.11 (V0.2 bis V0.13 gebaut, dazu die Verbesserungen aus den Tests). Seiten, Workspaces, Ordner, Favoriten, Papierkorb, Archiv, Tags mit Verwaltung, Verlinkung mit Rückverweisen, Volltextsuche, Updates in der App, der Texteditor (Formatierung, Listen, Tabellen, Links, Bilder mit Bearbeitung, Dateien, Formeln, Callouts, Toggles), das Block-System (Slash-Menü, Block-Griff), Freihand-Flächen und -Seiten, Mindmaps, Seitenverlauf, Offline-Anzeige, Export und Import, die KI (über die Claude-App, auf dem Gerät oder per API) und das technische Zeichnen (Zeichenblatt, Maßstab, Fang, Bemaßung, Schnitte, Schraffur, Verbinder an der Fuge, Layer, PDF 1:1) funktionieren und liegen lokal im Gerät. Alles andere ist noch Platzhalter und erklärt per Popup, was später dahinter steckt.
 
 ## Entwickeln
 
@@ -55,7 +55,7 @@ Name: **Nodra** (Arbeitstitel war „Knowledge Workspace"). Dateinamen und Proje
 
 Local-first. Web-first. Editor-first. Knowledge-first. Sync-ready. KI als Erweiterung, nicht als Fundament.
 
-**Stand:** 14.12.2026 (0.13.10). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Mit 0.12.1 bis 0.13.0 kamen die Verbesserungen aus den Tests mit Testern (sechs Pakete, siehe „Verbesserungen aus den Tests“) und von V0.13 Akzentfarbe, Oberfläche und Rundungen. V0.13 (Anpassung) ist mit 0.13.10 fertig. Der erste Prototyp wurde verworfen.
+**Stand:** 14.12.2026 (0.13.11). V0.1 bis V0.12 sind gebaut: Design-Shell, App Core, Editor Core, Block-System, Knowledge Core (V0.5, mit 0.11), Offline-Anzeige (V0.6), Suche und Organisation samt Seitenverlauf (V0.7), Freihand (V0.8), Mindmaps (V0.9), das technische Zeichnen (V0.10, vorgezogen), Export/Import (V0.11) und die KI (V0.12). Mit 0.12.1 bis 0.13.0 kamen die Verbesserungen aus den Tests mit Testern (sechs Pakete, siehe „Verbesserungen aus den Tests“) und von V0.13 Akzentfarbe, Oberfläche und Rundungen. V0.13 (Anpassung) ist mit 0.13.10 fertig. Der erste Prototyp wurde verworfen.
 
 **Priorität:** Nebenprojekt, kommt nach Gravo (früher FitCheck) und der Habits App. Die Reihenfolge von Habits und Workspace kann noch wechseln. Kein Zeitdruck.
 
@@ -692,7 +692,7 @@ Theme (Hell, Dunkel, System, Custom), frei wählbare Akzentfarbe mit Intensität
 
 Notes, Rich Editor, Blocks, Links, Backlinks, Tags, Suche, Offline, Yjs-Grundlage, Freihand, Mindmaps, Technisches Zeichnen, Import/Export, Claude, PWA, Customization. Eine vollwertige Web-App, bevor Mobile überhaupt angefasst wird.
 
-**Vor V1.0 (Plan vom 14.12.2026):** 1. Die Playwright-Tests (Zeichnen, Maßstäbe, Farbwelten, Einstellungen) ins Repo holen und in der CI laufen lassen. 2. Tablet-Test: Glas-Leistung, Stift, Touch-Bewegung, Homescreen-Icon. 3. Ladezeit prüfen (KI und PDF erst bei Gebrauch laden), „Was ist neu“ nach Updates, „Problem melden“. 4. Sicherung vollständiger machen (Seitenverlauf, Erinnerung an die letzte Sicherung). Danach die Werkstatt-Funktionen in dieser Reihenfolge: Stückliste, Vorlagen und Daily Notes, PDF annotieren. Alle Ideen stehen in [`docs/ideen-spaeter.md`](docs/ideen-spaeter.md).
+**Plan bis V1.0 und danach (14.12.2026):** V0.14 Fundament (Tests im Repo, Tablet-Test, schneller Start, vollständige Sicherung), V0.15 Stückliste und Zuschnitt (Stückliste als eigener Reiter), V0.16 Berichtsheft und Tagesnotizen (täglich eintragen, wöchentlich abgeben), V0.17 Tabellen, V0.18 Handy (Zeichnen dort gesperrt), dann V1.0. Danach V1.1/V1.2 3D, V1.3 Schule, V1.4 Stift und PDF, V1.5 Anpassen, V1.6 Sync und Sicherheit. Alles Weitere in [`docs/roadmap.md`](docs/roadmap.md), die Ideen dahinter in [`docs/ideen-spaeter.md`](docs/ideen-spaeter.md). In der App unter Einstellungen → Über.
 
 ---
 
@@ -702,7 +702,7 @@ Erst nach V1.0 entscheiden, ob React Native/Expo sich lohnt. Gemeinsamer Kern (D
 
 ### Danach: Ideensammlung
 
-Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture, OCR, Lernmodus, Automation, Graph, Collaboration, Cloud-Sync, Plugins, API, Claude-Berechtigungsmodell u. a.) steht in [`docs/ideen-spaeter.md`](docs/ideen-spaeter.md). Das ist eine Ideensammlung, kein Arbeitsplan.
+Alles nach V1.0 (Tasks, Daily Notes, Kalender, Templates, PDF-Workspace, Capture, OCR, Lernmodus, Automation, Graph, Collaboration, Cloud-Sync, Plugins, API, Claude-Berechtigungsmodell u. a.) steht in [`docs/ideen-spaeter.md`](docs/ideen-spaeter.md). Das ist eine Ideensammlung, kein Arbeitsplan; der Arbeitsplan mit Versionen steht in [`docs/roadmap.md`](docs/roadmap.md).
 
 ---
 
@@ -712,7 +712,7 @@ Gesammelt beim Durchsehen von 0.11.1. Leitregel: Jede Einzelheit soll einstellba
 
 **Offen:** nichts. Das Verleimen nach Norm ist in 0.12.4 gebaut (nach Markus' Bild und dem DIN-919-Plakat).
 
-**Als Nächstes:** V1.0 (Feinschliff und Veröffentlichung). Die Liste aus den Tests ist abgearbeitet (siehe unten).
+**Als Nächstes:** V0.14 Fundament, dann V0.15 bis V0.18 und V1.0 (siehe `docs/roadmap.md`). Die Liste aus den Tests ist abgearbeitet (siehe unten).
 
 ### Verbesserungen aus den Tests (12.12.2026, 0.12.1 bis 0.13.0)
 

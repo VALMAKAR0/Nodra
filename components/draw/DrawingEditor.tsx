@@ -15,6 +15,8 @@ import {
   Lock,
   LockOpen,
 } from "lucide-react";
+import { PanelLeft, PanelRight, PanelTop } from "lucide-react";
+import { Menu } from "@/components/ui/Menu";
 import { useBack } from "@/lib/back";
 import { Canvas } from "@/components/draw/Canvas";
 import { fastIcon } from "@/components/draw/fastIcons";
@@ -363,6 +365,25 @@ function useDock(): Dock {
     };
   }, []);
   return d;
+}
+
+/** Knopf in der Kopfzeile: Werkzeugleiste oben, links oder rechts festmachen (mehr Platz fürs Blatt) */
+function DockMenu({ className }: { className: string }) {
+  const d = useDock();
+  const Icon = d === "links" ? PanelLeft : d === "rechts" ? PanelRight : PanelTop;
+  return (
+    <Menu
+      label="Werkzeugleiste anheften"
+      width={210}
+      className={className}
+      trigger={<Icon size={18} data-testid="dock-icon" />}
+      items={[
+        { label: "Oben", icon: PanelTop, checked: d === "oben", onSelect: () => setDock("oben") },
+        { label: "Links", icon: PanelLeft, checked: d === "links", onSelect: () => setDock("links") },
+        { label: "Rechts", icon: PanelRight, checked: d === "rechts", onSelect: () => setDock("rechts") },
+      ]}
+    />
+  );
 }
 
 function DockPick() {
@@ -1547,7 +1568,7 @@ function NumField({ k, label, unit, def, onEnter, onType }: { k: string; label: 
         inputMode="decimal"
         enterKeyHint="done"
         defaultValue={def !== undefined ? fmtNum(def, 3) : ""}
-        className={inputCls + " w-20 text-right font-mono"}
+        className={inputCls + " !h-8 w-[4.5rem] text-right font-mono [@media(pointer:coarse)]:!h-10"}
         onInput={onType}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -1578,6 +1599,9 @@ function SurfOpts({ kind, text, onKind, onText }: { kind: "grund" | "abtrag" | "
     </div>
   );
 }
+
+/** Wie viele Antipp-Schritte ein Werkzeug hat (nur für die Schrittanzeige in der Hinweisleiste) */
+const STEPS: Partial<Record<ToolId, number>> = { line: 2, rect: 2, circle: 2, arc: 3, measure: 2, grain: 2, gap: 2, detail: 3 };
 
 function ContextBar() {
   const s = useDrawUi();
@@ -1611,7 +1635,14 @@ function ContextBar() {
     useDraw.getState().set({ typed: null });
   }, [fieldKey]);
   return (
-    <div ref={bar} data-testid="context-bar" className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-3 py-1">
+    <div ref={bar} data-testid="context-bar" className="ctx-bar flex min-h-10 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-surface px-3 py-1 [@media(pointer:coarse)]:min-h-12">
+      {STEPS[s.tool] && !pick && (
+        <span data-testid="step" aria-label={`Schritt ${Math.min(s.pts.length + 1, STEPS[s.tool]!)} von ${STEPS[s.tool]}`} className="inline-flex shrink-0 items-center gap-1" title={`Schritt ${Math.min(s.pts.length + 1, STEPS[s.tool]!)} von ${STEPS[s.tool]}`}>
+          {Array.from({ length: STEPS[s.tool]! }, (_, i) => (
+            <span key={i} className={"h-1.5 rounded-full transition-all " + (i === Math.min(s.pts.length, STEPS[s.tool]! - 1) ? "w-4 bg-accent" : i < s.pts.length ? "w-1.5 bg-accent/60" : "w-1.5 bg-line")} />
+          ))}
+        </span>
+      )}
       <span data-testid="prompt" className="min-w-0 text-sm font-medium text-text">
         {prompt(s)}
       </span>
@@ -1839,8 +1870,9 @@ function ContextBar() {
         </button>
       )}
       {(s.pts.length > 0 || s.picks.length > 0 || !!s.chain) && (
-        <button type="button" className={chipCls(false)} onClick={() => s.cancel()}>
+        <button type="button" className={chipCls(false) + " ml-auto"} onClick={() => s.cancel()}>
           Abbrechen
+          <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] font-normal text-muted [@media(pointer:fine)]:inline">Esc</kbd>
         </button>
       )}
     </div>
@@ -2365,7 +2397,7 @@ function ScaleChips() {
   const grp = sheets.map((x, i) => ({ x, i })).filter(({ x }) => rootOf(x) === rid);
   const scaleOf = (i: number): [number, number] => (i === active ? scale : sheets[i]!.sheet.scale);
   const item = "flex w-full rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface2 disabled:opacity-40 [@media(pointer:coarse)]:py-3 text-text";
-  const pos = menu ? { left: Math.min(menu.x, window.innerWidth - 210), top: menu.y - 6, transform: "translateY(-100%)" } : {};
+  const pos = menu ? { left: Math.min(menu.x, window.innerWidth - 210), bottom: window.innerHeight - menu.y + 6, maxHeight: Math.max(160, menu.y - 14) } : {};
   return (
     <div className="flex shrink-0 items-center gap-0.5" data-testid="scale-chips">
       {grp.map(({ x, i }) => (
@@ -2541,7 +2573,7 @@ function SheetTabs() {
       </button>
       {menu &&
         createPortal(
-          <div data-sheet-menu role="menu" className="pop fixed z-[95] w-48 rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow)]" style={{ left: Math.min(menu.x, window.innerWidth - 200), top: menu.y - 6, transform: "translateY(-100%)" }}>
+          <div data-sheet-menu role="menu" className="pop fixed z-[95] w-48 rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow)]" style={{ left: Math.min(menu.x, window.innerWidth - 200), bottom: window.innerHeight - menu.y + 6, maxHeight: Math.max(160, menu.y - 14) }}>
             {(
               [
                 ["Umbenennen", () => setRename(menu.i)],
@@ -3473,6 +3505,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
             </button>
           </>
         )}
+        <DockMenu className={ghost} />
         <button type="button" data-testid="fullscreen" aria-label={full ? "Vollbild beenden" : "Vollbild"} title={full ? "Vollbild beenden" : "Vollbild: nur Zeichnung und Werkzeuge"} className={full ? on : ghost} onClick={toggleFull}>
           {full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
         </button>

@@ -1,0 +1,167 @@
+/**
+ * Roadmap für die Anzeige in der App (Einstellungen → Über).
+ * Ausführlicher steht der Plan in docs/roadmap.md. Wer etwas ändert, ändert beides.
+ */
+export type RoadmapItem = { title: string; text: string };
+export type RoadmapStep = {
+  version: string;
+  name: string;
+  /** fertig = ausgeliefert, jetzt = in Arbeit, geplant = noch offen */
+  state: "fertig" | "jetzt" | "geplant";
+  items: RoadmapItem[];
+};
+
+const i = (title: string, text: string): RoadmapItem => ({ title, text });
+
+export const roadmap: RoadmapStep[] = [
+  {
+    version: "V0.13",
+    name: "Anpassung",
+    state: "fertig",
+    items: [
+      i("Farbwelten und Akzente", "Elf Farbwelten, freie Akzentfarbe, Hintergrund, Glas, Rundungen."),
+      i("Bewegung", "Animationsstufen, gleitende Umschalter, ohne Wippen."),
+      i("Editor-Typografie", "Schriftart, Größe, Zeilenhöhe und Textbreite."),
+      i("Zeichnen: Bedienung (0.13.11)", "Leistenposition oben, links oder rechts per Knopf, aufgeräumte Hinweisleiste mit Schrittanzeige, Blatt-Menü öffnet sauber nach oben."),
+    ],
+  },
+  {
+    version: "V0.14",
+    name: "Fundament",
+    state: "jetzt",
+    items: [
+      i("Tests im Repository", "Die Prüfungen für Zeichnen, Maßstäbe, Farbwelten und Einstellungen laufen bei jedem Stand automatisch."),
+      i("Tablet-Test", "Glas-Leistung, Stift und Touch auf dem echten Gerät prüfen."),
+      i("Schneller Start", "Schwere Teile wie KI und PDF erst laden, wenn man sie braucht."),
+      i("Was ist neu", "Nach einem Update zeigt Nodra die Neuerungen."),
+      i("Problem melden", "Fehlerprotokoll und Geräteinfo zum Kopieren."),
+      i("Vollständige Sicherung", "Seitenverlauf mit sichern, Erinnerung an die letzte Sicherung, Speicherübersicht."),
+      i("Absturz-Wiederherstellung", "Ungespeicherte Entwürfe kommen zurück."),
+    ],
+  },
+  {
+    version: "V0.15",
+    name: "Stückliste und Zuschnitt",
+    state: "geplant",
+    items: [
+      i("Stückliste als Reiter", "Eigener Reiter neben den Zeichen-Menüs: Tabelle mit Position, Anzahl, Benennung, Werkstoff und Maßen, aus der Zeichnung gefüllt (nur lesend). Aufs Blatt legen bleibt möglich."),
+      i("Zuschnittliste", "Teile mit Länge, Breite, Dicke, Faserrichtung und Kanten, sortiert nach Werkstoff."),
+      i("Export", "PDF und CSV für Stückliste und Zuschnittliste."),
+      i("Werkstoff-Datenbank", "Dichte und Plattenmaße, daraus Gewicht und Kosten je Teil."),
+      i("Plattenverschnitt-Planer", "Teile auf Platten verteilen (zum Beispiel 2800 × 2070) und Reste zeigen."),
+      i("Kantenliste", "Anleimer und ABS je Teil, in Metern gesamt."),
+    ],
+  },
+  {
+    version: "V0.16",
+    name: "Berichtsheft und Tagesnotizen",
+    state: "geplant",
+    items: [
+      i("Berichtsheft-Seite", "Jeder Tag hat einen Eintrag: Datum, Tätigkeit, Stunden, Ort (Betrieb, Schule, überbetrieblich)."),
+      i("Wochenansicht und Abgabe", "Eine Woche besteht aus ihren Tagen und wird wöchentlich abgegeben. Status offen, fertig oder abgegeben; fehlende Tage sind markiert."),
+      i("Erinnerungen", "Hinweis am Ende des Tages und vor der Abgabe, wenn Einträge fehlen."),
+      i("Wochenbericht-Assistent", "Aus den Stichworten der Tage formuliert die KI einen Entwurf, du bestätigst."),
+      i("Export", "Wochenblatt als PDF in der Form fürs Berichtsheft."),
+      i("Tagesnotizen und Aufgaben", "Eine Tagesseite pro Tag, Aufgaben mit Fälligkeit, gesammelt auf der Startseite."),
+    ],
+  },
+  {
+    version: "V0.17",
+    name: "Tabellen",
+    state: "geplant",
+    items: [
+      i("Schöneres Aussehen", "Kopfzeile, Zebra-Streifen, feine Linien, Rundungen und Abstände passend zur Farbwelt."),
+      i("Zellen gestalten", "Zellfarben, Ausrichtung, Spaltenbreite ziehen, Zeilen und Spalten verschieben."),
+      i("Zahlen und Formeln", "Zahlen rechtsbündig, Summe, Mittelwert, einfache Formeln."),
+      i("Sortieren und Filtern", "Nach Spalte sortieren, Zeilen ausblenden."),
+      i("Tabellen-Vorlagen", "Fertige Tabellen, etwa Zeitplan, Materialliste, Notenübersicht."),
+      i("Am Handy lesbar", "Breite Tabellen scrollen sauber, mit festgehaltener erster Spalte."),
+    ],
+  },
+  {
+    version: "V0.18",
+    name: "Handy",
+    state: "geplant",
+    items: [
+      i("Handy-Ansicht", "Untere Leiste, größere Ziele, Daumen-Bedienung; Seiten und Notizen stehen im Mittelpunkt."),
+      i("Schnellnotiz", "Ein Knopf öffnet sofort die Tagesnotiz, zum Mitschreiben in Schule und Betrieb."),
+      i("Mitschreib-Ansicht", "Ruhiger Fokus-Modus mit großer Schrift, schnelle Überschriften und Listen."),
+      i("Zeichnen gesperrt", "Auf dem Handy öffnet das Zeichnen nicht, stattdessen ein Hinweis. Zeichnungen lassen sich ansehen, Freihand bleibt möglich."),
+      i("Android-Verknüpfungen", "Langer Druck aufs Icon: Neue Notiz, Tagesnotiz. Teilen an Nodra aus anderen Apps."),
+      i("Foto und Sprache", "Foto oder Sprachnotiz direkt in die Seite."),
+    ],
+  },
+  {
+    version: "V1.0",
+    name: "Veröffentlichung",
+    state: "geplant",
+    items: [i("Feinschliff", "Alles aus V0.14 bis V0.18 rund machen, Tablet und Handy prüfen, als vollwertige Web-App und APK veröffentlichen.")],
+  },
+  {
+    version: "V1.1",
+    name: "3D-Umgebung",
+    state: "geplant",
+    items: [
+      i("3D-Ansicht", "Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben."),
+      i("Zusammenbau", "Teile an Fugen zusammensetzen, auseinanderziehen (Explosion), Schnittebene durchs Möbel."),
+      i("Oberflächen", "Holzart und Beschichtung als Material, Licht und Schatten."),
+      i("Export", "Bild und 3D-Datei zum Teilen."),
+    ],
+  },
+  {
+    version: "V1.2",
+    name: "3D-Bau",
+    state: "geplant",
+    items: [
+      i("Korpus-Assistent", "Breite, Höhe, Tiefe und Plattenstärke eingeben: Zeichnung, 3D, Stückliste und Zuschnitt entstehen zusammen."),
+      i("Verbindungs-Assistent", "Zinken, Zapfen, Dübel und Schlitz aus Parametern erzeugen."),
+      i("Zeichnungs-Prüfer", "Hinweise auf fehlende Maße, Maßketten und leeres Schriftfeld, ohne etwas zu ändern."),
+    ],
+  },
+  {
+    version: "V1.3",
+    name: "Schule und Lernen",
+    state: "geplant",
+    items: [
+      i("Lernkarten mit Wiederholplan", "Die KI-Karten kommen in sinnvollen Abständen wieder."),
+      i("Quiz und Prüfungs-Countdown", "Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin."),
+      i("Vorlagen", "Lernzettel, Projektplanung, Zeichnungsblatt."),
+      i("Notenrechner, Stundenplan, Glossar", "Kleine Werkzeuge für den Schulalltag."),
+      i("Text aus Fotos", "Tafel oder Skript fotografieren und als Text einfügen."),
+    ],
+  },
+  {
+    version: "V1.4",
+    name: "Stift und PDF",
+    state: "geplant",
+    items: [
+      i("PDF annotieren", "Aufgabenblätter importieren und darauf schreiben und zeichnen."),
+      i("Handschrift in Text", "Handschrift in getippten Text umwandeln."),
+      i("Stift-Kürzel", "Doppeltipp wechselt Werkzeug oder Radierer."),
+      i("Zwei Seiten nebeneinander", "Zeichnung und Notiz im geteilten Bild."),
+    ],
+  },
+  {
+    version: "V1.5",
+    name: "Anpassen und Organisation",
+    state: "geplant",
+    items: [
+      i("Eigene Kürzel", "Tasten und Stift-Aktionen frei belegen."),
+      i("Eigene Schrift und Farbwelt", "Schriftart per Datei, Farbwelt selbst bauen."),
+      i("Startseite mit Widgets", "Zuletzt benutzt, Favoriten, Aufgaben, Zeichnen-Schnellstart."),
+      i("Smart-Ordner", "Gespeicherte Suchen, Tag-Hierarchie, Wissens-Graph."),
+      i("Zeichnen: Zeitraffer und Wiedergabe", "Die Zeichnung Schritt für Schritt abspielen."),
+    ],
+  },
+  {
+    version: "V1.6",
+    name: "Sync und Sicherheit",
+    state: "geplant",
+    items: [
+      i("Cloud-Sync", "Mehrere Geräte, Ende-zu-Ende-verschlüsselt, lokal bleibt die Grundlage."),
+      i("Auto-Backup", "Automatische Sicherung in einen Ordner oder in die Cloud."),
+      i("App-Sperre", "PIN oder Fingerabdruck, einzelne Seiten verschlüsseln."),
+      i("Teilen", "Seiten als Link teilen, später gemeinsam bearbeiten."),
+    ],
+  },
+];

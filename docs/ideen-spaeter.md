@@ -9,15 +9,15 @@ Leitgedanke: Features sollten kombinierbar sein, nicht nur nebeneinander existie
 
 ---
 
+> Der Arbeitsplan mit Versionen steht in [`roadmap.md`](roadmap.md). Diese Datei ist die Ideensammlung dahinter. Gestrichen: Bauteil-Bibliothek, Foto vermessen, Foto als Hintergrund, Kachel-Druck. Neu: 3D-Umgebung, Berichtsheft mit täglichen Einträgen und wöchentlicher Abgabe, schönere Tabellen, Handy-Ansicht (Zeichnen dort gesperrt).
+
 ## Nodra für die Werkstatt (Ideen vom 14.12.2026, Markus' Richtung bestätigt)
 Reihenfolge-Vorschlag: Stückliste → Vorlagen und Daily Notes → PDF annotieren → Rest. Cloud-Sync als eigenes großes Paket, wenn die App im Alltag trägt. Alles, was ins Zeichnen greift, nur lesend und erst nach Rückfrage (Zeichnen-Logik, DIN und Optik bleiben unangetastet).
 
 **Zeichnen und Werkstatt**
 - Stückliste und Zuschnittliste automatisch aus der Zeichnung (Teil, Maße, Werkstoff, Anzahl), Export PDF/CSV.
 - Materialoptimierung: Plattenverschnitt-Planer (zum Beispiel 2800 × 2070), Teile auf Platten verteilen.
-- Eigene Bauteil-Bibliothek: Verbindungen, Beschläge, Standardteile selbst speichern und per Tipp einfügen.
 - Maßtoleranzen und Passungen an Maßen.
-- Foto als Hintergrund unter der Zeichnung (Nachzeichnen, Abgleichen).
 - Zeichenblatt-Vorlagen mit vorbelegtem Schriftfeld (Name, Klasse/Firma), dazu Projekt-Ordner (Zeichnung, Liste, Fotos, Notizen gebündelt).
 - Werkstoff-Datenbank (Dichte, Plattenmaße): Gewicht und Kosten je Teil, Holzliste.
 - Rechner in der App: Zuschnitt, Winkel, Verschnitt, m² und m³, Umrechnungen.
@@ -67,7 +67,6 @@ Reihenfolge-Vorschlag: Stückliste → Vorlagen und Daily Notes → PDF annotier
 - Zeichnungs-Prüfer: zeigt Hinweise, aber ändert nichts. Fehlt ein Maß? Ist das Schriftfeld leer? Stimmt die Maßkette (Summe der Teilmaße gleich Gesamtmaß)? Gibt es Widersprüche? Gut für die Berufsschule.
 - Verbindungs-Assistent: Zinken, Zapfen, Dübel, Schlitz und Zapfen aus Parametern erzeugen, danach normal bearbeitbar.
 - Parametrischer Korpus: Breite, Höhe, Tiefe, Plattenstärke eingeben, daraus Zeichnung, Stückliste und Zuschnitt.
-- Foto vermessen: Strecke bekannter Länge auf einem Foto markieren, danach Maße im Foto abgreifen (Raum, Werkstück, Einbausituation).
 - Zeitraffer: die Zeichnung Schritt für Schritt abspielen, für Präsentationen und zum Lernen.
 - DXF-Import, nicht nur Export; Kantenliste für Anleimer und ABS.
 

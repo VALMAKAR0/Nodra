@@ -1,9 +1,18 @@
 {
-  "version": "1.0.13",
-  "build": 63,
+  "version": "1.0.14",
+  "build": 64,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.13/nodra-1.0.13.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.14/nodra-1.0.14.apk",
   "history": [
+    {
+      "version": "1.0.14",
+      "date": "2026-12-14",
+      "notes": [
+        "Ausfüllen: Mehr Stiftarten – Kugelschreiber, Pinsel (druckempfindlich, läuft spitz aus), Kalligrafie (flache Feder), Bleistift und Kreide (körnig).",
+        "Ausfüllen: Der Druck des Stifts wirkt nur noch beim Pinsel. Der Kugelschreiber bleibt gleichmäßig dick, damit der Strich nicht dick beginnt und sich danach verändert; der Druckstoß beim Aufsetzen wird auch beim Pinsel ignoriert. Strichlinien bleiben beim freien Zeichnen gestrichelt.",
+        "Ausfüllen: Die Schriftauswahl beim Text ist eine aufklappbare Liste mit Vorschau jeder Schrift statt der einfachen Auswahl."
+      ]
+    },
     {
       "version": "1.0.13",
       "date": "2026-12-14",
@@ -137,14 +146,6 @@
         "Ende-zu-Ende verschlüsselt: Alles wird auf dem Gerät mit deiner Passphrase verschlüsselt, bevor es den Server erreicht. Der Server sieht nur Art, Kennung und Zeitpunkt, nie Titel, Text oder Bilder. Ohne Passphrase und ohne Wiederherstellungsschlüssel sind die Daten in der Cloud nicht lesbar – bewahre den Schlüssel gut auf",
         "Texte aus zwei Geräten werden Zeile für Zeile zusammengeführt, nichts geht verloren. Bei allem anderen gewinnt die neuere Änderung. Eine Wolke in der Kopfleiste zeigt den Stand (Abgleich läuft, offline, Fehler) und tippt zum Abgleichen",
         "Offline bleibt alles wie bisher: Lokal ist immer die Grundlage, der Abgleich holt auf, sobald du wieder Netz hast. Auf Wunsch lassen sich alle Daten in der Cloud löschen oder ein Gerät abmelden. Seitenverlauf und Einstellungen bleiben auf dem jeweiligen Gerät"
-      ]
-    },
-    {
-      "version": "0.18.2",
-      "date": "2026-12-14",
-      "notes": [
-        "Neuer Bereich „Notizen“ (Seitenleiste, am Handy in der unteren Leiste statt „Suche“, die oben in der Leiste bleibt): Oben die Kurznotizen aus deinen Tagesnotizen (zuletzt 14 Tage, neueste zuerst, Antippen öffnet den Tag), darunter deine Notizseiten (ohne die Tagesseiten, zuletzt geänderte zuerst) und unten das Berichtsheft mit dem Hinweis, ob heute schon etwas drinsteht. Fehlt das Berichtsheft noch, legst du es dort mit einem Knopf an",
-        "„Kurz notieren“ und „Neue Notiz“ stehen oben im Bereich. Auch in der Befehlssuche als „Notizen“ zu finden"
       ]
     }
   ]

@@ -1,4 +1,4 @@
-import { Extension, InputRule, Node, mergeAttributes, type Editor } from "@tiptap/core";
+import { Extension, InputRule, Node, mergeAttributes, textInputRule, type Editor } from "@tiptap/core";
 import { OrderedList } from "@tiptap/extension-list";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -282,6 +282,20 @@ export function setFind(ed: Editor, q: string, cur?: number) {
   }
   return st;
 }
+
+// ——— Pfeile: -> wird →, <- wird ←, <-> wird ↔, => wird ⇒ (Rücktaste macht es wieder rückgängig) ———
+
+export const Arrows = Extension.create({
+  name: "arrows",
+  addInputRules() {
+    return [
+      textInputRule({ find: /-{1,2}>$/, replace: "→" }),
+      textInputRule({ find: /<-$/, replace: "←" }),
+      textInputRule({ find: /←>$/, replace: "↔" }),
+      textInputRule({ find: /=>$/, replace: "⇒" }),
+    ];
+  },
+});
 
 // ——— Kürzel im Text: /b Fett /b, /i, /u, /s, /m (markiert), /c (Code) ———
 

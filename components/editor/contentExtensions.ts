@@ -10,7 +10,7 @@ import { DrawingNode } from "@/components/editor/drawingNode";
 import { FreehandNode } from "@/components/editor/freehandNode";
 import { MindmapNode } from "@/components/editor/mindmapNode";
 import { Hashtags, PageLink } from "@/components/editor/links";
-import { Indent, SizedRule, StyledOrderedList, TocNode } from "@/components/editor/textExtras";
+import { Arrows, Indent, SizedRule, StyledOrderedList, TocNode } from "@/components/editor/textExtras";
 
 /** Alle Knoten und Formate des Seiteninhalts. Gleiches Schema für Editor und Import. */
 export const contentExtensions = () => [
@@ -45,4 +45,5 @@ export const contentExtensions = () => [
   SizedRule,
   TocNode,
   Indent,
+  Arrows,
 ];

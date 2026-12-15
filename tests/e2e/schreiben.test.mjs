@@ -9,6 +9,21 @@ export const tests = {
     await page.mouse.click(300, 300);
     await page.waitForFunction(() => document.getElementById("nodra-splash").classList.contains("is-done"), null, { timeout: 2000 });
   },
+  "Docs: -> wird ein Pfeil, <- und => auch, Rücktaste nimmt es zurück": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Pfeile");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(120);
+    await page.keyboard.type("a -> b <- c => d <-> e");
+    const txt = await page.locator(".ProseMirror").first().innerText();
+    assert.match(txt, /a → b ← c ⇒ d ↔ e/, txt);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("q ->");
+    await page.keyboard.press("Backspace");
+    assert.match(await page.locator(".ProseMirror").first().innerText(), /q ->/, "Rücktaste macht den Pfeil rückgängig");
+  },
   "Titel: Enter springt in den Text, die App bleibt beim Tippen an ihrem Platz": async (page, base) => {
     await open(page, base);
     await page.getByRole("button", { name: "Neue Seite" }).first().click();

@@ -568,6 +568,29 @@ export const tests = {
     assert.equal(await svgCount(page, "text"), 2, "Text bleibt erhalten");
   },
 
+  "Ausfüllen: Cursor im Textfeld ist sichtbar und folgt, -> wird zum Pfeil": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    await page.locator("[data-ann-tool=text]").click();
+    await page.mouse.click(sb.x + sb.width * 0.2, sb.y + sb.height * 0.3);
+    await page.keyboard.type("Routine -> Zeit");
+    assert.equal(await page.getByTestId("ann-text").inputValue(), "Routine → Zeit", "-> wird zum Pfeil");
+    const c1 = await page.getByTestId("ann-caret").boundingBox();
+    const ta = await page.getByTestId("ann-text").boundingBox();
+    assert.ok(c1 && c1.x > ta.x + ta.width * 0.5, "Cursor steht am Textende");
+    await page.keyboard.press("Home");
+    await page.waitForTimeout(100);
+    const c2 = await page.getByTestId("ann-caret").boundingBox();
+    assert.ok(c2.x < c1.x - 40, "Cursor wandert mit (Pos-1)");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(100);
+    const c3 = await page.getByTestId("ann-caret").boundingBox();
+    assert.ok(c3.y > c1.y + 5, "Cursor in zweiter Zeile");
+  },
+
   "Ausfüllen: Nur Stift lässt sich umschalten": async (page, base) => {
     await page.setViewportSize({ width: 1180, height: 820 });
     await open(page, base);

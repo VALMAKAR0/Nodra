@@ -673,3 +673,8 @@ main [aria-busy="true"] { background: linear-gradient(100deg, transparent 30%, c
 .nd-box[data-on="true"] { background: var(--accent); border-color: var(--accent); }
 .nd-box[data-on="true"] > svg { opacity: 1; }
 @media (pointer: coarse) { .nd-box { width: 1.3rem; height: 1.3rem; } }
+
+/* Cursor im Textfeld beim Ausfüllen: gut sichtbar blinkend */
+.ann-caret { animation: ann-blink 1.05s steps(1, end) infinite; }
+@keyframes ann-blink { 0%, 58% { opacity: 1; } 59%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ann-caret { animation: none; } }

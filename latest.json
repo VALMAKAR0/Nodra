@@ -1,9 +1,17 @@
 {
-  "version": "1.0.14",
-  "build": 64,
+  "version": "1.0.15",
+  "build": 65,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.14/nodra-1.0.14.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.15/nodra-1.0.15.apk",
   "history": [
+    {
+      "version": "1.0.15",
+      "date": "2026-12-14",
+      "notes": [
+        "Bilder: Halten auf ein Bild (oder Rechtsklick) öffnet ein Menü mit „Bild kopieren“ (mit Drehung und Zuschnitt, ohne das Ausgefüllte), „Kopieren mit Ausgefülltem“, „Ausschneiden“ und „Bild darunter einfügen“.",
+        "Bilder: Wird ein Bild mit Ausgefülltem kopiert, ausgeschnitten und eingefügt, bleibt das Ausgefüllte bearbeitbar – Striche und Texte lassen sich weiter verschieben, radieren und ändern, sie sind nicht ins Bild eingerechnet. Das gilt auch für Strg+C, Strg+X und Strg+V auf einem gewählten Bild. In anderen Apps landet das Bild als normales Bild (bei „mit Ausgefülltem“ eingerechnet)."
+      ]
+    },
     {
       "version": "1.0.14",
       "date": "2026-12-14",
@@ -136,16 +144,6 @@
         "Deutlicher Hinweis, im Spam-Ordner nachzuschauen, wenn der Code nicht kommt. „Code noch mal schicken“ gibt es nach 30 Sekunden",
         "Beim Festlegen der Passphrase siehst du sofort, ob sie lang genug ist, wie stark sie ist und ob beide Eingaben gleich sind. Der Knopf geht erst bei passender Eingabe",
         "Der Abgleich zeigt einen Fortschrittsbalken mit Text („Sendet verschlüsselt an den Server“, „Holt Änderungen vom Server“) und Zähler, auch beim ersten Abgleich nach dem Einrichten"
-      ]
-    },
-    {
-      "version": "1.0.0",
-      "date": "2026-12-14",
-      "notes": [
-        "Nodra 1.0: Sync zwischen deinen Geräten. Unter Einstellungen → Daten & Sync meldest du dich mit deiner E-Mail-Adresse an (du bekommst einen Code per Mail), legst eine Passphrase fest und bekommst einen Wiederherstellungsschlüssel. Danach laufen Seiten, Ordner, Workspaces, Zeichnungen, Anhänge und das Berichtsheft zwischen Handy, Tablet und Browser zusammen",
-        "Ende-zu-Ende verschlüsselt: Alles wird auf dem Gerät mit deiner Passphrase verschlüsselt, bevor es den Server erreicht. Der Server sieht nur Art, Kennung und Zeitpunkt, nie Titel, Text oder Bilder. Ohne Passphrase und ohne Wiederherstellungsschlüssel sind die Daten in der Cloud nicht lesbar – bewahre den Schlüssel gut auf",
-        "Texte aus zwei Geräten werden Zeile für Zeile zusammengeführt, nichts geht verloren. Bei allem anderen gewinnt die neuere Änderung. Eine Wolke in der Kopfleiste zeigt den Stand (Abgleich läuft, offline, Fehler) und tippt zum Abgleichen",
-        "Offline bleibt alles wie bisher: Lokal ist immer die Grundlage, der Abgleich holt auf, sobald du wieder Netz hast. Auf Wunsch lassen sich alle Daten in der Cloud löschen oder ein Gerät abmelden. Seitenverlauf und Einstellungen bleiben auf dem jeweiligen Gerät"
       ]
     }
   ]

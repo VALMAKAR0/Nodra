@@ -67,6 +67,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Zeichner: Lupe mit Fangpunkten (erledigt, 1.0.10):** Enden, Mitten und Kreismitten in der Lupe, Zahlenanzeige mit fester Breite.
 - **Notizen und Berichtsheft getrennt (erledigt, 1.0.11):** Beides nur auf der Seite Notizen, nicht unter den normalen Seiten in Seitenleiste und Bibliothek.
 - **Ausfüllen überarbeitet (erledigt, 1.0.12):** Radierer, Marker, Halten macht gerade, Kurven für Linie und Pfeil, Haken und Kreuz neu, Drehen ohne Auswählen, Textstil mit feinem Zeilenabstand und Hilfslinie, Nur-Stift-Schalter.
+- **Ausfüllen: Feinschliff (erledigt, 1.0.13):** Weicherer Radierer in sechs Größen, echte Kurven mit mehreren Punkten, Textfelder beim Schreiben verschieben und drehen, Stift ohne ungewolltes Geradeziehen.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.

@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.13",
+    "date": "2026-12-14",
+    "notes": [
+      "Ausfüllen: Der Radierer arbeitet weicher – er schneidet entlang des ganzen Wegs ohne Lücken und Stufen, mit sauberen Schnittkanten – und hat jetzt sechs Größen bis ganz fein (2, 4, 8, 16, 30, 50).",
+      "Ausfüllen: Kurven sind echte Kurven mit beliebig vielen Punkten (auch S-Form): Freihand ziehen mit „Kurve“ oder den Griff in der Mitte ziehen, dann lässt sich jeder Punkt weiter formen. „Gerade“ macht die Linie wieder gerade.",
+      "Ausfüllen: Textfelder lassen sich auch während des Schreibens verschieben und drehen (Griffe links oben und oben), gewählte Textfelder greifen auch am Rand.",
+      "Ausfüllen: Der Stift löst „Halten macht gerade“ nicht mehr beim langsamen, genauen Zeichnen aus (erst nach ruhigem Liegen und bei längeren Strichen), und eine aufliegende Hand bricht den Strich nicht mehr ab."
+    ]
+  },
+  {
     "version": "1.0.12",
     "date": "2026-12-14",
     "notes": [

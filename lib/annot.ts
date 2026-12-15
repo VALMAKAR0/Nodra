@@ -28,8 +28,8 @@ export type AnnText = {
   /** Zeilenabstand als Vielfaches der Schrifthöhe (Standard 1,25) */
   lh?: number;
 };
-/** Linie oder Pfeil von a nach b; q: Kurvenpunkt (weiche Kurve), ah: gefüllte Spitze, a2: auch am Anfang eine Spitze */
-export type AnnLine = { t: "l"; c: string; w: number; a: Pt; b: Pt; ar?: boolean; q?: Pt; ah?: "solid"; a2?: boolean; d?: Dash };
+/** Linie oder Pfeil von a nach b; v: Zwischenpunkte für eine weiche Kurve, ah: gefüllte Spitze, a2: auch am Anfang eine Spitze */
+export type AnnLine = { t: "l"; c: string; w: number; a: Pt; b: Pt; ar?: boolean; /** Zwischenpunkte: die Linie läuft weich durch sie hindurch */ v?: Pt[]; ah?: "solid"; a2?: boolean; d?: Dash };
 /** Rechteck (r) oder Ellipse (e) in der Box x, y, bw, bh */
 export type AnnBox = { t: "r" | "e"; c: string; w: number; x: number; y: number; bw: number; bh: number; /** leicht gefüllt */ f?: boolean; rot?: number; d?: Dash };
 /** Haken oder Kreuz, Mitte x, y und Größe s; bg: Haken im ausgefüllten Kreis */
@@ -50,7 +50,18 @@ export function parseAnn(raw: unknown): Ann | null {
   if (!raw || typeof raw !== "string") return null;
   try {
     const a = JSON.parse(raw) as Ann;
-    return a && Array.isArray(a.items) && a.items.length ? a : null;
+    if (!a || !Array.isArray(a.items) || !a.items.length) return null;
+    // Erste Fassung der Kurven (ein Kurvenpunkt q) wird zu einem Zwischenpunkt auf der Kurve
+    a.items = a.items.map((it) => {
+      const o = it as AnnLine & { q?: Pt };
+      if (o.t === "l" && o.q) {
+        const { q, ...rest } = o;
+        const u = 0.5;
+        return { ...rest, v: [[(1 - u) * (1 - u) * o.a[0] + 2 * (1 - u) * u * q[0] + u * u * o.b[0], (1 - u) * (1 - u) * o.a[1] + 2 * (1 - u) * u * q[1] + u * u * o.b[1]] as Pt] } as AnnLine;
+      }
+      return it;
+    });
+    return a;
   } catch {
     return null;
   }
@@ -83,54 +94,145 @@ export const normBox = (x: number, y: number, bw: number, bh: number) => ({ x: b
 const dashArr = (d: Dash | undefined, w: number): number[] | undefined => (d === "dash" ? [w * 3, w * 2.2] : d === "dot" ? [0.1, w * 2.2] : undefined);
 
 // ——— Kurven (Linie und Pfeil) ———
+// Eine Linie läuft von a über beliebig viele Zwischenpunkte (v) nach b, dazwischen weich (Catmull-Rom, als Bézierkurven gezeichnet).
 
-export const qPoint = (a: Pt, q: Pt, b: Pt, t: number): Pt => {
+const chain = (it: AnnLine): Pt[] => [it.a, ...(it.v ?? []), it.b];
+
+type Cubic = { p0: Pt; c1: Pt; c2: Pt; p1: Pt };
+function cubics(pts: Pt[]): Cubic[] {
+  const out: Cubic[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i - 1] ?? pts[i]!;
+    const b = pts[i]!;
+    const c = pts[i + 1]!;
+    const d = pts[i + 2] ?? c;
+    out.push({ p0: b, c1: [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], c2: [c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6], p1: c });
+  }
+  return out;
+}
+const cubicAt = (q: Cubic, t: number): Pt => {
   const u = 1 - t;
-  return [u * u * a[0] + 2 * u * t * q[0] + t * t * b[0], u * u * a[1] + 2 * u * t * q[1] + t * t * b[1]];
+  const k0 = u * u * u;
+  const k1 = 3 * u * u * t;
+  const k2 = 3 * u * t * t;
+  const k3 = t * t * t;
+  return [k0 * q.p0[0] + k1 * q.c1[0] + k2 * q.c2[0] + k3 * q.p1[0], k0 * q.p0[1] + k1 * q.c1[1] + k2 * q.c2[1] + k3 * q.p1[1]];
 };
+function curveD(pts: Pt[]): string {
+  if (pts.length === 2) return `M${f1(pts[0]![0])} ${f1(pts[0]![1])}L${f1(pts[1]![0])} ${f1(pts[1]![1])}`;
+  let d = `M${f1(pts[0]![0])} ${f1(pts[0]![1])}`;
+  for (const q of cubics(pts)) d += `C${f1(q.c1[0])} ${f1(q.c1[1])} ${f1(q.c2[0])} ${f1(q.c2[1])} ${f1(q.p1[0])} ${f1(q.p1[1])}`;
+  return d;
+}
 
-/** Punkte entlang der Linie (bei Kurve gerundet) */
-export function lineSamples(it: AnnLine, n = 28): Pt[] {
-  if (!it.q) return [it.a, it.b];
-  const out: Pt[] = [];
-  for (let i = 0; i <= n; i++) out.push(qPoint(it.a, it.q, it.b, i / n));
+/** Punkte entlang der Linie (bei Kurve dicht genug, um sie zu treffen und zu messen) */
+export function lineSamples(it: AnnLine, n = 14): Pt[] {
+  if (!it.v?.length) return [it.a, it.b];
+  const out: Pt[] = [it.a];
+  for (const q of cubics(chain(it))) for (let i = 1; i <= n; i++) out.push(cubicAt(q, i / n));
   return out;
 }
 
-/** Mitte der Linie (Griff zum Biegen) */
-export const lineMid = (it: AnnLine): Pt => (it.q ? qPoint(it.a, it.q, it.b, 0.5) : [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2]);
-
-/** Kurve so legen, dass sie durch p läuft; nah an der Geraden bleibt es eine Gerade */
-export function bendLine(it: AnnLine, p: Pt): AnnLine {
-  const m: Pt = [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2];
-  if (Math.hypot(p[0] - m[0], p[1] - m[1]) < 5) {
-    const { q: _q, ...rest } = it;
-    void _q;
-    return rest;
-  }
-  return { ...it, q: [2 * p[0] - m[0], 2 * p[1] - m[1]] };
-}
-
-/** Freihand-Zug zu Linie mit weicher Kurve: Anfang, Ende und die Mitte des Zugs bestimmen den Bogen */
-export function fitLine(pts: Pt[]): { a: Pt; b: Pt; q?: Pt } {
-  const a = pts[0]!;
-  const b = pts[pts.length - 1]!;
+/** Mitte der Linie nach Länge (Griff zum Biegen) */
+export function lineMid(it: AnnLine): Pt {
+  if (!it.v?.length) return [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2];
+  const ps = lineSamples(it, 20);
   let total = 0;
-  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+  for (let i = 1; i < ps.length; i++) total += Math.hypot(ps[i]![0] - ps[i - 1]![0], ps[i]![1] - ps[i - 1]![1]);
   let acc = 0;
-  let mid = pts[Math.floor(pts.length / 2)]!;
-  for (let i = 1; i < pts.length; i++) {
-    const seg = Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+  for (let i = 1; i < ps.length; i++) {
+    const seg = Math.hypot(ps[i]![0] - ps[i - 1]![0], ps[i]![1] - ps[i - 1]![1]);
     if (acc + seg >= total / 2) {
       const k = seg ? (total / 2 - acc) / seg : 0;
-      mid = [pts[i - 1]![0] + (pts[i]![0] - pts[i - 1]![0]) * k, pts[i - 1]![1] + (pts[i]![1] - pts[i - 1]![1]) * k];
-      break;
+      return [ps[i - 1]![0] + (ps[i]![0] - ps[i - 1]![0]) * k, ps[i - 1]![1] + (ps[i]![1] - ps[i - 1]![1]) * k];
     }
     acc += seg;
   }
-  const m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  if (Math.hypot(mid[0] - m[0], mid[1] - m[1]) < Math.max(6, total * 0.03)) return { a, b };
-  return { a, b, q: [2 * mid[0] - m[0], 2 * mid[1] - m[1]] };
+  return ps[ps.length - 1]!;
+}
+
+/** Neuer Zwischenpunkt in der Mitte der Linie (an der richtigen Stelle der Reihenfolge); idx = sein Platz in v */
+export function insertVia(it: AnnLine): { it: AnnLine; idx: number } {
+  const m = lineMid(it);
+  const cs = cubics(chain(it));
+  // Teilstück, das der Mitte am nächsten liegt
+  let best = 0;
+  let bd = Infinity;
+  cs.forEach((q, k) => {
+    for (let i = 0; i <= 12; i++) {
+      const pt = cubicAt(q, i / 12);
+      const d = Math.hypot(pt[0] - m[0], pt[1] - m[1]);
+      if (d < bd) {
+        bd = d;
+        best = k;
+      }
+    }
+  });
+  const v = (it.v ?? []).slice();
+  v.splice(best, 0, m);
+  return { it: { ...it, v }, idx: best };
+}
+
+export const moveVia = (it: AnnLine, idx: number, p: Pt): AnnLine => ({ ...it, v: (it.v ?? []).map((q, i) => (i === idx ? p : q)) });
+
+/** Überflüssige Zwischenpunkte entfernen: ein einzelner Punkt auf der Geraden ist keine Kurve */
+export function cleanVia(it: AnnLine): AnnLine {
+  const { v, ...rest } = it;
+  if (!v?.length) return rest;
+  if (v.length === 1 && dist(v[0]!, it.a, it.b) < 2) return rest;
+  return it;
+}
+
+/** Linie wieder gerade machen */
+export function straighten(it: AnnLine): AnnLine {
+  const { v: _v, ...rest } = it;
+  void _v;
+  return rest;
+}
+
+/** Die Linie läuft durch p (Mitte biegen): bleibt eine Gerade, wenn p auf ihr liegt */
+export function bendLine(it: AnnLine, p: Pt): AnnLine {
+  return cleanVia({ ...it, v: [p] });
+}
+
+/** Freihand-Zug zu Linie mit weicher Kurve: den Zug glätten und in wenige gleichmäßige Zwischenpunkte zerlegen */
+export function fitLine(pts: Pt[]): { a: Pt; b: Pt; v?: Pt[] } {
+  const a = pts[0]!;
+  const b = pts[pts.length - 1]!;
+  const sm = pts.map((_, i) => {
+    let x = 0;
+    let y = 0;
+    let c = 0;
+    for (let k = -3; k <= 3; k++) {
+      const q = pts[i + k];
+      if (q) {
+        x += q[0];
+        y += q[1];
+        c++;
+      }
+    }
+    return [x / c, y / c] as Pt;
+  });
+  sm[0] = a;
+  sm[sm.length - 1] = b;
+  const cum: number[] = [0];
+  for (let i = 1; i < sm.length; i++) cum.push(cum[i - 1]! + Math.hypot(sm[i]![0] - sm[i - 1]![0], sm[i]![1] - sm[i - 1]![1]));
+  const total = cum[cum.length - 1]!;
+  let dev = 0;
+  for (const q of sm) dev = Math.max(dev, dist(q, a, b));
+  if (dev < Math.max(5, total * 0.025)) return { a, b };
+  // gleichmäßig nach Länge verteilte Zwischenpunkte auf dem geglätteten Zug
+  const n = Math.max(2, Math.min(10, Math.round(total / 80)));
+  const v: Pt[] = [];
+  let j = 1;
+  for (let k = 1; k < n; k++) {
+    const target = (total * k) / n;
+    while (j < cum.length - 1 && cum[j]! < target) j++;
+    const seg = cum[j]! - cum[j - 1]!;
+    const f = seg ? (target - cum[j - 1]!) / seg : 0;
+    v.push([sm[j - 1]![0] + (sm[j]![0] - sm[j - 1]![0]) * f, sm[j - 1]![1] + (sm[j]![1] - sm[j - 1]![1]) * f]);
+  }
+  return { a, b, v };
 }
 
 /** Winkel auf das nächste Vielfache von 15° rasten, wenn er nah dran ist (Halten = gerade Linie) */
@@ -299,23 +401,25 @@ function itemParts(it: AnnItem): Part[] {
   if (it.t === "l") {
     const solid = it.ar && it.ah === "solid";
     const hlen = Math.max(16, it.w * 5);
+    const pts = chain(it);
+    // Richtung an den Enden: bei Kurve die Tangente, sonst die Gegenseite
+    const cs = it.v?.length ? cubics(pts) : null;
+    const fromB: Pt = cs ? (Math.hypot(cs[cs.length - 1]!.c2[0] - it.b[0], cs[cs.length - 1]!.c2[1] - it.b[1]) > 0.5 ? cs[cs.length - 1]!.c2 : cs[cs.length - 1]!.p0) : it.a;
+    const fromA: Pt = cs ? cs[0]!.c1 : it.b;
     // Linie endet unter der gefüllten Spitze, damit nichts herausragt
-    let a = it.a;
-    let b = it.b;
-    const from = (end: "a" | "b"): Pt => (it.q ? it.q : end === "b" ? it.a : it.b);
     const cut = (p: Pt, ref: Pt): Pt => {
       const l = Math.hypot(p[0] - ref[0], p[1] - ref[1]);
       return l > hlen ? [p[0] - ((p[0] - ref[0]) / l) * hlen * 0.6, p[1] - ((p[1] - ref[1]) / l) * hlen * 0.6] : p;
     };
+    const body = pts.slice();
     if (solid) {
-      b = cut(it.b, from("b"));
-      if (it.a2) a = cut(it.a, from("a"));
+      body[body.length - 1] = cut(it.b, fromB);
+      if (it.a2) body[0] = cut(it.a, fromA);
     }
-    const d = it.q ? `M${f1(a[0])} ${f1(a[1])}Q${f1(it.q[0])} ${f1(it.q[1])} ${f1(b[0])} ${f1(b[1])}` : `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}`;
-    const out: Part[] = [{ d, c: it.c, w: it.w, dash: dashArr(it.d, it.w) }];
+    const out: Part[] = [{ d: curveD(body), c: it.c, w: it.w, dash: dashArr(it.d, it.w) }];
     if (it.ar) {
-      out.push(solid ? { d: headPath(from("b"), it.b, it.w, true), c: it.c, w: it.w * 0.5, fill: it.c } : { d: headPath(from("b"), it.b, it.w), c: it.c, w: it.w });
-      if (it.a2) out.push(solid ? { d: headPath(from("a"), it.a, it.w, true), c: it.c, w: it.w * 0.5, fill: it.c } : { d: headPath(from("a"), it.a, it.w), c: it.c, w: it.w });
+      out.push(solid ? { d: headPath(fromB, it.b, it.w, true), c: it.c, w: it.w * 0.5, fill: it.c } : { d: headPath(fromB, it.b, it.w), c: it.c, w: it.w });
+      if (it.a2) out.push(solid ? { d: headPath(fromA, it.a, it.w, true), c: it.c, w: it.w * 0.5, fill: it.c } : { d: headPath(fromA, it.a, it.w), c: it.c, w: it.w });
     }
     return out;
   }
@@ -478,7 +582,7 @@ export function hitItem(it: AnnItem, pt: Pt, tol: number): boolean {
 export function moveItem(it: AnnItem, dx: number, dy: number): AnnItem {
   if (it.t === "x" || it.t === "k") return { ...it, x: it.x + dx, y: it.y + dy };
   if (it.t === "s") return { ...it, pts: it.pts.map((q) => [q[0] + dx, q[1] + dy] as Pt) };
-  if (it.t === "l") return { ...it, a: [it.a[0] + dx, it.a[1] + dy], b: [it.b[0] + dx, it.b[1] + dy], ...(it.q ? { q: [it.q[0] + dx, it.q[1] + dy] as Pt } : {}) };
+  if (it.t === "l") return { ...it, a: [it.a[0] + dx, it.a[1] + dy], b: [it.b[0] + dx, it.b[1] + dy], ...(it.v ? { v: it.v.map((q) => [q[0] + dx, q[1] + dy] as Pt) } : {}) };
   return { ...it, x: it.x + dx, y: it.y + dy };
 }
 
@@ -492,7 +596,7 @@ export function scaleItem(it: AnnItem, k: number): AnnItem {
   if (it.t === "x") return { ...it, h: Math.max(8, Math.min(240, it.h * k)) };
   if (it.t === "k") return { ...it, s: Math.max(14, Math.min(400, it.s * k)) };
   if (it.t === "s") return { ...it, pts: it.pts.map((q) => [sx(q[0]), sy(q[1])] as Pt) };
-  if (it.t === "l") return { ...it, a: [sx(it.a[0]), sy(it.a[1])], b: [sx(it.b[0]), sy(it.b[1])], ...(it.q ? { q: [sx(it.q[0]), sy(it.q[1])] as Pt } : {}) };
+  if (it.t === "l") return { ...it, a: [sx(it.a[0]), sy(it.a[1])], b: [sx(it.b[0]), sy(it.b[1])], ...(it.v ? { v: it.v.map((q) => [sx(q[0]), sy(q[1])] as Pt) } : {}) };
   return { ...it, x: sx(it.x), y: sy(it.y), bw: it.bw * k, bh: it.bh * k };
 }
 
@@ -511,7 +615,7 @@ export function rotateItem(it: AnnItem, ang: number): AnnItem {
   const rp = (p: Pt): Pt => [cx + (p[0] - cx) * c - (p[1] - cy) * s, cy + (p[0] - cx) * s + (p[1] - cy) * c];
   if (it.t === "s") return { ...it, pts: it.pts.map(rp) };
   if (it.t !== "l") return it;
-  return { ...it, a: rp(it.a), b: rp(it.b), ...(it.q ? { q: rp(it.q) } : {}) };
+  return { ...it, a: rp(it.a), b: rp(it.b), ...(it.v ? { v: it.v.map(rp) } : {}) };
 }
 
 /** Farbe setzen */
@@ -559,13 +663,21 @@ function toStroke(it: AnnLine | AnnBox): AnnStroke {
   return s;
 }
 
-/** Radieren an der Stelle p mit Radius r: Striche werden an der Stelle durchtrennt, Linien und Formen werden dafür zu Strichen, Texte und Haken ganz entfernt. null = nichts getroffen */
-export function eraseAt(list: AnnItem[], p: Pt, r: number): AnnItem[] | null {
+/** Radieren mit Radius r entlang der Strecke from→p (ohne from: nur an der Stelle p): Striche werden an der Stelle durchtrennt, Linien und Formen werden dafür zu Strichen, Texte und Haken ganz entfernt. null = nichts getroffen */
+export function eraseAt(list: AnnItem[], p: Pt, r: number, from?: Pt): AnnItem[] | null {
+  const f = from ?? p;
+  const sweep: Pt[] = [];
+  const len = Math.hypot(p[0] - f[0], p[1] - f[1]);
+  const k = Math.max(1, Math.ceil(len / Math.max(2, r * 0.5)));
+  for (let i = 0; i <= k; i++) sweep.push([f[0] + ((p[0] - f[0]) * i) / k, f[1] + ((p[1] - f[1]) * i) / k]);
+  const hitAny = (it: AnnItem, tol: number) => sweep.some((q) => hitItem(it, q, tol));
+  // feine Schnittstellen: Punkte im Abstand von knapp einer Einheit, damit die Enden sauber am Rand des Radierers liegen
+  const step = Math.max(0.35, Math.min(2, r / 6));
   let changed = false;
   const out: AnnItem[] = [];
   for (const it of list) {
     if (it.t === "x" || it.t === "k") {
-      if (hitItem(it, p, r * 0.5)) {
+      if (hitAny(it, r * 0.5)) {
         changed = true;
         continue;
       }
@@ -574,25 +686,25 @@ export function eraseAt(list: AnnItem[], p: Pt, r: number): AnnItem[] | null {
     }
     let s: AnnStroke | null = null;
     if (it.t === "s") s = it;
-    else if (hitItem(it, p, r * 0.8)) s = toStroke(it);
+    else if (hitAny(it, r * 0.8)) s = toStroke(it);
     if (!s) {
       out.push(it);
       continue;
     }
     const reach = r + s.w / 2;
-    const near = s.pts.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < reach + 30) || polyDist(s.pts.length > 1 ? s.pts : [s.pts[0]!, s.pts[0]!], p) < reach;
+    const near = s.pts.length === 1 ? dist(s.pts[0]!, f, p) < reach + s.w : s.pts.some((q) => dist(q, f, p) < reach + 30) || sweep.some((q) => polyDist(s!.pts, q) < reach);
     if (!near) {
       out.push(it);
       continue;
     }
-    const dn = s.pts.length > 1 ? densify(s.pts, Math.max(1.5, r / 3), s.pr && s.pr.length === s.pts.length ? s.pr : undefined) : { pts: s.pts, pr: undefined };
+    const dn = s.pts.length > 1 ? densify(s.pts, step, s.pr && s.pr.length === s.pts.length ? s.pr : undefined) : { pts: s.pts, pr: undefined };
     const pts = dn.pts;
     const runs: { pts: Pt[]; pr?: number[] }[] = [];
     let cur: Pt[] = [];
     let curPr: number[] = [];
     let hit = false;
     pts.forEach((q, i) => {
-      if (Math.hypot(q[0] - p[0], q[1] - p[1]) < reach) {
+      if (dist(q, f, p) < reach) {
         hit = true;
         if (cur.length) runs.push({ pts: cur, pr: dn.pr ? curPr : undefined });
         cur = [];

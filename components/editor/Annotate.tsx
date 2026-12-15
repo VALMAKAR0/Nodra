@@ -8,7 +8,7 @@ import {
 import { useBack } from "@/lib/back";
 import { watchAttachmentUrl } from "@/lib/attachments";
 import {
-  ANN_W, FONTS, LH, annSvgInner, bendLine, eraseAt, fitLine, hitItem, isMarker, itemBox, itemSvg, lineMid, moveItem, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, unrotate,
+  ANN_W, FONTS, LH, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
   type Ann, type AnnItem, type AnnLine, type AnnText, type Dash, type FontKey, type Pt,
 } from "@/lib/annot";
 import { useEditorStore } from "@/store/editor";
@@ -22,7 +22,7 @@ const COLORS = ["#1f2937", "#2563eb", "#dc2626", "#16a34a", "#ea580c", "#9333ea"
 const MARKER_COLORS = ["#fde047", "#86efac", "#f9a8d4", "#93c5fd", "#fdba74", "#c4b5fd"];
 const WIDTHS = [1.5, 2, 3, 5, 8, 12];
 const MARKER_W = [14, 22, 34];
-const ERASE_R = [8, 18, 36];
+const ERASE_R = [2, 4, 8, 16, 30, 50];
 const TEXT_BG: [string | undefined, string][] = [[undefined, "Ohne"], ["#ffffff", "Weiß"], ["#fef08a", "Gelb"], ["#bfdbfe", "Blau"], ["#fecaca", "Rot"]];
 const TOOLS: { id: Tool; icon: Icon; label: string }[] = [
   { id: "select", icon: MousePointer2, label: "Auswählen" },
@@ -41,7 +41,7 @@ const TOOLS: { id: Tool; icon: Icon; label: string }[] = [
 
 type TS = { h: number; b: boolean; i: boolean; u: boolean; ff: FontKey; al: "l" | "c" | "r"; bg?: string; bd: boolean; lh: number };
 const TS0: TS = { h: 28, b: false, i: false, u: false, ff: "sans", al: "l", bd: false, lh: LH };
-type Typing = TS & { x: number; y: number; s: string; i0: number; c: string };
+type Typing = TS & { x: number; y: number; s: string; i0: number; c: string; rot?: number };
 /** Hilfslinie am linken Rand der Textfelder */
 type Guide = { x: number; y1: number; y2: number };
 
@@ -50,16 +50,22 @@ type Drag =
   | { kind: "place"; i: number; start: Pt; base: AnnItem[] }
   | { kind: "resize"; i: number; start: Pt; base: AnnItem[] }
   | { kind: "rotate"; i: number; base: AnnItem[]; c: Pt; a0: number }
-  | { kind: "end"; i: number; which: "a" | "b" | "q"; base: AnnItem[] }
+  | { kind: "end"; i: number; which: "a" | "b"; base: AnnItem[] }
+  | { kind: "via"; i: number; idx: number; base: AnnItem[] }
+  | { kind: "tmove"; start: Pt; x0: number; y0: number }
+  | { kind: "trot"; c: Pt; a0: number; rot0: number }
   | { kind: "erase"; list: AnnItem[]; changed: boolean }
-  | { kind: "rub"; list: AnnItem[]; changed: boolean }
+  | { kind: "rub"; list: AnnItem[]; changed: boolean; last: Pt }
   | { kind: "pen"; pts: Pt[]; pr?: number[]; straight?: boolean; end?: Pt }
   | { kind: "shape"; a: Pt; b: Pt; pts: Pt[]; straight?: boolean };
 type View = { s: number; tx: number; ty: number };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const HOLD_MS = 480;
+// Halten = gerade: erst nach ruhigem Liegen, und nur bei einem Strich, der schon ein Stück lang ist; Wackeln beim Stillhalten zählt nicht
+const HOLD_MS = 650;
+const HOLD_MOVE = 2.5;
+const HOLD_MIN_PX = 28;
 
 /** Bild ausfüllen: Stift, Marker, Formen, Haken, Text; Auswählen, Drehen und Ändern; Zoomen und Bewegen außerhalb des Blatts */
 export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
@@ -81,7 +87,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const [solidHead, setSolidHead] = useState(true);
   const [doubleHead, setDoubleHead] = useState(false);
   const [curvy, setCurvy] = useState(false);
-  const [eraseR, setEraseR] = useState(18);
+  const [eraseR, setEraseR] = useState(8);
   const [penOnly, setPenOnly] = useState(() => {
     try {
       return localStorage.getItem("nodra-ann-pen") === "1";
@@ -124,6 +130,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const lastColors = useRef<Record<string, string>>({ pen: COLORS[0]!, marker: MARKER_COLORS[0]!, check: "#16a34a", cross: "#dc2626" });
   const colorGroup = (t: Tool) => (t === "marker" ? "marker" : t === "check" ? "check" : t === "cross" ? "cross" : "pen");
   const hold = useRef<{ timer: number; x: number; y: number }>({ timer: 0, x: 0, y: 0 });
+  const unitRef = useRef(1);
 
   useEffect(() => watchAttachmentUrl(e.att, setUrl), [e.att]);
   useEffect(() => {
@@ -148,6 +155,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const baseL = (vp[0] - fitW) / 2;
   const baseT = (vp[1] - fitH) / 2;
   const unit = (fitW * view.s) / ANN_W; // Bildschirm-Pixel je Einheit
+  unitRef.current = unit;
   const work = draft ?? items;
 
   const commit = useCallback((next: AnnItem[]) => {
@@ -214,15 +222,17 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     return { b, resize: [b.x + b.w + pad, b.y + b.h + pad] as Pt, rotate: [b.x + b.w / 2, b.y - pad - 24 / Math.max(0.05, unit)] as Pt, c: [b.x + b.w / 2, b.y + b.h / 2] as Pt };
   };
 
-  const handleAt = (p: Pt, t: number): { kind: "resize" } | { kind: "rotate" } | { kind: "end"; which: "a" | "b" | "q" } | null => {
+  const handleAt = (p: Pt, t: number): { kind: "resize" } | { kind: "rotate" } | { kind: "end"; which: "a" | "b" } | { kind: "via"; idx: number } | { kind: "mid" } | null => {
     if (sel === null) return null;
     const it = work[sel];
     if (!it) return null;
     if (it.t === "l") {
       if (Math.hypot(p[0] - it.a[0], p[1] - it.a[1]) < t * 1.4) return { kind: "end", which: "a" };
       if (Math.hypot(p[0] - it.b[0], p[1] - it.b[1]) < t * 1.4) return { kind: "end", which: "b" };
+      const vi = (it.v ?? []).findIndex((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < t * 1.3);
+      if (vi >= 0) return { kind: "via", idx: vi };
       const m = lineMid(it);
-      if (Math.hypot(p[0] - m[0], p[1] - m[1]) < t * 1.3) return { kind: "end", which: "q" };
+      if (Math.hypot(p[0] - m[0], p[1] - m[1]) < t * 1.3) return { kind: "mid" };
       return null;
     }
     const f = frame(it);
@@ -272,9 +282,25 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     ...(t.b ? { b: true } : {}), ...(t.i ? { i: true } : {}), ...(t.u ? { u: true } : {}),
     ...(t.ff !== "sans" ? { ff: t.ff } : {}), ...(t.al !== "l" ? { al: t.al } : {}), ...(t.bg ? { bg: t.bg } : {}), ...(t.bd ? { bd: true } : {}),
     ...(Math.abs(t.lh - LH) > 0.004 ? { lh: r2(t.lh) } : {}),
-    ...(t.i0 >= 0 && items[t.i0]?.t === "x" && (items[t.i0] as AnnText).rot ? { rot: (items[t.i0] as AnnText).rot } : {}),
+    ...(t.rot ? { rot: t.rot } : {}),
   });
-  const typingFrom = (it: AnnText, i0: number): Typing => ({ x: it.x, y: it.y, s: it.s, i0, c: it.c, h: it.h, b: !!it.b, i: !!it.i, u: !!it.u, ff: it.ff ?? "sans", al: it.al ?? "l", bg: it.bg, bd: !!it.bd, lh: it.lh ?? LH });
+  const typingFrom = (it: AnnText, i0: number): Typing => ({ x: it.x, y: it.y, s: it.s, i0, c: it.c, h: it.h, b: !!it.b, i: !!it.i, u: !!it.u, ff: it.ff ?? "sans", al: it.al ?? "l", bg: it.bg, bd: !!it.bd, lh: it.lh ?? LH, ...(it.rot ? { rot: it.rot } : {}) });
+  // Griffe am Textfeld, während man darin schreibt: Verschieben (links oben) und Drehen (oben)
+  const typingObj = typing ? textOf(typing) : null;
+  const typingHandles = typingObj
+    ? (() => {
+        const b = itemBox(typingObj);
+        const g = 22 / Math.max(0.05, unit);
+        return { b, move: toWorld(typingObj, [b.x - g * 0.7, b.y - g * 0.7]), rotate: toWorld(typingObj, [b.x + b.w / 2, b.y - g * 1.6]), c: [b.x + b.w / 2, b.y + b.h / 2] as Pt };
+      })()
+    : null;
+  const typingHandleAt = (p: Pt, t: number): "move" | "rotate" | null => {
+    if (!typingHandles) return null;
+    if (Math.hypot(p[0] - typingHandles.rotate[0], p[1] - typingHandles.rotate[1]) < t * 1.5) return "rotate";
+    if (Math.hypot(p[0] - typingHandles.move[0], p[1] - typingHandles.move[1]) < t * 1.5) return "move";
+    return null;
+  };
+
   const commitText = () => {
     if (!typing) return;
     const t = typing;
@@ -308,7 +334,13 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     hold.current.timer = window.setTimeout(() => {
       hold.current.timer = 0;
       const d = dragRef.current;
-      if (d && (d.kind === "pen" || d.kind === "shape") && !d.straight) setDragNow({ ...d, straight: true });
+      if (!d || (d.kind !== "pen" && d.kind !== "shape") || d.straight) return;
+      let len = 0;
+      if (d.kind === "pen") for (let i = 1; i < d.pts.length; i++) len += Math.hypot(d.pts[i]![0] - d.pts[i - 1]![0], d.pts[i]![1] - d.pts[i - 1]![1]);
+      else len = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
+      // zu kurz: noch kein Strich, den man gerade ziehen wollte
+      if (len * unitRef.current < HOLD_MIN_PX) return;
+      setDragNow({ ...d, straight: true });
     }, HOLD_MS);
   };
 
@@ -326,15 +358,15 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       if (Math.hypot(dx, dy) < 6) return null;
       let a = d.a;
       let b = d.b;
-      let q: Pt | undefined;
+      let v: Pt[] | undefined;
       if (d.straight) b = snapAngle(a, b);
       else if (curvy && d.pts.length > 3) {
         const f = fitLine(d.pts);
         a = f.a;
         b = f.b;
-        q = f.q;
+        v = f.v;
       }
-      const it: AnnLine = { t: "l", c: color, w, a, b, ...(q ? { q } : {}), ...(dash ? { d: dash } : {}) };
+      const it: AnnLine = { t: "l", c: color, w, a, b, ...(v ? { v } : {}), ...(dash ? { d: dash } : {}) };
       if (tool === "arrow") {
         it.ar = true;
         if (solidHead) it.ah = "solid";
@@ -352,6 +384,18 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     const p = toLocal(ev);
     const touch = ev.pointerType === "touch";
     const t = tol(touch);
+    // Beim Schreiben: Griffe am Textfeld zum Verschieben und Drehen, ohne die Eingabe zu beenden
+    if (typing && typingHandles) {
+      const th = typingHandleAt(p, t);
+      if (th === "move") {
+        setDragNow({ kind: "tmove", start: p, x0: typing.x, y0: typing.y });
+        return;
+      }
+      if (th === "rotate") {
+        setDragNow({ kind: "trot", c: typingHandles.c, a0: Math.atan2(p[1] - typingHandles.c[1], p[0] - typingHandles.c[0]), rot0: typing.rot ?? 0 });
+        return;
+      }
+    }
     if (typing) commitText();
     const list = items;
 
@@ -363,10 +407,25 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         else if (h.kind === "rotate") {
           const c = frame(list[sel]!).c;
           setDragNow({ kind: "rotate", i: sel, base: list, c, a0: Math.atan2(p[1] - c[1], p[0] - c[0]) });
-        } else setDragNow({ kind: "end", i: sel, which: h.which, base: list });
+        } else if (h.kind === "end") setDragNow({ kind: "end", i: sel, which: h.which, base: list });
+        else if (h.kind === "via") setDragNow({ kind: "via", i: sel, idx: h.idx, base: list });
+        else {
+          // Mitte einer Linie anfassen: neuer Zwischenpunkt, der sich ziehen lässt
+          const li = list[sel]!;
+          if (li.t === "l") {
+            const ins = insertVia(li);
+            const base = list.map((it, j) => (j === sel ? ins.it : it));
+            setDraft(base);
+            setDragNow({ kind: "via", i: sel, idx: ins.idx, base });
+          }
+        }
         return;
       }
-      if (tool !== "select" && hitTop(list, p, t) === sel) {
+      // auch der Rand um das gewählte Element zählt, damit es sich gut greifen lässt
+      const selB = itemBox(list[sel]!);
+      const sq = unrotate(list[sel]!, p);
+      const inFrame = list[sel]!.t !== "l" && sq[0] >= selB.x - pad * 2 && sq[0] <= selB.x + selB.w + pad * 2 && sq[1] >= selB.y - pad * 2 && sq[1] <= selB.y + selB.h + pad * 2;
+      if (tool !== "select" && (hitTop(list, p, t) === sel || inFrame)) {
         const it = list[sel]!;
         setDragNow({ kind: "move", i: sel, start: p, base: list, moved: false, tapEdit: tool === "text" && it.t === "x" });
         return;
@@ -377,7 +436,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       setHover(p);
       const next = eraseAt(list, p, eraseR);
       setDraft(next ?? list);
-      setDragNow({ kind: "rub", list: next ?? list, changed: !!next });
+      setDragNow({ kind: "rub", list: next ?? list, changed: !!next, last: p });
       setSel(null);
       return;
     }
@@ -466,11 +525,11 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         if (pr) pr.push(ce.pressure || 0.5);
       }
       if (pts.length === d.pts.length) return;
-      if (Math.hypot(ev.clientX - hold.current.x, ev.clientY - hold.current.y) > 6) armHold(ev);
+      if (Math.hypot(ev.clientX - hold.current.x, ev.clientY - hold.current.y) > HOLD_MOVE) armHold(ev);
       setDragNow({ kind: "pen", pts, ...(pr ? { pr } : {}) });
     } else if (d.kind === "shape") {
       if (d.straight) return setDragNow({ ...d, b: p });
-      if (Math.hypot(ev.clientX - hold.current.x, ev.clientY - hold.current.y) > 6 && (tool === "line" || tool === "arrow")) armHold(ev);
+      if (Math.hypot(ev.clientX - hold.current.x, ev.clientY - hold.current.y) > HOLD_MOVE && (tool === "line" || tool === "arrow")) armHold(ev);
       setDragNow({ kind: "shape", a: d.a, b: p, pts: curvy ? [...d.pts, p] : d.pts });
     } else if (d.kind === "move" || d.kind === "place") {
       let dx = p[0] - d.start[0];
@@ -511,8 +570,27 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     } else if (d.kind === "end") {
       const base = d.base[d.i]!;
       if (base.t !== "l") return;
-      if (d.which === "q") setDraft(d.base.map((it, j) => (j === d.i ? bendLine(base, p) : it)));
-      else setDraft(d.base.map((it, j) => (j === d.i ? { ...base, [d.which]: p } : it)));
+      setDraft(d.base.map((it, j) => (j === d.i ? { ...base, [d.which]: p } : it)));
+    } else if (d.kind === "via") {
+      const base = d.base[d.i]!;
+      if (base.t !== "l") return;
+      setDraft(d.base.map((it, j) => (j === d.i ? moveVia(base, d.idx, p) : it)));
+    } else if (d.kind === "tmove" && typing) {
+      const dx = p[0] - d.start[0];
+      const dy = p[1] - d.start[1];
+      let nx = d.x0 + dx;
+      const ny = d.y0 + dy;
+      const sn = snapText(items, typing.i0, nx, ny, textOf(typing));
+      nx += sn.dx;
+      setGuide(sn.guide);
+      setTyping({ ...typing, x: nx, y: ny });
+    } else if (d.kind === "trot" && typing) {
+      let deg = d.rot0 + ((Math.atan2(p[1] - d.c[1], p[0] - d.c[0]) - d.a0) * 180) / Math.PI;
+      deg = ((deg % 360) + 360) % 360;
+      if (deg > 180) deg -= 360;
+      const near = Math.round(deg / 15) * 15;
+      if (Math.abs(near - deg) < 4) deg = near;
+      setTyping({ ...typing, rot: Math.abs(deg) < 0.05 ? undefined : deg });
     } else if (d.kind === "erase") {
       const i = hitTop(d.list, p, tol(ev.pointerType === "touch"));
       if (i >= 0) {
@@ -527,17 +605,19 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       const list = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
       let cur = d.list;
       let changed = d.changed;
+      let last = d.last;
       for (const ce of list.length ? list : [native]) {
-        const next = eraseAt(cur, toLocal(ce), eraseR);
+        const q = toLocal(ce);
+        // von der letzten Stelle bis hierher, damit schnelle Züge keine Lücken und Stufen lassen
+        const next = eraseAt(cur, q, eraseR, last);
+        last = q;
         if (next) {
           cur = next;
           changed = true;
         }
       }
-      if (cur !== d.list) {
-        setDraft(cur);
-        setDragNow({ kind: "rub", list: cur, changed });
-      }
+      setDragNow({ kind: "rub", list: cur, changed, last });
+      if (cur !== d.list) setDraft(cur);
     }
   };
 
@@ -548,6 +628,14 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     setHover(null);
     if (!d) return;
     if (d.kind !== "pen" && d.kind !== "shape") setGuide(null);
+    if (d.kind === "tmove" || d.kind === "trot") return;
+    if (d.kind === "via") {
+      const cur = draft?.[d.i];
+      const cleaned = cur?.t === "l" ? cleanVia(cur) : null;
+      if (draft && cleaned && JSON.stringify(cleaned) !== JSON.stringify(items[d.i])) commit(draft.map((it, j) => (j === d.i ? cleaned : it)));
+      else setDraft(null);
+      return;
+    }
     if (d.kind === "pen" || d.kind === "shape") {
       const it = makeItem(d);
       if (it) commit([...items, it]);
@@ -573,6 +661,20 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     // Handfläche beim Schreiben mit dem Stift: Finger werden ignoriert, solange der Stift auf dem Blatt ist
     if (ty === "touch" && [...ptrTypes.current.values()].includes("pen")) return;
     if (ty === "pen") {
+      // Hand lag schon auf dem Display: deren Berührungen verwerfen, der Stift zeichnet sofort
+      let dropped = false;
+      for (const [id, k] of [...ptrTypes.current]) {
+        if (k !== "touch") continue;
+        ptrTypes.current.delete(id);
+        ptrs.current.delete(id);
+        dropped = true;
+      }
+      if (dropped) {
+        clearHold();
+        setDragNow(null);
+        setDraft(null);
+        mode.current = "none";
+      }
       try {
         if (localStorage.getItem("nodra-ann-pen") === null) {
           localStorage.setItem("nodra-ann-pen", "1");
@@ -718,7 +820,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         return { ...rest, ...(solid ? { ah: "solid" as const } : {}), ...(dbl ? { a2: true } : {}) };
       });
   };
-  const straightenSel = () => edit((it) => (it.t === "l" ? bendLine(it, [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2]) : it));
+  const straightenSel = () => edit((it) => (it.t === "l" ? straighten(it) : it));
 
   const curTx: TS = typing ?? (selItem?.t === "x" ? { h: selItem.h, b: !!selItem.b, i: !!selItem.i, u: !!selItem.u, ff: selItem.ff ?? "sans", al: selItem.al ?? "l", bg: selItem.bg, bd: !!selItem.bd, lh: selItem.lh ?? LH } : tx);
   const cleanText = (it: AnnText): AnnText => {
@@ -922,7 +1024,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
               <span className="px-1 text-xs text-muted">Radiergummi</span>
               {ERASE_R.map((r) => (
                 <button key={r} type="button" aria-label={`Radiergröße ${r}`} aria-pressed={eraseR === r} data-testid={`ann-erase-${r}`} onClick={() => setEraseR(r)} className={chip(eraseR === r) + " w-10"}>
-                  <span className="rounded-full border-2 border-current" style={{ width: Math.min(24, r * 0.7 + 8), height: Math.min(24, r * 0.7 + 8) }} />
+                  <span className="rounded-full border-2 border-current" style={{ width: 4 + Math.sqrt(r) * 2.6, height: 4 + Math.sqrt(r) * 2.6 }} />
                 </button>
               ))}
             </>
@@ -971,7 +1073,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
             </button>
           )}
           {selItem?.t === "l" && (
-            <button type="button" data-testid="ann-straighten" onClick={straightenSel} disabled={!selItem.q} className={chip(false) + " disabled:opacity-40"}>
+            <button type="button" data-testid="ann-straighten" onClick={straightenSel} disabled={!selItem.v?.length} className={chip(false) + " disabled:opacity-40"}>
               Gerade
             </button>
           )}
@@ -1122,8 +1224,11 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                   <>
                     <circle cx={selItem.a[0]} cy={selItem.a[1]} r={handleR} fill="#fff" stroke="#2563eb" strokeWidth={2 / unit} />
                     <circle cx={selItem.b[0]} cy={selItem.b[1]} r={handleR} fill="#fff" stroke="#2563eb" strokeWidth={2 / unit} />
-                    {/* Griff in der Mitte: ziehen biegt die Linie weich */}
-                    <circle cx={lineMid(selItem)[0]} cy={lineMid(selItem)[1]} r={handleR * 0.85} fill="#2563eb" fillOpacity={0.9} stroke="#fff" strokeWidth={2 / unit} data-testid="ann-bend" />
+                    {/* Punkte auf der Kurve: ziehen formt sie, Griff in der Mitte fügt einen neuen Punkt hinzu */}
+                    {(selItem.v ?? []).map((q, i) => (
+                      <circle key={i} cx={q[0]} cy={q[1]} r={handleR * 0.8} fill="#2563eb" stroke="#fff" strokeWidth={2 / unit} data-testid="ann-via" />
+                    ))}
+                    <circle cx={lineMid(selItem)[0]} cy={lineMid(selItem)[1]} r={handleR * 0.85} fill="#2563eb" fillOpacity={0.55} stroke="#fff" strokeWidth={2 / unit} data-testid="ann-bend" />
                   </>
                 ) : (
                   <g transform={selRot ? `rotate(${selRot.rot} ${selRot.cx} ${selRot.cy})` : undefined}>
@@ -1133,6 +1238,22 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                     <circle cx={selFrame.resize[0]} cy={selFrame.resize[1]} r={handleR} fill="#2563eb" stroke="#fff" strokeWidth={2 / unit} data-testid="ann-resize" />
                   </g>
                 )}
+              </g>
+            )}
+            {typingObj && typingHandles && (
+              <g data-testid="ann-typing-frame">
+                {(() => {
+                  const r = rotOf(typingObj);
+                  const b = typingHandles.b;
+                  return (
+                    <g transform={r ? `rotate(${r.rot} ${r.cx} ${r.cy})` : undefined}>
+                      <rect x={b.x - pad} y={b.y - pad} width={b.w + pad * 2} height={b.h + pad * 2} fill="none" stroke="#2563eb" strokeWidth={2 / unit} strokeDasharray={`${6 / unit} ${4 / unit}`} rx={3 / unit} />
+                    </g>
+                  );
+                })()}
+                <line x1={typingHandles.rotate[0]} y1={typingHandles.rotate[1]} x2={toWorld(typingObj, [typingHandles.b.x + typingHandles.b.w / 2, typingHandles.b.y - pad])[0]} y2={toWorld(typingObj, [typingHandles.b.x + typingHandles.b.w / 2, typingHandles.b.y - pad])[1]} stroke="#2563eb" strokeWidth={2 / unit} />
+                <circle cx={typingHandles.rotate[0]} cy={typingHandles.rotate[1]} r={handleR} fill="#fff" stroke="#2563eb" strokeWidth={2 / unit} data-testid="ann-typing-rotate" />
+                <circle cx={typingHandles.move[0]} cy={typingHandles.move[1]} r={handleR} fill="#2563eb" stroke="#fff" strokeWidth={2 / unit} data-testid="ann-typing-move" />
               </g>
             )}
             {tool === "rubber" && hover && <circle data-testid="ann-eraser" cx={hover[0]} cy={hover[1]} r={eraseR} fill="rgba(255,255,255,.25)" stroke="#475569" strokeWidth={1.5 / unit} strokeDasharray={`${4 / unit} ${3 / unit}`} />}
@@ -1150,6 +1271,13 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 // Klick auf Größe, Farbe oder Fett in der Leiste soll die Eingabe nicht schließen
                 const to = ev.relatedTarget as HTMLElement | null;
                 if (to?.closest("[data-testid=ann-context]")) return;
+                // Textfeld wird gerade am Griff verschoben oder gedreht: Eingabe bleibt offen
+                const dk = dragRef.current?.kind;
+                if (dk === "tmove" || dk === "trot") {
+                  const el = ev.currentTarget;
+                  setTimeout(() => el.focus({ preventScroll: true }), 0);
+                  return;
+                }
                 // Gleich nach dem Antippen nimmt der Browser den Fokus noch einmal weg: zurückholen
                 if (Date.now() - typingAt.current < 350) {
                   const el = ev.currentTarget;
@@ -1184,6 +1312,9 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 top: `${(typing.y / H) * 100}%`,
                 // Schrift und Zeilenabstand wie im fertigen Text; der erste Zeilenabstand sitzt in der Zeile, daher nach oben ausgleichen
                 marginTop: `${-((typing.lh - LH) / 2) * (typing.h / ANN_W) * fitW}px`,
+                ...(typing.rot && typingHandles
+                  ? { transform: `rotate(${typing.rot}deg)`, transformOrigin: `${((typingHandles.c[0] - typing.x) / ANN_W) * fitW}px ${((typingHandles.c[1] - typing.y) / ANN_W) * fitW}px` }
+                  : {}),
                 color: typing.c,
                 background: typing.bg ?? "rgba(255,255,255,.85)",
                 fontWeight: typing.b ? 700 : 400,

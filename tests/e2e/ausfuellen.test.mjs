@@ -212,10 +212,11 @@ export const tests = {
     await page.mouse.down();
     for (let i = 1; i <= 16; i++) await page.mouse.move(...at(0.1 + i * 0.04, 0.8 - Math.sin((i / 16) * Math.PI) * 0.12));
     await page.mouse.up();
-    const ds = await page.locator("[data-testid=ann-svg] path").evaluateAll((els) => els.map((e) => e.getAttribute("d")));
-    assert.ok(ds.some((d) => d.includes("Q")), "Pfeil ist gebogen");
+    const own = "[data-testid=ann-svg] > g:first-child > path";
+    const ds = await page.locator(own).evaluateAll((els) => els.map((e) => e.getAttribute("d")));
+    assert.ok(ds.some((d) => d.includes("C")), "Pfeil ist gebogen: " + ds.join(" | ").slice(0, 200));
 
-    // Linie biegen mit dem Griff in der Mitte
+    // Linie biegen: Griff in der Mitte ziehen macht einen Zwischenpunkt, noch einmal ziehen formt weiter
     await page.locator("[data-ann-tool=line]").click();
     await page.getByTestId("ann-curvy").click();
     await page.mouse.move(...at(0.1, 0.2));
@@ -229,8 +230,22 @@ export const tests = {
     await page.mouse.down();
     await page.mouse.move(bend.x + bend.width / 2, bend.y + bend.height / 2 + 50, { steps: 6 });
     await page.mouse.up();
-    const ds2 = await page.locator("[data-testid=ann-svg] path").evaluateAll((els) => els.map((e) => e.getAttribute("d")));
-    assert.ok(ds2.filter((d) => d.includes("Q")).length >= 2, "Linie ist gebogen");
+    assert.equal(await page.getByTestId("ann-via").count(), 1, "ein Zwischenpunkt");
+    const via = await page.getByTestId("ann-via").boundingBox();
+    await page.mouse.move(via.x + via.width / 2, via.y + via.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(via.x + via.width / 2 + 40, via.y + via.height / 2 - 90, { steps: 6 });
+    await page.mouse.up();
+    const bend2 = await page.getByTestId("ann-bend").boundingBox();
+    await page.mouse.move(bend2.x + bend2.width / 2, bend2.y + bend2.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bend2.x + bend2.width / 2, bend2.y + bend2.height / 2 + 60, { steps: 6 });
+    await page.mouse.up();
+    assert.equal(await page.getByTestId("ann-via").count(), 2, "zweiter Zwischenpunkt, S-Kurve");
+    const ds2 = await page.locator(own).evaluateAll((els) => els.map((e) => e.getAttribute("d")));
+    assert.ok(ds2.filter((d) => d.includes("C")).length >= 2, "Linie ist gebogen");
+    await page.getByTestId("ann-straighten").click();
+    assert.equal(await page.getByTestId("ann-via").count(), 0, "Gerade macht sie wieder gerade");
   },
 
   "Ausfüllen: Textfelder rasten links an der Hilfslinie ein, Zeilenabstand fein": async (page, base) => {
@@ -314,6 +329,61 @@ export const tests = {
     for (const t of ["select", "text", "select", "text"]) await page.locator(`[data-ann-tool=${t}]`).click();
     const after = await sheetBox(page);
     assert.ok(Math.abs(after.x - before.x) < 1 && Math.abs(after.y - before.y) < 1, "Blatt bleibt beim Werkzeugwechsel stehen");
+  },
+
+  "Ausfüllen: Textfeld beim Schreiben verschieben und drehen, schneller Radierer ohne Lücken": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    const at = (fx, fy) => [sb.x + sb.width * fx, sb.y + sb.height * fy];
+
+    await page.locator("[data-ann-tool=text]").click();
+    await page.mouse.click(...at(0.3, 0.4));
+    await page.getByTestId("ann-text").fill("Hallo");
+    const t0 = await page.getByTestId("ann-text").boundingBox();
+    const mv = await page.getByTestId("ann-typing-move").boundingBox();
+    await page.mouse.move(mv.x + mv.width / 2, mv.y + mv.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(mv.x + mv.width / 2 + 90, mv.y + mv.height / 2 + 60, { steps: 6 });
+    await page.mouse.up();
+    assert.equal(await page.getByTestId("ann-text").count(), 1, "Eingabe bleibt offen");
+    const t1 = await page.getByTestId("ann-text").boundingBox();
+    assert.ok(t1.x - t0.x > 60 && t1.y - t0.y > 40, "Textfeld beim Schreiben verschoben");
+    await page.keyboard.type("!");
+    assert.equal(await page.getByTestId("ann-text").inputValue(), "Hallo!", "Schreiben geht weiter");
+    const rt = await page.getByTestId("ann-typing-rotate").boundingBox();
+    await page.mouse.move(rt.x + rt.width / 2, rt.y + rt.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(rt.x + rt.width / 2 + 120, rt.y + rt.height / 2 + 80, { steps: 6 });
+    await page.mouse.up();
+    assert.match((await page.getByTestId("ann-text").getAttribute("style")) ?? "", /rotate\(/, "Textfeld gedreht");
+    await page.keyboard.press("Enter");
+    assert.ok((await page.locator("[data-testid=ann-svg] g[transform^=rotate] text").count()) >= 1, "gedreht gespeichert");
+    // ausgewählt: ziehen verschiebt auch im Text-Werkzeug
+    const tb = await textBox(page);
+    await page.waitForTimeout(500);
+    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(tb.x + tb.width / 2 + 70, tb.y + tb.height / 2 + 30, { steps: 5 });
+    await page.mouse.up();
+    const tb2 = await textBox(page);
+    assert.ok(tb2.x - tb.x > 40, "gewähltes Textfeld verschoben");
+    assert.equal(await page.getByTestId("ann-text").count(), 0, "ohne Eingabe zu öffnen");
+
+    // Radierer: ein schneller Zug mit nur einem Messpunkt quer über den Strich trennt ihn sauber
+    await page.locator("[data-ann-tool=pen]").click();
+    await page.mouse.move(...at(0.2, 0.75));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.8, 0.75), { steps: 20 });
+    await page.mouse.up();
+    const n0 = await svgCount(page, "> g:first-child > path");
+    await page.locator("[data-ann-tool=rubber]").click();
+    await page.mouse.move(...at(0.5, 0.65));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.5, 0.85), { steps: 1 });
+    await page.mouse.up();
+    assert.equal((await svgCount(page, "> g:first-child > path")) - n0, 1, "Strich in zwei Teile getrennt, ohne Lücke im Zug");
   },
 
   "Ausfüllen: Nur Stift lässt sich umschalten": async (page, base) => {

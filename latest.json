@@ -1,9 +1,16 @@
 {
-  "version": "1.0.16",
-  "build": 66,
+  "version": "1.0.17",
+  "build": 67,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.16/nodra-1.0.16.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.17/nodra-1.0.17.apk",
   "history": [
+    {
+      "version": "1.0.17",
+      "date": "2026-12-14",
+      "notes": [
+        "Ausfüllen: Antippen neben dem Blatt wählt das gewählte Element ab (und beendet die Texteingabe). Ziehen neben dem Blatt bewegt weiter nur die Ansicht."
+      ]
+    },
     {
       "version": "1.0.16",
       "date": "2026-12-14",
@@ -135,14 +142,6 @@
         "Bild ausfüllen (Aufgabenblätter, Fotos): Mit einem Finger neben dem Blatt bewegst du die Ansicht, ohne dass ein Werkzeug etwas zeichnet, auch wenn eins gewählt ist. Die Werkzeuge arbeiten nur auf dem Blatt. Mit zwei Fingern zoomst du, dazu gibt es Zoom-Knöpfe und „Ganzes Blatt zeigen“",
         "Neu: Auswählen. Antippen wählt einen Text, Strich oder eine Form, dann kannst du sie verschieben, an der Ecke größer oder kleiner ziehen, Farbe und Stärke ändern, doppeln oder entfernen. Doppeltippen auf einen Text ändert ihn",
         "Textfelder: Größe mit A− und A+, fett, jede Farbe (auch eigene). Neue Werkzeuge: Marker, Linie, Pfeil, Rechteck, Kreis, Haken und Kreuz. Löschen entfernt beim Darüberziehen gleich mehrere Elemente. Rückgängig und Wiederholen über mehrere Schritte"
-      ]
-    },
-    {
-      "version": "1.0.2",
-      "date": "2026-12-14",
-      "notes": [
-        "Seitenleiste: Ordner und Seiten lassen sich jetzt gezielt zwischen andere ziehen. Beim Ziehen zeigt ein Strich, wo der Eintrag landet: am oberen oder unteren Rand einer Zeile davor oder danach, in der Mitte einer Ordner-Zeile hinein",
-        "Ordner stehen weiter über den Seiten, lassen sich aber untereinander beliebig umsortieren (auch zwischen Ordner ziehen, ohne ihn zu öffnen). Seiten lassen sich zwischen Seiten ziehen, auch in andere Ordner. Das gilt bei „Eigene Reihenfolge“; bei fester Sortierung bleibt es beim Verschieben in Ordner"
       ]
     }
   ]

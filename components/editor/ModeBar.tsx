@@ -11,6 +11,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { AlignCenter, AlignLeft, AlignRight, CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, Maximize2, PencilRuler, Rows3, Trash2, WandSparkles, WrapText } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
+import { PanelLeft, PanelTop } from "lucide-react";
+import { TableLinesPanel } from "@/components/editor/TableLines";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
@@ -35,7 +37,7 @@ import { SHEET_BGS, setPageSheet, sheetOf } from "@/lib/sheetStyle";
 import { usePhoneView } from "@/lib/phoneView";
 import { useVoice } from "@/lib/voice";
 import {
-  BG_KEYS, TABLE_TEMPLATES, filterOf, insertSum, insertTemplate, moveColumn, moveRow, setAlign, setBg, setColWidth, setFilter, setZebra,
+  BG_KEYS, TABLE_TEMPLATES, filterOf, insertSum, insertTemplate, moveColumn, moveRow, setAlign, setBg, setBodyAlign, setColWidth, setFilter, setHeadAlign, setZebra,
   sortColumn, tableState, type Bg,
 } from "@/components/editor/tableExtras";
 import { ArrowDownAZ, ArrowUpAZ, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Filter, PaintBucket, StretchHorizontal } from "lucide-react";
@@ -123,6 +125,7 @@ const highlightColors = [
 ];
 
 function Schreiben() {
+  const [linesOpen, setLinesOpen] = useState(false);
   const phone = usePhoneView();
   const editor = useEditorStore((s) => s.editor);
   const voice = useVoice(editor);
@@ -248,6 +251,11 @@ function Schreiben() {
     { divider: true } as MenuItem,
     { label: "Ohne Farbe", icon: Eraser, onSelect: () => editor && setBg(editor, null) },
   ];
+  const alignItems = (cur: "left" | "center" | "right" | null, set: (a: "left" | "center" | "right" | null) => void): MenuItem[] => [
+    { label: "Linksbündig", icon: AlignLeft, checked: !cur || cur === "left", onSelect: () => set(null) },
+    { label: "Zentriert", icon: AlignCenter, checked: cur === "center", onSelect: () => set("center") },
+    { label: "Rechtsbündig", icon: AlignRight, checked: cur === "right", onSelect: () => set("right") },
+  ];
   const widthItems: MenuItem[] = [
     { label: "Schmal", onSelect: () => editor && setColWidth(editor, 80) },
     { label: "Normal", onSelect: () => editor && setColWidth(editor, 140) },
@@ -341,6 +349,16 @@ function Schreiben() {
           <Btn icon={Rows3} text="Streifen" label="Zeilen abwechselnd einfärben" active={tbl.zebra} onClick={() => editor && setZebra(editor, !tbl.zebra)} />
         </Group>
       )}
+      {st?.table && tbl && (
+        <Group label="Tabellenstil" anchor="table-style">
+          <Btn icon={PanelTop} text="Kopfzeile" label="Erste Zeile als Kopfzeile" active={tbl.headRow} onClick={() => run()?.toggleHeaderRow().run()} />
+          <Btn icon={PanelLeft} text="Kopfspalte" label="Erste Spalte als Kopfspalte" active={tbl.headCol} onClick={() => run()?.toggleHeaderColumn().run()} />
+          <Menu label="Kopfzeile ausrichten" keepFocus width={190} items={alignItems(tbl.headAlign, (a) => editor && setHeadAlign(editor, a))} className={menuCls(!!tbl.headAlign)} trigger={<span className="flex items-center gap-1"><PanelTop size={15} />{tbl.headAlign === "center" ? <AlignCenter size={15} /> : tbl.headAlign === "right" ? <AlignRight size={15} /> : <AlignLeft size={15} />}</span>} />
+          <Menu label="Inhalt ausrichten" keepFocus width={190} items={alignItems(tbl.bodyAlign, (a) => editor && setBodyAlign(editor, a))} className={menuCls(!!tbl.bodyAlign)} trigger={<span className="flex items-center gap-1"><Rows3 size={15} />{tbl.bodyAlign === "center" ? <AlignCenter size={15} /> : tbl.bodyAlign === "right" ? <AlignRight size={15} /> : <AlignLeft size={15} />}</span>} />
+          <Btn icon={Grid3x3} text="Linien" label="Linien der Tabelle einstellen" active={linesOpen || !!tbl.lines} onClick={() => setLinesOpen((o) => !o)} />
+        </Group>
+      )}
+      {linesOpen && st?.table && tbl && editor && <TableLinesPanel editor={editor} lines={tbl.lines} onClose={() => setLinesOpen(false)} />}
       {st?.table && tbl && (
         <Group label="Ordnen" anchor="table-order">
           <Btn icon={ArrowUp} label="Zeile nach oben" disabled={!tbl.canSort || tbl.row <= 1} onClick={() => editor && moveRow(editor, -1)} />
@@ -480,11 +498,9 @@ function Schreiben() {
   );
 }
 
-/** Suchen, Gliederung und Blattvorlage der Seite */
+/** Blattvorlage der Seite (Suchen und Gliederung sitzen in der Tab-Zeile) */
 function PageGroup() {
   const pageId = useUi((s) => s.pageId);
-  const panel = useUi((s) => s.panel);
-  const setPanel = useUi((s) => s.setPanel);
   const page = useLiveQuery(() => (pageId ? db.pages.get(pageId) : undefined), [pageId]);
   const sh = sheetOf(page);
   const items: MenuItem[] = [
@@ -494,8 +510,6 @@ function PageGroup() {
   ];
   return (
     <Group label="Seite">
-      <Btn icon={TextSearch} label="In der Seite suchen (Strg+F)" onClick={() => window.dispatchEvent(new Event("nodra-find"))} />
-      <Btn icon={ListTree} label="Gliederung" active={panel === "outline"} onClick={() => setPanel(panel === "outline" ? null : "outline")} />
       <Menu
         label="Blattvorlage"
         width={210}
@@ -643,7 +657,7 @@ function Ribbon({ children }: { children: React.ReactNode }) {
     const same = (x: Chip[], y: Chip[]) => x.length === y.length && x.every((c, i) => c.label === y[i]!.label);
     setChips((o) => {
       const nl = cl.slice(-3), nr = cr.slice(0, 3);
-      return same(o.l, nl) && same(o.r, nr) ? o : { l: nl.length || !l ? nl : o.l, r: nr.length || !r ? nr : o.r };
+      return same(o.l, nl) && same(o.r, nr) ? o : { l: nl, r: nr };
     });
   }, []);
   useEffect(() => {
@@ -655,19 +669,25 @@ function Ribbon({ children }: { children: React.ReactNode }) {
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   });
-  const jump = (left: number) => ref.current?.scrollTo({ left: Math.max(0, left - 12), behavior: "smooth" });
+  // zur Gruppe scrollen; ganz vorn immer bis zum Anschlag, damit kein Rest die Pille stehen lässt
+  const jump = (left: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const target = left - 12 < 32 ? 0 : left - 12;
+    const last = el.scrollWidth - el.clientWidth;
+    el.scrollTo({ left: target > last - 32 ? last : target, behavior: "smooth" });
+  };
   const fade = `linear-gradient(90deg, ${edge.l ? "transparent, #000 36px" : "#000, #000 0"}, ${edge.r ? "#000 calc(100% - 36px), transparent" : "#000 100%, #000"})`;
   const chipRow = (side: "l" | "r") => {
-    const on = side === "l" ? edge.l : edge.r;
     const list = chips[side];
     return (
       <div
         data-testid={"ribbon-jump-" + side}
-        aria-hidden={!on}
+        aria-hidden={!list.length}
         className={
           "absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full border border-line bg-surface/95 p-0.5 shadow-[var(--shadow)] backdrop-blur transition-all duration-200 ease-out motion-reduce:transition-none " +
           (side === "l" ? "left-1.5 " : "right-1.5 ") +
-          (on && list.length ? "scale-100 opacity-100" : "pointer-events-none scale-90 opacity-0 " + (side === "l" ? "-translate-x-2" : "translate-x-2"))
+          (list.length ? "scale-100 opacity-100" : "pointer-events-none scale-90 opacity-0 " + (side === "l" ? "-translate-x-2" : "translate-x-2"))
         }
       >
         {side === "l" && <ChevronLeft size={14} className="ml-1 text-muted" />}
@@ -675,7 +695,7 @@ function Ribbon({ children }: { children: React.ReactNode }) {
           <button
             key={c.label}
             type="button"
-            tabIndex={on ? 0 : -1}
+            tabIndex={list.length ? 0 : -1}
             title={c.label}
             aria-label={"Zu " + c.label + " springen"}
             onClick={() => jump(c.left)}
@@ -711,6 +731,9 @@ export function ModeBar() {
   const setMode = useUi((s) => s.setMode);
   const ribbonOpen = useUi((s) => s.ribbonOpen);
   const toggleRibbon = useUi((s) => s.toggleRibbon);
+  const panel = useUi((s) => s.panel);
+  const setPanel = useUi((s) => s.setPanel);
+  const hasEditor = !!useEditorStore((s) => s.editor);
   const phone = usePhoneView();
   const shown = phone ? tabs.filter((t) => t.id !== "zeichnen") : tabs;
   useEffect(() => {
@@ -741,6 +764,30 @@ export function ModeBar() {
           );
         })}
         <div className="flex-1" />
+        {hasEditor && (
+          <>
+            <button
+              type="button"
+              aria-label="In der Seite suchen"
+              title="In der Seite suchen (Strg+F)"
+              onClick={() => window.dispatchEvent(new Event("nodra-find"))}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface2 hover:text-text active:scale-95 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+            >
+              <TextSearch size={17} />
+            </button>
+            <button
+              type="button"
+              aria-label="Gliederung"
+              title="Gliederung"
+              aria-pressed={panel === "outline"}
+              onClick={() => setPanel(panel === "outline" ? null : "outline")}
+              className={"inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors active:scale-95 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 " + (panel === "outline" ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
+            >
+              <ListTree size={17} />
+            </button>
+            <span className="mx-0.5 h-4 w-px bg-line" aria-hidden />
+          </>
+        )}
         <button
           type="button"
           aria-label={ribbonOpen ? "Menü einklappen" : "Menü ausklappen"}

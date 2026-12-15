@@ -1,4 +1,5 @@
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { isolateLine } from "@/components/editor/textExtras";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/react";
 
@@ -74,10 +75,13 @@ export function selectBlockText(editor: Editor, index: number) {
 }
 
 export function applyType(editor: Editor, id: TypeId, clear: boolean) {
+  // Überschrift oder Text gilt nur für die Zeile mit dem Cursor (Umschalt+Enter trennt Zeilen im selben Absatz)
+  if (!clear && (id === "p" || id === "h1" || id === "h2" || id === "h3")) isolateLine(editor);
   const c = editor.chain().focus();
   if (clear) c.clearNodes();
   switch (id) {
     case "p":
+      c.setParagraph();
       break;
     case "h1":
       c.setHeading({ level: 1 });

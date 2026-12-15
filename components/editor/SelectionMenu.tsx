@@ -8,6 +8,9 @@ import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 import { setHeadingLine } from "@/components/editor/textExtras";
 
+const LOUPE_W = 236;
+const LOUPE_H = 62;
+
 type Item = { id: string; icon: LucideIcon; label: string; act: () => void; on?: boolean };
 
 /** Senkrechtes Menü zum markierten Text: am Tablet nach dem Markieren, mit Maus per Rechtsklick */
@@ -18,6 +21,10 @@ export function SelectionMenu() {
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  // Lupe beim Ziehen der Markierungsgriffe: zeigt die Zeile vergrößert über dem Finger
+  const [loupe, setLoupe] = useState<{ x: number; y: number; n: number } | null>(null);
+  const loupeIn = useRef<HTMLDivElement>(null);
+  const loupeSrc = useRef<{ clone: HTMLElement; tx: number; ty: number } | null>(null);
 
   useEffect(() => {
     if (!editor) return;
@@ -26,7 +33,36 @@ export function SelectionMenu() {
     let down = false;
     const dom = editor.view.dom as HTMLElement;
     let lastTouch = 0;
+    let prev = { from: editor.state.selection.from, to: editor.state.selection.to, empty: editor.state.selection.empty };
+    let ticks = 0;
+    /** Zeile um die gezogene Stelle als vergrößerten Ausschnitt vorbereiten */
+    const aim = (at: number) => {
+      const c = editor.view.coordsAtPos(at);
+      let node: Node | null = null;
+      try {
+        node = editor.view.domAtPos(at).node;
+      } catch {
+        node = null;
+      }
+      const el = node ? (node.nodeType === 3 ? node.parentElement : (node as HTMLElement)) : null;
+      const blk = el?.closest("p,h1,h2,h3,li,td,th,blockquote,pre") as HTMLElement | null;
+      if (!blk) return setLoupe(null);
+      const r = blk.getBoundingClientRect();
+      const cs = getComputedStyle(blk);
+      const clone = blk.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+      clone.querySelectorAll(".nodra-fold-btn,.ProseMirror-trailingBreak").forEach((n) => n.remove());
+      Object.assign(clone.style, {
+        position: "absolute", left: "0", top: "0", margin: "0", padding: "0", display: "block", border: "0", background: "none", boxShadow: "none",
+        width: r.width + "px", fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, lineHeight: cs.lineHeight,
+        letterSpacing: cs.letterSpacing, color: cs.color, textAlign: cs.textAlign, whiteSpace: cs.whiteSpace, wordBreak: cs.wordBreak, overflowWrap: cs.overflowWrap,
+      });
+      const S = 1.55;
+      loupeSrc.current = { clone, tx: LOUPE_W / 2 - (c.left - r.left) * S, ty: LOUPE_H / 2 - ((c.top + c.bottom) / 2 - r.top) * S };
+      setLoupe((o) => ({ x: c.left, y: c.top, n: (o?.n ?? 0) + 1 }));
+    };
     const show = () => {
+      setLoupe(null);
       const s = editor.state.selection;
       // nur echte Textauswahl nach eigener Berührung, keine Blöcke und nichts, was Nodra selbst markiert
       if (s.empty || !(s instanceof TextSelection) || !editor.state.doc.textBetween(s.from, s.to, " ").trim()) return setPos(null);
@@ -37,8 +73,22 @@ export function SelectionMenu() {
     const onSel = () => {
       if (!coarse) return;
       if (t) clearTimeout(t);
-      if (editor.state.selection.empty) return setPos(null);
-      if (!down) t = setTimeout(show, 350);
+      const sel = editor.state.selection;
+      const was = prev;
+      prev = { from: sel.from, to: sel.to, empty: sel.empty };
+      if (sel.empty) {
+        ticks = 0;
+        setLoupe(null);
+        return setPos(null);
+      }
+      // Markierung wird mit einem der beiden Griffe verändert: Menü weg, Lupe an der bewegten Seite zeigen
+      if (!was.empty && sel instanceof TextSelection && (was.from !== sel.from || was.to !== sel.to)) {
+        ticks++;
+        lastTouch = Date.now();
+        setPos(null);
+        aim(was.from !== sel.from ? sel.from : sel.to);
+      } else ticks = 0;
+      if (!down) t = setTimeout(show, ticks ? 450 : 350);
     };
     const pd = () => {
       down = true;
@@ -66,6 +116,7 @@ export function SelectionMenu() {
     dom.addEventListener("keydown", key);
     return () => {
       if (t) clearTimeout(t);
+      setLoupe(null);
       editor.off("selectionUpdate", onSel);
       dom.removeEventListener("pointerdown", pd);
       window.removeEventListener("pointerup", pu);
@@ -73,6 +124,14 @@ export function SelectionMenu() {
       dom.removeEventListener("keydown", key);
     };
   }, [editor]);
+
+  useLayoutEffect(() => {
+    const src = loupeSrc.current;
+    const host = loupeIn.current;
+    if (!loupe || !src || !host) return;
+    host.replaceChildren(src.clone);
+    host.style.transform = `translate(${src.tx}px, ${src.ty}px) scale(1.55)`;
+  }, [loupe]);
 
   useLayoutEffect(() => {
     if (!pos || !box.current) return setPlace(null);
@@ -98,7 +157,30 @@ export function SelectionMenu() {
     };
   }, [pos]);
 
-  if (!pos || !editor) return null;
+  const loupeEl =
+    loupe && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            aria-hidden
+            data-testid="sel-loupe"
+            className="nodra-loupe pointer-events-none fixed z-[90] overflow-hidden rounded-2xl border border-white/20 shadow-[0_10px_34px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+            style={{
+              width: LOUPE_W,
+              height: LOUPE_H,
+              left: Math.max(8, Math.min(window.innerWidth - LOUPE_W - 8, loupe.x - LOUPE_W / 2)),
+              top: Math.max(8, loupe.y - LOUPE_H - 26),
+              background: "color-mix(in srgb, var(--surface) 78%, transparent)",
+            }}
+          >
+            <div ref={loupeIn} className="absolute left-0 top-0 origin-top-left" />
+            <div className="absolute inset-y-2 left-1/2 w-[2px] -translate-x-1/2 rounded-full bg-accent" />
+            <div className="absolute inset-0 rounded-2xl" style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 45%)" }} />
+          </div>,
+          document.body,
+        )
+      : null;
+
+  if (!pos || !editor) return loupeEl;
   const run = () => editor.chain().focus(null, { scrollIntoView: false });
   const text = () => {
     const { from, to } = editor.state.selection;
@@ -138,7 +220,10 @@ export function SelectionMenu() {
     },
     { id: "ai", icon: Sparkles, label: "KI fragen", act: () => setPanel("ai") },
   ];
-  return createPortal(
+  return (
+    <>
+      {loupeEl}
+      {createPortal(
     <div
       ref={box}
       role="menu"
@@ -163,5 +248,7 @@ export function SelectionMenu() {
       ))}
     </div>,
     document.body,
+  )}
+    </>
   );
 }

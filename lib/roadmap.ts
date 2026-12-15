@@ -119,6 +119,7 @@ export const roadmap: RoadmapStep[] = [
       i("Pfeile und sichtbarer Cursor (erledigt, 1.0.18)", "-> wird in Docs ein schöner Pfeil; im Textfeld beim Ausfüllen zeigt ein Cursor, wo man schreibt."),
       i("Mehr Pfeile, schlanker Cursor (erledigt, 1.0.19)", "In Docs: <-> ↔, L> ↳ und gestylte Linienpfeile; im Ausfüllen-Textfeld ein schmalerer Cursor und volle Textbreite."),
       i("Formel-Kurzschreibweise, Sprung in der Leiste (erledigt, 1.0.20)", "a/b wird ein Bruch, * ein Malpunkt, h\"k\" ein tiefes k; verdeckte Leistengruppen springen per Symbol am Rand."),
+      i("Editor-Feinschliff (erledigt, 1.0.21)", "Tabellen mit Kopfspalte und einstellbaren Linien, Überschrift und Umschalt+Enter wie gewünscht, Lupe beim Markieren, Pfad mit Ordner oben."),
     ],
   },
   {

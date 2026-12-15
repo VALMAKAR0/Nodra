@@ -2,6 +2,10 @@ package app.nodra.workspace;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.ActionMode;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -12,6 +16,34 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // Kaltstart durch „Teilen“: nur beim ersten Start lesen, nicht nach einem Neuaufbau der Activity
         if (savedInstanceState == null) shared(getIntent());
+        hideSystemSelectionMenu();
+    }
+
+    /** Das schwebende Auswahlmenü des Systems (Samsung: Ausschneiden, Übersetzen …) bleibt aus: die App zeigt ihr eigenes. Die Griffe zum Ziehen bleiben. */
+    private void hideSystemSelectionMenu() {
+        if (getBridge() == null) return;
+        WebView web = getBridge().getWebView();
+        if (web == null) return;
+        ActionMode.Callback off = new ActionMode.Callback() {
+            @Override
+            public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+                return false;
+            }
+
+            @Override
+            public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+                return false;
+            }
+
+            @Override
+            public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                return false;
+            }
+
+            @Override
+            public void onDestroyActionMode(ActionMode mode) {}
+        };
+        web.setCustomSelectionActionModeCallback(off);
     }
 
     @Override

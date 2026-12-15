@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.0.21",
+    "date": "2026-12-14",
+    "notes": [
+      "Pfeile in Docs neu gezeichnet: weich gerundete Linienpfeile, sauber auf der Zeilenmitte (-> ← ↔ ⇒ ↳).",
+      "Tag-Eingabe: schönes eigenes Dropdown statt der Browser-Liste, mit Vorschlägen beim Tippen, Tastatur- und Touch-Bedienung.",
+      "Überschriften: Enter nach einer Überschrift wechselt zu Text, eine Überschrift hat höchstens zwei Zeilen (Umschalt+Enter), danach folgt Text. Der Befehl „Text“ im Slash-Menü macht jetzt auch aus Überschriftzeilen wieder Text.",
+      "Umschalt+Enter hängt nur dann an die Zeile darüber an, wenn dort etwas steht. Auf leerer Zeile entsteht eine eigene Zeile ohne Absatzabstand.",
+      "Tabellen: Kopfspalte (zusätzlich zur Kopfzeile), Kopfzeile und Inhalt getrennt ausrichten (z. B. Kopf mittig, Inhalt links), Linien einstellbar: Rahmen, innen waagerecht, innen senkrecht und Kopf-Trennlinie je ein/aus, mit Stärke, Strichart und Farbe, dazu Voreinstellungen.",
+      "Tabellen: Neue Zeilen übernehmen die Ausrichtung der Spalte, Aufzählungspunkte stehen in zentrierten Zellen direkt vor dem Text.",
+      "Markieren: Beim Ziehen der Markierungsgriffe verschwindet das Menü und eine Glas-Lupe zeigt die Stelle vergrößert. Das Systemmenü (Samsung) wird in der Android-App unterdrückt.",
+      "Kopfzeile: Der Pfad zeigt immer den Ordner der Seite, auch wenn sie über die Startseite geöffnet wurde. Suchen in der Seite und Gliederung sitzen jetzt rechts in der Zeile von Schreiben, Freihand, Zeichnen.",
+      "Werkzeugleiste: Die Sprung-Symbole springen jetzt immer ganz bis zum Anfang oder Ende und verschwinden dann."
+    ]
+  },
+  {
     "version": "1.0.20",
     "date": "2026-12-14",
     "notes": [

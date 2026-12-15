@@ -17,6 +17,7 @@ import { colorOf } from "@/lib/tags";
 import { KindIcon } from "@/components/kindIcon";
 import { useUi } from "@/store/ui";
 import { Planned } from "@/components/ui/Planned";
+import { SuggestInput } from "@/components/ui/SuggestInput";
 import { ghostBtn } from "@/components/ui/styles";
 import { ModeBar } from "@/components/editor/ModeBar";
 import { TextEditor } from "@/components/editor/TextEditor";
@@ -302,22 +303,23 @@ function TagsRow({ page }: { page: Page }) {
             submit();
           }}
         >
-          <input
+          <SuggestInput
             autoFocus
-            list="nodra-tags"
+            symbol
             value={val}
             aria-label="Neuer Tag"
             placeholder="Tag"
-            onChange={(e) => setVal(e.target.value)}
+            onChange={setVal}
+            suggestions={all.filter((x) => !own.includes(x.tag)).map((x) => ({ value: x.tag, color: colorOf(colors, x.tag), hint: x.n ? `${x.n}` : undefined }))}
+            onPick={(v) => {
+              void addTag(page.id, v);
+              setVal("");
+              setAdding(false);
+            }}
             onBlur={submit}
             onKeyDown={(e) => e.key === "Escape" && (setVal(""), setAdding(false))}
             className="h-7 w-32 rounded-full border border-accent bg-transparent px-2.5 text-[12px] outline-none [@media(pointer:coarse)]:h-9"
           />
-          <datalist id="nodra-tags">
-            {all.filter((x) => !own.includes(x.tag)).map((x) => (
-              <option key={x.tag} value={x.tag} />
-            ))}
-          </datalist>
         </form>
       ) : (
         <button

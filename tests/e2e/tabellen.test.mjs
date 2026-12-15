@@ -72,4 +72,39 @@ export const tests = {
     const sichtbar = await page.locator(".ProseMirror table tr").evaluateAll((rows) => rows.filter((r) => getComputedStyle(r).display !== "none").length);
     assert.equal(sichtbar, 2, "Nur Kopfzeile und der Treffer bleiben sichtbar");
   },
+  "Tabelle: Kopfspalte, Ausrichtung Kopf/Inhalt, Linien und neue Zeilen behalten die Ausrichtung": async (page, base) => {
+    await neueSeite(page, base);
+    await page.keyboard.type("/tabelle");
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    const pm = page.locator(".ProseMirror").first();
+    await zelle(page, 4).click();
+    await page.getByRole("button", { name: "Erste Spalte als Kopfspalte" }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await pm.locator(".tableWrapper[data-hcol='1']").count(), 1, "Kopfspalte");
+    // Kopfzeile mittig, Inhalt links
+    await page.getByRole("button", { name: "Kopfzeile ausrichten" }).click();
+    await page.getByRole("menuitem", { name: "Zentriert" }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await pm.locator("tr:first-child th").first().evaluate((e) => getComputedStyle(e).textAlign), "center");
+    assert.equal(await pm.locator("tr:nth-child(2) td").first().evaluate((e) => getComputedStyle(e).textAlign), "left");
+    // Linien: waagerechte aus
+    await page.getByRole("button", { name: "Linien der Tabelle einstellen" }).click();
+    const panel = page.getByTestId("table-lines");
+    await panel.getByRole("switch", { name: /Innen waagerecht/ }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await pm.locator("tr:nth-child(2) td").last().evaluate((e) => getComputedStyle(e).borderBottomWidth), "0px");
+    await panel.getByRole("switch", { name: /Rahmen/ }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await pm.locator(".tableWrapper").evaluate((e) => getComputedStyle(e).borderTopWidth), "0px");
+    await panel.getByRole("button", { name: "Schließen" }).click();
+    // neue Zeile übernimmt die Zentrierung der Spalte
+    await zelle(page, 5).click();
+    await page.getByRole("button", { name: "Zentriert", exact: true }).click();
+    await page.getByRole("button", { name: "Zeile darunter einfügen" }).click();
+    await page.waitForTimeout(200);
+    const aligned = await pm.locator("tr").last().locator("td, th").nth(2).getAttribute("data-align");
+    assert.equal(aligned, "center", "neue Zeile ist wie die Spalte zentriert");
+  },
 };

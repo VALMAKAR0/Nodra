@@ -1,7 +1,7 @@
 import { Extension, type Editor, type JSONContent } from "@tiptap/core";
 import { Table, TableCell, TableHeader } from "@tiptap/extension-table";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { colName, compareCells, evalGrid, fmtResult, isFormula, shown, stats, type CellValue } from "@/lib/tableCalc";
@@ -26,6 +26,32 @@ const cellAttrs = () => ({
   },
 });
 
+export type LineKind = "o" | "h" | "v" | "s";
+export type LineStyle = "solid" | "dashed" | "dotted";
+export type LineDef = { on?: boolean; w?: number; st?: LineStyle; c?: string | null };
+export type Lines = Partial<Record<LineKind, LineDef>>;
+
+/** Bezeichnungen der vier Linienarten: Rahmen, innen waagerecht, innen senkrecht, Trennlinie zwischen Kopf und Inhalt */
+export const LINE_KINDS: { id: LineKind; label: string; hint: string }[] = [
+  { id: "o", label: "Rahmen", hint: "um die ganze Tabelle" },
+  { id: "h", label: "Innen waagerecht", hint: "zwischen den Zeilen" },
+  { id: "v", label: "Innen senkrecht", hint: "zwischen den Spalten" },
+  { id: "s", label: "Kopf-Trennlinie", hint: "unter Kopfzeile und neben Kopfspalte" },
+];
+export const LINE_DEFAULT: Record<LineKind, Required<Pick<LineDef, "on" | "w" | "st">> & { c: string | null }> = {
+  o: { on: true, w: 1, st: "solid", c: null },
+  h: { on: true, w: 1, st: "solid", c: null },
+  v: { on: true, w: 1, st: "solid", c: null },
+  s: { on: true, w: 1, st: "solid", c: null },
+};
+export const lineOf = (lines: Lines | null | undefined, k: LineKind) => ({ ...LINE_DEFAULT[k], ...(lines?.[k] ?? {}) });
+const STRONG = "color-mix(in srgb, var(--line) 60%, var(--text))";
+const lineCss = (k: LineKind, d: LineDef) => {
+  const l = { ...LINE_DEFAULT[k], ...d };
+  if (!l.on) return "0 none";
+  return `${l.w}px ${l.st} ${l.c ?? (k === "s" ? STRONG : "var(--line)")}`;
+};
+
 export const StyledTable = Table.extend({
   addAttributes() {
     return {
@@ -35,7 +61,42 @@ export const StyledTable = Table.extend({
         parseHTML: (el: HTMLElement) => el.getAttribute("data-zebra") !== "0",
         renderHTML: () => ({}),
       },
+      headAlign: { default: null as Align | null, parseHTML: () => null, renderHTML: () => ({}) },
+      bodyAlign: { default: null as Align | null, parseHTML: () => null, renderHTML: () => ({}) },
+      lines: { default: null as Lines | null, parseHTML: () => null, renderHTML: () => ({}) },
     };
+  },
+  // Neue Zeilen übernehmen die Ausrichtung der Zellen daneben (sonst fängt jede Zeile wieder linksbündig an)
+  addCommands() {
+    const base = this.parent?.() as Record<string, () => (props: any) => boolean>;
+    const wrap = (name: "addRowAfter" | "addRowBefore") => () => (props: any) => {
+      const c = tableCtx(props.state);
+      const ok = base[name]!()(props);
+      if (!ok || !c || !props.dispatch) return ok;
+      const after = name === "addRowAfter";
+      const newRow = after ? c.rect.bottom : c.rect.top;
+      const tr = props.tr as Transaction;
+      const t = tr.doc.nodeAt(c.pos);
+      if (!t || t.type.spec.tableRole !== "table") return ok;
+      const map = TableMap.get(t);
+      const isHead = (r: number) => {
+        let all = true;
+        for (let col = 0; col < map.width; col++) all = all && t.nodeAt(map.map[r * map.width + col]!)?.type.name === "tableHeader";
+        return all;
+      };
+      let src = after ? newRow - 1 : newRow + 1;
+      if (src < 0 || src >= map.height || isHead(src)) src = after ? newRow + 1 : newRow - 1;
+      if (src < 0 || src >= map.height || isHead(src)) return ok;
+      for (let col = 0; col < map.width; col++) {
+        const so = map.map[src * map.width + col]!;
+        const to = map.map[newRow * map.width + col]!;
+        const a = t.nodeAt(so)?.attrs.align;
+        const dst = t.nodeAt(to);
+        if (a && dst && !dst.attrs.align) tr.setNodeMarkup(c.pos + 1 + to, undefined, { ...dst.attrs, align: a });
+      }
+      return ok;
+    };
+    return { ...base, addRowAfter: wrap("addRowAfter"), addRowBefore: wrap("addRowBefore") } as never;
   },
 });
 export const StyledCell = TableCell.extend({ addAttributes: function () { return { ...this.parent?.(), ...cellAttrs() }; } });
@@ -91,6 +152,25 @@ export function gridOf(table: PMNode, map = TableMap.get(table)) {
   return { grid, offs };
 }
 
+/** Kopfzeile/-spalte, Ausrichtung und Linien einer Tabelle als Attribute für das CSS */
+function tableDeco(node: PMNode, map: TableMap): Record<string, string> {
+  const head = (r: number, c: number) => node.nodeAt(map.map[r * map.width + c]!)?.type.name === "tableHeader";
+  let hrow = map.height > 1;
+  for (let c = 0; c < map.width; c++) hrow = hrow && head(0, c);
+  let hcol = map.width > 1;
+  for (let r = 0; r < map.height; r++) hcol = hcol && head(r, 0);
+  const a: Record<string, string> = { "data-zebra": node.attrs.zebra === false ? "0" : "1" };
+  let style = `--cols:${map.width}`;
+  if (hrow) a["data-hrow"] = "1";
+  if (hcol) a["data-hcol"] = "1";
+  if (node.attrs.headAlign) a["data-ha"] = String(node.attrs.headAlign);
+  if (node.attrs.bodyAlign) a["data-ba"] = String(node.attrs.bodyAlign);
+  const lines = node.attrs.lines as Lines | null;
+  if (lines) for (const k of ["o", "h", "v", "s"] as LineKind[]) if (lines[k]) style += `;--l${k}:${lineCss(k, lines[k]!)}`;
+  a.style = style;
+  return a;
+}
+
 // ——— Ansicht: Zahlen rechts, Formelergebnisse, Streifen, Filter ———
 
 type Filters = { pos: number; q: string }[];
@@ -122,10 +202,7 @@ export const TableView = Extension.create({
               const { grid, offs } = gridOf(node, map);
               const vals = evalGrid(grid);
               decos.push(
-                Decoration.node(pos, pos + node.nodeSize, {
-                  "data-zebra": node.attrs.zebra === false ? "0" : "1",
-                  style: `--cols:${map.width}`,
-                }),
+                Decoration.node(pos, pos + node.nodeSize, tableDeco(node, map)),
               );
               const start = pos + 1;
               for (let r = 0; r < map.height; r++)
@@ -226,6 +303,38 @@ export function setZebra(editor: Editor, on: boolean) {
   const c = tableCtx(editor.state);
   if (!c) return;
   editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, zebra: on }));
+}
+
+export function setHeadAlign(editor: Editor, a: Align | null) {
+  const c = tableCtx(editor.state);
+  if (!c) return;
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, headAlign: a }));
+}
+export function setBodyAlign(editor: Editor, a: Align | null) {
+  const c = tableCtx(editor.state);
+  if (!c) return;
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, bodyAlign: a }));
+}
+
+/** Eine Linienart ändern; ohne Angabe bleibt der Standard (null entfernt die Abweichung) */
+export function setLine(editor: Editor, kind: LineKind, patch: LineDef | null) {
+  const c = tableCtx(editor.state);
+  if (!c) return;
+  const cur = (c.table.attrs.lines as Lines | null) ?? {};
+  const next: Lines = { ...cur };
+  if (patch === null) delete next[kind];
+  else next[kind] = { ...(cur[kind] ?? {}), ...patch };
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, lines: Object.keys(next).length ? next : null }));
+}
+/** Voreinstellungen: alle Linien, nur waagerechte, nur der Rahmen, keine */
+export function setLinePreset(editor: Editor, preset: "alle" | "waagerecht" | "rahmen" | "keine") {
+  const c = tableCtx(editor.state);
+  if (!c) return;
+  const off = { on: false };
+  const on = { on: true };
+  const lines: Lines | null =
+    preset === "alle" ? null : preset === "waagerecht" ? { o: off, v: off, h: on, s: on } : preset === "rahmen" ? { h: off, v: off, s: off, o: on } : { o: off, h: off, v: off, s: off };
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, lines }));
 }
 
 export function setFilter(editor: Editor, q: string) {
@@ -363,7 +472,7 @@ export function selectionStats(state: EditorState): { text: string; where: strin
   return { where: multi ? "Auswahl" : `Spalte ${colName(c.rect.left)}`, text: `Σ ${fmtResult(s.sum)} · Ø ${fmtResult(s.avg)} · n ${s.n} · min ${fmtResult(s.min)} · max ${fmtResult(s.max)}` };
 }
 
-export type TableState = { inTable: boolean; zebra: boolean; align: Align | null; bg: Bg | null; filter: string; stats: ReturnType<typeof selectionStats>; row: number; rows: number; col: number; cols: number; canSort: boolean };
+export type TableState = { inTable: boolean; zebra: boolean; headRow: boolean; headCol: boolean; headAlign: Align | null; bodyAlign: Align | null; lines: Lines | null; align: Align | null; bg: Bg | null; filter: string; stats: ReturnType<typeof selectionStats>; row: number; rows: number; col: number; cols: number; canSort: boolean };
 
 export function tableState(editor: Editor): TableState | null {
   const c = tableCtx(editor.state);
@@ -372,6 +481,19 @@ export function tableState(editor: Editor): TableState | null {
   return {
     inTable: true,
     zebra: c.table.attrs.zebra !== false,
+    headRow: (() => {
+      let all = c.map.height > 1;
+      for (let k = 0; k < c.map.width; k++) all = all && c.table.nodeAt(c.map.map[k]!)?.type.name === "tableHeader";
+      return all;
+    })(),
+    headCol: (() => {
+      let all = c.map.width > 1;
+      for (let r = 0; r < c.map.height; r++) all = all && c.table.nodeAt(c.map.map[r * c.map.width]!)?.type.name === "tableHeader";
+      return all;
+    })(),
+    headAlign: (c.table.attrs.headAlign as Align | null) ?? null,
+    bodyAlign: (c.table.attrs.bodyAlign as Align | null) ?? null,
+    lines: (c.table.attrs.lines as Lines | null) ?? null,
     align: (cell?.attrs.align as Align | null) ?? null,
     bg: (cell?.attrs.bg as Bg | null) ?? null,
     filter: filterOf(editor.state),

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDownAZ, ArrowDownWideNarrow, Check, Hash, Merge, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
+import { SuggestInput } from "@/components/ui/SuggestInput";
 import { ghostBtn, iconBtn } from "@/components/ui/styles";
 import { tagStyle, useAllTags, useTagColors, useWorkspaces } from "@/lib/hooks";
 import { TAG_COLORS, cleanTag, colorOf, createTag, deleteTag, renameTag, setTagColor, validTag } from "@/lib/tags";
@@ -191,14 +192,16 @@ export function TagsDialog() {
                 >
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-muted">#</span>
-                    <input
+                    <SuggestInput
                       autoFocus
-                      list="nodra-tags-all"
+                      wrapClass="min-w-0 flex-1"
                       data-testid="tag-rename-input"
                       value={open.val}
-                      onChange={(e) => setEdit({ ...open, val: e.target.value })}
+                      onChange={(v) => setEdit({ ...open, val: v })}
+                      suggestions={tags.filter((x) => x.tag !== t.tag).map((x) => ({ value: x.tag, hint: x.n ? `${x.n}` : undefined }))}
+                      onPick={(v) => setEdit({ ...open, val: v })}
                       onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setEdit(null))}
-                      className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-accent [@media(pointer:coarse)]:h-11"
+                      className="h-9 w-full rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-accent [@media(pointer:coarse)]:h-11"
                     />
                     <button type="submit" disabled={busy || bad} data-testid="tag-rename-ok" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-accent-contrast disabled:opacity-50 [@media(pointer:coarse)]:h-11">
                       {into ? <Merge size={15} /> : <Check size={15} />}
@@ -241,11 +244,6 @@ export function TagsDialog() {
         })}
       </ul>
       {!list.length && <p className="py-6 text-center text-sm text-muted">{tags.length ? "Kein Tag passt zur Suche." : "Noch keine Tags. Vergib sie unter dem Seitentitel oder mit #wort im Text."}</p>}
-      <datalist id="nodra-tags-all">
-        {tags.map((t) => (
-          <option key={t.tag} value={t.tag} />
-        ))}
-      </datalist>
     </Dialog>
   );
 }

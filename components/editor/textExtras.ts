@@ -66,6 +66,89 @@ export function indentSel(ed: Editor, d: 1 | -1): boolean {
   return true;
 }
 
+// ——— Enter und Umschalt+Enter ———
+
+const lineHasText = (state: EditorState) => {
+  const { $from } = state.selection;
+  let has = false;
+  $from.parent.forEach((c, off) => {
+    if (off >= $from.parentOffset) return;
+    if (c.type.name === "hardBreak") has = false;
+    else if (c.isText) {
+      const t = off + c.nodeSize <= $from.parentOffset ? c.text! : c.text!.slice(0, $from.parentOffset - off);
+      if (t.trim()) has = true;
+    } else has = true;
+  });
+  return has;
+};
+
+/** teilt den Textblock am Cursor; der Teil dahinter wird ein Absatz (optional ohne Abstand nach oben) */
+function splitToParagraph(ed: Editor, tight: boolean): boolean {
+  const { state } = ed;
+  const { $from } = state.selection;
+  const para = state.schema.nodes.paragraph;
+  if (!para) return false;
+  const attrs = tight ? { ...($from.parent.type === para ? $from.parent.attrs : {}), tight: true } : undefined;
+  const tr = state.tr.split($from.pos, 1, [{ type: para, attrs }]);
+  tr.setSelection(TextSelection.create(tr.doc, $from.pos + 2));
+  ed.view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/**
+ * Enter nach einer Überschrift wechselt zu Text. Umschalt+Enter hängt nur dann eine Zeile an, wenn in der aktuellen Zeile etwas steht;
+ * sonst ist es eine eigene Zeile (kleiner Absatz ohne Abstand). Überschriften haben höchstens zwei Zeilen, danach folgt Text.
+ */
+export const LineBreaks = Extension.create({
+  name: "lineBreaks",
+  priority: 1100,
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          tight: {
+            default: false,
+            keepOnSplit: false,
+            parseHTML: (el: HTMLElement) => el.hasAttribute("data-tight"),
+            renderHTML: (a: Record<string, unknown>) => (a.tight ? { "data-tight": "1" } : {}),
+          },
+        },
+      },
+    ];
+  },
+  addKeyboardShortcuts() {
+    return {
+      Enter: ({ editor }) => {
+        const sel = editor.state.selection;
+        const { $from } = sel;
+        if (!sel.empty || $from.parent.type.name !== "heading") return false;
+        if ($from.parentOffset !== $from.parent.content.size) return false;
+        return splitToParagraph(editor, false);
+      },
+      "Shift-Enter": ({ editor }) => {
+        const { state } = editor;
+        const sel = state.selection;
+        if (!sel.empty) return false;
+        const { $from } = sel;
+        const par = $from.parent;
+        if (par.type.name === "heading") {
+          let breaks = 0;
+          par.forEach((c) => {
+            if (c.type.name === "hardBreak") breaks++;
+          });
+          return breaks >= 1 ? splitToParagraph(editor, false) : false;
+        }
+        if (par.type.name !== "paragraph") return false;
+        const up = $from.depth > 0 ? $from.node($from.depth - 1).type.name : "";
+        if (up === "listItem" || up === "taskItem") return false;
+        if (lineHasText(state)) return false;
+        return splitToParagraph(editor, true);
+      },
+    };
+  },
+});
+
 // ——— Nummerierung 1, a, A, i, I ———
 
 export type ListStyle = "1" | "a" | "A" | "i" | "I";

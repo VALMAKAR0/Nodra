@@ -147,4 +147,112 @@ export const tests = {
     await page.getByRole("button", { name: "Einfügen", exact: true }).click();
     await page.locator(".ProseMirror .katex .mfrac").first().waitFor();
   },
+  "Enter nach Überschrift gibt Text, Überschrift hat höchstens zwei Zeilen": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Zeilen");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    await page.keyboard.type("## Kopf");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("danach");
+    const pm = page.locator(".ProseMirror").first();
+    assert.equal(await pm.locator("h2").count(), 1);
+    assert.match(await pm.locator("p", { hasText: "danach" }).first().innerText(), /danach/, "Text nach Enter ist ein Absatz");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("## A");
+    await page.waitForTimeout(100);
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("B");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("C");
+    assert.equal(await pm.locator("h2", { hasText: "B" }).count(), 1, "zwei Zeilen bleiben Überschrift");
+    assert.equal(await pm.locator("h2", { hasText: "C" }).count(), 0, "die dritte Zeile ist Text");
+    assert.equal(await pm.locator("p", { hasText: /^C$/ }).count(), 1);
+  },
+  "Umschalt+Enter hängt nur an, wenn in der Zeile etwas steht; sonst eigene Zeile ohne Abstand": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Hoch");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    await page.keyboard.type("eins");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("zwei");
+    const pm = page.locator(".ProseMirror").first();
+    assert.equal(await pm.locator("p br:not(.ProseMirror-trailingBreak)").count(), 1, "mit Text davor: Zeilenumbruch im selben Absatz");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("frei");
+    assert.equal(await pm.locator("p[data-tight]", { hasText: "frei" }).count(), 1, "leere Zeile: eigener Absatz ohne Abstand");
+    const mt = await pm.locator("p[data-tight]").evaluate((e) => getComputedStyle(e).marginTop);
+    assert.equal(mt, "0px");
+  },
+  "Slash „Text“ macht aus einer Überschriftzeile wieder Text": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Wechsel");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    await page.keyboard.type("## Kopf");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("/text");
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("normal");
+    const pm = page.locator(".ProseMirror").first();
+    assert.equal(await pm.locator("h2", { hasText: "normal" }).count(), 0, "bleibt keine Überschrift");
+    assert.equal(await pm.locator("p", { hasText: "normal" }).count(), 1);
+  },
+  "Kopfzeile: Pfad mit Ordner, Suche und Gliederung stehen in der Tab-Zeile": async (page, base) => {
+    await open(page, base);
+    await page.evaluate(async () => {
+      const req = indexedDB.open("nodra");
+      await new Promise((res) => {
+        req.onsuccess = () => {
+          const tx = req.result.transaction(["pages", "folders"], "readwrite");
+          tx.objectStore("pages").getAll().onsuccess = (e) => {
+            const ws = e.target.result[0].workspace_id;
+            const t = Date.now();
+            tx.objectStore("folders").put({ id: "fo-pfad", workspace_id: ws, parent_id: null, name: "Pfadordner", order: 1, created_at: t, updated_at: t, deleted_at: null });
+            tx.objectStore("pages").put({ id: "pg-pfad", workspace_id: ws, title: "Pfadseite", kind: "text", favorite: false, order: 1, folder_id: "fo-pfad", created_at: t, updated_at: t + 50, deleted_at: null });
+          };
+          tx.oncomplete = res;
+        };
+      });
+    });
+    await page.reload();
+    await page.waitForTimeout(800);
+    await page.getByText("Pfadordner").first().click();
+    await page.getByRole("button", { name: /Pfadseite/ }).first().click();
+    await page.getByTestId("topbar-folder").first().waitFor();
+    assert.match(await page.locator("header nav[aria-label=Pfad]").innerText(), /Bibliothek\s*\/\s*Pfadordner\s*\/\s*Pfadseite/);
+    const tabs = page.getByRole("tablist", { name: "Werkzeug-Modus" });
+    await tabs.getByRole("button", { name: "Gliederung" }).waitFor();
+    await tabs.getByRole("button", { name: "In der Seite suchen" }).waitFor();
+  },
+  "Tag-Eingabe: eigenes Dropdown schlägt vorhandene Tags vor": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Erste");
+    await page.getByTestId("add-tag").click();
+    await page.keyboard.type("alp");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Zweite");
+    await page.getByTestId("add-tag").click();
+    await page.keyboard.type("al");
+    const list = page.getByTestId("suggest-list");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-testid=suggest-list]")).opacity === "1");
+    assert.match(await list.innerText(), /alp/);
+    await list.getByRole("option").first().click();
+    await page.waitForTimeout(250);
+    assert.equal(await page.getByTestId("tags-row").getByText("#alp").count() >= 1, true);
+  },
 };

@@ -3,7 +3,8 @@
 import { SyncChip } from "@/components/sync/SyncChip";
 import { useEffect, useState } from "react";
 import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun } from "lucide-react";
-import { usePage } from "@/lib/hooks";
+import { useFolders, usePage } from "@/lib/hooks";
+import type { Folder } from "@/lib/db";
 import { useUi } from "@/store/ui";
 import { Menu } from "@/components/ui/Menu";
 import { usePageMenu } from "@/components/pageMenu";
@@ -27,6 +28,17 @@ export function Topbar() {
   const livePage = usePage(view === "editor" ? pageId : null);
   const page = livePage?.id === pageId ? livePage : undefined;
   const menuFor = usePageMenu();
+  const folders = useFolders();
+  const openFolder = useUi((s) => s.openFolder);
+  // Ordnerpfad der geöffneten Seite, egal ob sie über Bibliothek, Startseite oder Suche geöffnet wurde
+  const path: Folder[] = [];
+  if (view === "editor" && page?.folder_id && folders) {
+    let cur = folders.find((f) => f.id === page.folder_id);
+    while (cur && path.length < 20) {
+      path.unshift(cur);
+      cur = cur.parent_id ? folders.find((f) => f.id === cur!.parent_id) : undefined;
+    }
+  }
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line glass px-2 sm:px-4">
@@ -58,7 +70,15 @@ export function Topbar() {
         </button>
         {view !== "library" && (
           <>
-            <span className="hidden text-muted sm:inline">/</span>
+            {path.map((f, i) => (
+              <span key={f.id} className={"flex min-w-0 items-center gap-1.5 " + (i < path.length - 1 ? "hidden sm:flex" : "")} data-testid="topbar-folder">
+                <span className="hidden text-muted sm:inline">/</span>
+                <button type="button" title={`Ordner ${f.name} öffnen`} onClick={() => openFolder(f.id)} className="max-w-[10rem] truncate rounded-md px-2 py-1 text-muted hover:bg-surface2 hover:text-text">
+                  {f.name}
+                </button>
+              </span>
+            ))}
+            <span className={"text-muted " + (path.length ? "" : "hidden sm:inline")}>/</span>
             <span className="truncate px-1 font-semibold">{view === "editor" ? page?.title || "Ohne Titel" : viewNames[view]}</span>
           </>
         )}

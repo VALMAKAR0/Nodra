@@ -20,6 +20,12 @@ export const tests = {
     const txt = await page.locator(".ProseMirror").first().innerText();
     assert.match(txt, /a → b ← c ⇒ d ↔ e/, txt);
     await page.keyboard.press("Enter");
+    await page.keyboard.type("<->");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("L> Unterpunkt");
+    assert.match(await page.locator(".ProseMirror").first().innerText(), /↔\s+↳ Unterpunkt/, "<-> und L> am Zeilenanfang");
+    assert.ok((await page.locator(".ProseMirror .nodra-arrow").count()) >= 6, "Pfeile sind als schlanke Linienpfeile gezeichnet");
+    await page.keyboard.press("Enter");
     await page.keyboard.type("q ->");
     await page.keyboard.press("Backspace");
     assert.match(await page.locator(".ProseMirror").first().innerText(), /q ->/, "Rücktaste macht den Pfeil rückgängig");

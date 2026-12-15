@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Check, ChevronDown, Circle, Copy, Eraser, Highlighter, Italic, Maximize, Minus, MousePointer2, MoveUpRight, Pen, PenTool, Redo2, SendToBack, Spline, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
+import { arrowAt } from "@/lib/arrows";
 import { useBack } from "@/lib/back";
 import { watchAttachmentUrl } from "@/lib/attachments";
 import {
@@ -307,19 +308,19 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     return null;
   };
 
-  // Lage des Textfelds im Blatt (gilt für Eingabefeld und Cursor-Anzeige)
+  // Lage des Textfelds im Blatt. Das Feld wird in Blatteinheiten gesetzt (1 Einheit = 1 Pixel) und dann auf die Blattgröße verkleinert:
+  // So bricht die Schrift genauso um und ist genauso breit wie im fertigen Text, auch bei kleiner Schrift.
   const sc = fitW / ANN_W;
-  const taPos =
+  const taOuter = typing ? { left: `${(typing.x / ANN_W) * 100}%`, top: `${(typing.y / H) * 100}%`, width: 0, height: 0, transform: `scale(${sc})`, transformOrigin: "0 0" } : null;
+  const taInner =
     typing && typingHandles
       ? {
-          left: `${(typing.x / ANN_W) * 100}%`,
-          top: `${(typing.y / H) * 100}%`,
           // der erste Zeilenabstand sitzt in der Zeile, daher nach oben ausgleichen
-          marginTop: `${-((typing.lh - LH) / 2) * typing.h * sc}px`,
-          ...(typing.rot ? { transform: `rotate(${typing.rot}deg)`, transformOrigin: `${(typingHandles.c[0] - typing.x) * sc}px ${(typingHandles.c[1] - typing.y) * sc}px` } : {}),
+          marginTop: `${-((typing.lh - LH) / 2) * typing.h}px`,
+          ...(typing.rot ? { transform: `rotate(${typing.rot}deg)`, transformOrigin: `${typingHandles.c[0] - typing.x}px ${typingHandles.c[1] - typing.y}px` } : {}),
         }
       : null;
-  const taWidth = typingObj ? Math.max(textGeom(typingObj).w, typing!.h * 2) + typing!.h * 0.4 : 0;
+  const taWidth = typingObj ? Math.max(textGeom(typingObj).w, typing!.h * 2) + typing!.h * 0.7 : 0;
   /** Wo der Cursor steht (in Blattpixeln im Feld): damit man ihn auch auf unruhigem Hintergrund sieht */
   const caretPos = (() => {
     if (!typing) return null;
@@ -331,7 +332,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     const off = typing.al === "c" ? (taWidth - lw) / 2 : typing.al === "r" ? taWidth - lw : 0;
     const step = typing.h * typing.lh;
     const hh = typing.h * 1.15;
-    return { x: (off + wOf(before[li]!)) * sc, y: (li * step + (step - hh) / 2) * sc, h: hh * sc, line: li + 1, col: before[li]!.length + 1 };
+    return { x: off + wOf(before[li]!), y: li * step + (step - hh) / 2, h: hh, line: li + 1, col: before[li]!.length + 1 };
   })();
 
   const commitText = () => {
@@ -1366,7 +1367,8 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
             )}
             {tool === "rubber" && hover && <circle data-testid="ann-eraser" cx={hover[0]} cy={hover[1]} r={eraseR} fill="rgba(255,255,255,.25)" stroke="#475569" strokeWidth={1.5 / unit} strokeDasharray={`${4 / unit} ${3 / unit}`} />}
           </svg>
-          {typing && (
+          {typing && taOuter && taInner && caretPos && (
+            <div className="absolute" style={taOuter}>
             <textarea
               ref={(el) => {
                 // Fokus ohne den Browser scrollen zu lassen, sonst springt die Ansicht weg
@@ -1379,10 +1381,10 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 let v = el.value;
                 let c = el.selectionStart;
                 // -> und <- werden direkt zu Pfeilen
-                const m = /(?:-{1,2}>|<-)$/.exec(v.slice(0, c));
+                const m = arrowAt(v.slice(0, c));
                 if (m) {
-                  v = v.slice(0, c - m[0].length) + (m[0].endsWith(">") ? "→" : "←") + v.slice(c);
-                  c = c - m[0].length + 1;
+                  v = v.slice(0, c - m.len) + m.ch + v.slice(c);
+                  c = c - m.len + 1;
                   flushSync(() => setTyping({ ...typing, s: v }));
                   el.setSelectionRange(c, c);
                 } else setTyping({ ...typing, s: v });
@@ -1431,30 +1433,31 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
               }}
               wrap="off"
               spellCheck={false}
-              className="absolute resize-none overflow-hidden whitespace-pre rounded-sm p-0 outline-none"
+              className="absolute left-0 top-0 resize-none overflow-hidden whitespace-pre rounded-sm p-0"
               style={{
-                ...taPos,
+                ...taInner,
                 caretColor: "transparent",
                 color: typing.c,
                 background: typing.bg ?? "transparent",
-                boxShadow: "0 0 0 1.5px #2563eb",
+                // Rahmen mit Luft um den Text, immer gleich dünn auf dem Bildschirm
+                outline: `${1.5 / unit}px solid #2563eb`,
+                outlineOffset: `${6 / unit}px`,
                 fontWeight: typing.b ? 700 : 400,
                 fontStyle: typing.i ? "italic" : "normal",
                 textDecoration: typing.u ? "underline" : "none",
                 textAlign: typing.al === "c" ? "center" : typing.al === "r" ? "right" : "left",
                 fontFamily: FONTS[typing.ff].css,
-                fontSize: `${(typing.h / ANN_W) * fitW}px`,
+                fontSize: `${typing.h}px`,
                 lineHeight: typing.lh,
                 // Breite aus dem gemessenen Text: kein Umbruch, nur wenig Platz für den Cursor
-                width: `${taWidth * sc}px`,
+                width: `${taWidth}px`,
               }}
               rows={Math.max(1, typing.s.split("\n").length)}
             />
-          )}
-          {typing && taPos && caretPos && (
-            <div aria-hidden="true" data-testid="ann-caret-box" className="pointer-events-none absolute" style={{ ...taPos, width: 0, height: 0 }}>
-              <span data-testid="ann-caret" className="ann-caret absolute block rounded-full" style={{ left: caretPos.x - 1.5, top: caretPos.y, width: 3, height: caretPos.h, background: "#2563eb", boxShadow: "0 0 0 1px rgba(255,255,255,.85)" }} />
-              <span className="absolute block h-2 w-2 rounded-full" style={{ left: caretPos.x - 4, top: caretPos.y - 6, background: "#2563eb", boxShadow: "0 0 0 1px rgba(255,255,255,.85)" }} />
+              <div aria-hidden="true" data-testid="ann-caret-box" className="pointer-events-none absolute left-0 top-0" style={{ width: 0, height: 0, ...taInner }}>
+                <span data-testid="ann-caret" className="ann-caret absolute block" style={{ left: caretPos.x - 0.75 / unit, top: caretPos.y, width: 1.5 / unit, height: caretPos.h, background: "#2563eb" }} />
+                <span className="absolute block rounded-full" style={{ left: caretPos.x - 2.2 / unit, top: caretPos.y - 4 / unit, width: 4.4 / unit, height: 4.4 / unit, background: "#2563eb" }} />
+              </div>
             </div>
           )}
         </div>

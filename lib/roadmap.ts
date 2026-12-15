@@ -117,6 +117,7 @@ export const roadmap: RoadmapStep[] = [
       i("Ausfüllen: Textfeld und Bedienung (erledigt, 1.0.16)", "Textfeld ohne Umbruch in der Vorschau, Blatt verschieben ohne Nebenwirkung, Größe tippbar und in Einerschritten."),
       i("Ausfüllen: Abwählen neben dem Blatt (erledigt, 1.0.17)", "Antippen neben dem Blatt hebt die Auswahl auf und beendet die Eingabe."),
       i("Pfeile und sichtbarer Cursor (erledigt, 1.0.18)", "-> wird in Docs ein schöner Pfeil; im Textfeld beim Ausfüllen zeigt ein Cursor, wo man schreibt."),
+      i("Mehr Pfeile, schlanker Cursor (erledigt, 1.0.19)", "In Docs: <-> ↔, L> ↳ und gestylte Linienpfeile; im Ausfüllen-Textfeld ein schmalerer Cursor und volle Textbreite."),
     ],
   },
   {

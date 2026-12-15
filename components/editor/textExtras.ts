@@ -1,8 +1,9 @@
-import { Extension, InputRule, Node, mergeAttributes, textInputRule, type Editor } from "@tiptap/core";
+import { Extension, InputRule, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import { OrderedList } from "@tiptap/extension-list";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { ARROW_RULES } from "@/lib/arrows";
 import { DUE_RE, dueLabel, resolveToken } from "@/lib/tasks";
 import { todayIso } from "@/lib/report";
 
@@ -283,16 +284,49 @@ export function setFind(ed: Editor, q: string, cur?: number) {
   return st;
 }
 
-// ——— Pfeile: -> wird →, <- wird ←, <-> wird ↔, => wird ⇒ (Rücktaste macht es wieder rückgängig) ———
+// ——— Pfeile: -> wird →, <- ←, <-> ↔, => ⇒, L> ↳ (Rücktaste macht es wieder rückgängig); sie werden im Text als schlanke Linienpfeile wie die Symbole der App gezeichnet ———
+
+const ARROW_CLASS: Record<string, string> = { "→": "r", "←": "l", "↔": "lr", "⇒": "dr", "↳": "cr" };
+
+function arrowDecos(doc: import("@tiptap/pm/model").Node): DecorationSet {
+  const out: Decoration[] = [];
+  doc.descendants((node, pos, parent) => {
+    if (!node.isText || parent?.type.spec.code || node.marks.some((m) => m.type.spec.code)) return;
+    const t = node.text ?? "";
+    for (let i = 0; i < t.length; i++) {
+      const k = ARROW_CLASS[t[i]!];
+      if (k) out.push(Decoration.inline(pos + i, pos + i + 1, { class: `nodra-arrow nodra-arrow-${k}` }));
+    }
+  });
+  return DecorationSet.create(doc, out);
+}
 
 export const Arrows = Extension.create({
   name: "arrows",
   addInputRules() {
+    return ARROW_RULES.map(
+      ({ re, ch }) =>
+        new InputRule({
+          find: re,
+          handler: ({ state, range, match }) => {
+            // bei „L>“ bleibt das Leerzeichen davor stehen
+            const keep = /^\s/.test(match[0]!) ? 1 : 0;
+            state.tr.insertText(ch, range.from + keep, range.to);
+          },
+        }),
+    );
+  },
+  addProseMirrorPlugins() {
+    const key = new PluginKey<DecorationSet>("arrows");
     return [
-      textInputRule({ find: /-{1,2}>$/, replace: "→" }),
-      textInputRule({ find: /<-$/, replace: "←" }),
-      textInputRule({ find: /←>$/, replace: "↔" }),
-      textInputRule({ find: /=>$/, replace: "⇒" }),
+      new Plugin({
+        key,
+        state: {
+          init: (_, st) => arrowDecos(st.doc),
+          apply: (tr, old) => (tr.docChanged ? arrowDecos(tr.doc) : old),
+        },
+        props: { decorations: (st) => key.getState(st) },
+      }),
     ];
   },
 });

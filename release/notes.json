@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.19",
+    "date": "2026-12-14",
+    "notes": [
+      "Docs: Pfeile werden jetzt sauber ersetzt – <-> ergibt ↔, -> ergibt →, <- ←, => ⇒ und neu L> ergibt ↳ (Unterpunkt). Die Pfeile sind schlanke Linienpfeile in Textfarbe.",
+      "Ausfüllen: Der Textcursor im Textfeld ist deutlich schmaler.",
+      "Ausfüllen: Das Textfeld zeigt jetzt den ganzen Text, ist nicht mehr eingeengt und hat mehr Luft um die Schrift."
+    ]
+  },
+  {
     "version": "1.0.18",
     "date": "2026-12-14",
     "notes": [

@@ -73,6 +73,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Ausfüllen: Textfeld und Bedienung (erledigt, 1.0.16):** Textfeld ohne Umbruch in der Vorschau, Blatt verschieben ohne Nebenwirkung, Größe tippbar und in Einerschritten.
 - **Ausfüllen: Abwählen neben dem Blatt (erledigt, 1.0.17):** Antippen neben dem Blatt hebt die Auswahl auf und beendet die Eingabe.
 - **Pfeile und sichtbarer Cursor (erledigt, 1.0.18):** -> wird in Docs ein schöner Pfeil; im Textfeld beim Ausfüllen zeigt ein Cursor, wo man schreibt.
+- **Mehr Pfeile, schlanker Cursor (erledigt, 1.0.19):** In Docs: <-> ↔, L> ↳ und gestylte Linienpfeile; im Ausfüllen-Textfeld ein schmalerer Cursor und volle Textbreite.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.

@@ -537,7 +537,7 @@ export const tests = {
     assert.equal(Number(await page.getByTestId("ann-size").inputValue()), v0 - 1);
     await page.getByTestId("ann-size").fill("40");
     assert.equal(await page.getByTestId("ann-text").count(), 1, "Eingabe bleibt offen");
-    assert.equal(Math.round(await page.getByTestId("ann-text").evaluate((e) => parseFloat(getComputedStyle(e).fontSize) / (e.parentElement.offsetWidth / 1000))), 40, "Größe 40 gilt");
+    assert.equal(Math.round(await page.getByTestId("ann-text").evaluate((e) => parseFloat(getComputedStyle(e).fontSize))), 40, "Größe 40 gilt");
   },
 
   "Ausfüllen: Antippen neben dem Blatt wählt ab": async (page, base) => {

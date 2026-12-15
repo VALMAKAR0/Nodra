@@ -1,22 +1,29 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import {
-  Bold, Check, Circle, Copy, Eraser, Highlighter, Maximize, Minus, MousePointer2, MoveUpRight, Pen, Redo2, Square, Trash2, Type, Undo2, X, ZoomIn, ZoomOut,
+  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Check, Circle, Copy, Eraser, Highlighter, Italic, Maximize, Minus, MousePointer2, MoveUpRight, Pen, PenTool, Redo2, SendToBack, Spline, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { useBack } from "@/lib/back";
 import { watchAttachmentUrl } from "@/lib/attachments";
-import { ANN_W, annSvgInner, arrowHead, hitItem, itemBox, moveItem, normBox, parseAnn, recolor, scaleItem, strokePath, type Ann, type AnnItem } from "@/lib/annot";
+import {
+  ANN_W, FONTS, LH, annSvgInner, bendLine, eraseAt, fitLine, hitItem, isMarker, itemBox, itemSvg, lineMid, moveItem, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, unrotate,
+  type Ann, type AnnItem, type AnnLine, type AnnText, type Dash, type FontKey, type Pt,
+} from "@/lib/annot";
 import { useEditorStore } from "@/store/editor";
 
 export type Edit = { pos: number; att: string; ann: string | null };
 
-type Tool = "select" | "pen" | "marker" | "text" | "line" | "arrow" | "rect" | "ellipse" | "check" | "cross" | "erase";
-type Pt = [number, number];
+type Tool = "select" | "pen" | "marker" | "text" | "line" | "arrow" | "rect" | "ellipse" | "check" | "cross" | "rubber" | "erase";
 type Icon = ComponentType<{ size?: number }>;
 
 const COLORS = ["#1f2937", "#2563eb", "#dc2626", "#16a34a", "#ea580c", "#9333ea"];
-const WIDTHS = [2, 3, 6, 10];
+const MARKER_COLORS = ["#fde047", "#86efac", "#f9a8d4", "#93c5fd", "#fdba74", "#c4b5fd"];
+const WIDTHS = [1.5, 2, 3, 5, 8, 12];
+const MARKER_W = [14, 22, 34];
+const ERASE_R = [8, 18, 36];
+const TEXT_BG: [string | undefined, string][] = [[undefined, "Ohne"], ["#ffffff", "Weiß"], ["#fef08a", "Gelb"], ["#bfdbfe", "Blau"], ["#fecaca", "Rot"]];
 const TOOLS: { id: Tool; icon: Icon; label: string }[] = [
   { id: "select", icon: MousePointer2, label: "Auswählen" },
   { id: "pen", icon: Pen, label: "Stift" },
@@ -28,22 +35,33 @@ const TOOLS: { id: Tool; icon: Icon; label: string }[] = [
   { id: "ellipse", icon: Circle, label: "Kreis" },
   { id: "check", icon: Check, label: "Haken" },
   { id: "cross", icon: X, label: "Kreuz" },
-  { id: "erase", icon: Eraser, label: "Löschen" },
+  { id: "rubber", icon: Eraser, label: "Radierer" },
+  { id: "erase", icon: Trash2, label: "Löschen" },
 ];
 
-type Typing = { x: number; y: number; s: string; i: number; c: string; h: number; b: boolean };
+type TS = { h: number; b: boolean; i: boolean; u: boolean; ff: FontKey; al: "l" | "c" | "r"; bg?: string; bd: boolean; lh: number };
+const TS0: TS = { h: 28, b: false, i: false, u: false, ff: "sans", al: "l", bd: false, lh: LH };
+type Typing = TS & { x: number; y: number; s: string; i0: number; c: string };
+/** Hilfslinie am linken Rand der Textfelder */
+type Guide = { x: number; y1: number; y2: number };
+
 type Drag =
-  | { kind: "move"; i: number; start: Pt; base: AnnItem[]; moved: boolean }
+  | { kind: "move"; i: number; start: Pt; base: AnnItem[]; moved: boolean; tapEdit?: boolean }
+  | { kind: "place"; i: number; start: Pt; base: AnnItem[] }
   | { kind: "resize"; i: number; start: Pt; base: AnnItem[] }
-  | { kind: "end"; i: number; which: "a" | "b"; base: AnnItem[] }
+  | { kind: "rotate"; i: number; base: AnnItem[]; c: Pt; a0: number }
+  | { kind: "end"; i: number; which: "a" | "b" | "q"; base: AnnItem[] }
   | { kind: "erase"; list: AnnItem[]; changed: boolean }
-  | { kind: "pen"; pts: Pt[] }
-  | { kind: "shape"; a: Pt; b: Pt };
+  | { kind: "rub"; list: AnnItem[]; changed: boolean }
+  | { kind: "pen"; pts: Pt[]; pr?: number[]; straight?: boolean; end?: Pt }
+  | { kind: "shape"; a: Pt; b: Pt; pts: Pt[]; straight?: boolean };
 type View = { s: number; tx: number; ty: number };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const HOLD_MS = 480;
 
-/** Bild ausfüllen: Stift, Marker, Formen, Text; Auswählen und Ändern; Zoomen und Bewegen außerhalb des Blatts */
+/** Bild ausfüllen: Stift, Marker, Formen, Haken, Text; Auswählen, Drehen und Ändern; Zoomen und Bewegen außerhalb des Blatts */
 export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const editor = useEditorStore((s) => s.editor);
   const [url, setUrl] = useState<string | null>(null);
@@ -54,8 +72,26 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const [tool, setTool] = useState<Tool>("select");
   const [color, setColor] = useState(COLORS[0]!);
   const [w, setW] = useState(3);
-  const [textH, setTextH] = useState(28);
-  const [bold, setBold] = useState(false);
+  const [mw, setMw] = useState(22);
+  const [tx, setTx] = useState<TS>(TS0);
+  const [markH, setMarkH] = useState(46);
+  const [markBadge, setMarkBadge] = useState(false);
+  const [dash, setDash] = useState<Dash | undefined>(undefined);
+  const [fillShape, setFillShape] = useState(false);
+  const [solidHead, setSolidHead] = useState(true);
+  const [doubleHead, setDoubleHead] = useState(false);
+  const [curvy, setCurvy] = useState(false);
+  const [eraseR, setEraseR] = useState(18);
+  const [penOnly, setPenOnly] = useState(() => {
+    try {
+      return localStorage.getItem("nodra-ann-pen") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [toast, setToast] = useState<string | null>(null);
+  const [hover, setHover] = useState<Pt | null>(null);
+  const [guide, setGuide] = useState<Guide | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [typing, setTyping] = useState<Typing | null>(null);
@@ -66,10 +102,16 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     const t = setTimeout(() => setHintOn(false), 7000);
     return () => clearTimeout(t);
   }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const vpRef = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const ptrs = useRef(new Map<number, Pt>());
+  const ptrTypes = useRef(new Map<number, string>());
   const mode = useRef<"none" | "pan" | "pinch" | "tool">("none");
   const g0 = useRef<{ view: View; dist: number; c: Pt; start: Pt } | null>(null);
   const lastTap = useRef<{ t: number; i: number }>({ t: 0, i: -1 });
@@ -79,6 +121,9 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     dragRef.current = d;
     setDrag(d);
   };
+  const lastColors = useRef<Record<string, string>>({ pen: COLORS[0]!, marker: MARKER_COLORS[0]!, check: "#16a34a", cross: "#dc2626" });
+  const colorGroup = (t: Tool) => (t === "marker" ? "marker" : t === "check" ? "check" : t === "cross" ? "cross" : "pen");
+  const hold = useRef<{ timer: number; x: number; y: number }>({ timer: 0, x: 0, y: 0 });
 
   useEffect(() => watchAttachmentUrl(e.att, setUrl), [e.att]);
   useEffect(() => {
@@ -111,6 +156,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   }, []);
   const undo = () => {
     setTyping(null);
+    setGuide(null);
     setSel(null);
     setHist((h) => ({ ...h, i: Math.max(0, h.i - 1) }));
   };
@@ -150,54 +196,191 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const zoomBy = (f: number) => setView((v) => zoomAt(v, v.s * f, vp[0] / 2, vp[1] / 2));
   const fit = () => setView({ s: 1, tx: 0, ty: 0 });
 
-  // Auswahl und Rahmen der Auswahl
+  // Auswahl, Rahmen und Griffe
   const selItem = sel !== null ? work[sel] : undefined;
+  const pad = 5 / Math.max(0.05, unit);
+  const handleR = 9 / Math.max(0.05, unit);
+  /** Punkt aus dem Rahmen des Elements auf das Blatt (mit Drehung) */
+  const toWorld = (it: AnnItem, p: Pt): Pt => {
+    const r = rotOf(it);
+    if (!r) return p;
+    const a = (r.rot * Math.PI) / 180;
+    const dx = p[0] - r.cx;
+    const dy = p[1] - r.cy;
+    return [r.cx + dx * Math.cos(a) - dy * Math.sin(a), r.cy + dx * Math.sin(a) + dy * Math.cos(a)];
+  };
+  const frame = (it: AnnItem) => {
+    const b = itemBox(it);
+    return { b, resize: [b.x + b.w + pad, b.y + b.h + pad] as Pt, rotate: [b.x + b.w / 2, b.y - pad - 24 / Math.max(0.05, unit)] as Pt, c: [b.x + b.w / 2, b.y + b.h / 2] as Pt };
+  };
 
-  const handleAt = (p: Pt, t: number): { kind: "resize" } | { kind: "end"; which: "a" | "b" } | null => {
+  const handleAt = (p: Pt, t: number): { kind: "resize" } | { kind: "rotate" } | { kind: "end"; which: "a" | "b" | "q" } | null => {
     if (sel === null) return null;
     const it = work[sel];
     if (!it) return null;
     if (it.t === "l") {
       if (Math.hypot(p[0] - it.a[0], p[1] - it.a[1]) < t * 1.4) return { kind: "end", which: "a" };
       if (Math.hypot(p[0] - it.b[0], p[1] - it.b[1]) < t * 1.4) return { kind: "end", which: "b" };
+      const m = lineMid(it);
+      if (Math.hypot(p[0] - m[0], p[1] - m[1]) < t * 1.3) return { kind: "end", which: "q" };
       return null;
     }
-    const b = itemBox(it);
-    return Math.hypot(p[0] - (b.x + b.w), p[1] - (b.y + b.h)) < t * 1.6 ? { kind: "resize" } : null;
+    const f = frame(it);
+    const rp = toWorld(it, f.rotate);
+    if (Math.hypot(p[0] - rp[0], p[1] - rp[1]) < t * 1.5) return { kind: "rotate" };
+    const sp = toWorld(it, f.resize);
+    return Math.hypot(p[0] - sp[0], p[1] - sp[1]) < t * 1.6 ? { kind: "resize" } : null;
   };
 
+  /** Textfelder rasten nur an der Hilfslinie am linken Rand anderer Textfelder ein, nicht aneinander: nur die x-Position wird gezogen */
+  const snapText = (list: AnnItem[], skip: number, nx: number, ny: number, it: AnnText): { dx: number; guide: Guide | null } => {
+    if (it.rot) return { dx: 0, guide: null };
+    const thr = 9 / Math.max(0.05, unit);
+    let best: number | null = null;
+    let bd = thr;
+    list.forEach((o, j) => {
+      if (j === skip || o.t !== "x" || o.rot) return;
+      const d = Math.abs(o.x - nx);
+      if (d < bd) {
+        bd = d;
+        best = o.x;
+      }
+    });
+    if (best === null) return { dx: 0, guide: null };
+    const bx: number = best;
+    const mb = itemBox({ ...it, x: bx, y: ny });
+    let y1 = mb.y;
+    let y2 = mb.y + mb.h;
+    list.forEach((o, j) => {
+      if (j === skip || o.t !== "x" || o.rot || Math.abs(o.x - bx) > 0.6) return;
+      const b = itemBox(o);
+      y1 = Math.min(y1, b.y);
+      y2 = Math.max(y2, b.y + b.h);
+    });
+    return { dx: bx - nx, guide: { x: bx, y1, y2 } };
+  };
+
+  // ——— Text ———
   const typingAt = useRef(0);
   const startTyping = (t: Typing) => {
     typingAt.current = Date.now();
     setSel(null);
     setTyping(t);
   };
+  const textOf = (t: Typing): AnnText => ({
+    t: "x", x: t.x, y: t.y, s: t.s, c: t.c, h: t.h,
+    ...(t.b ? { b: true } : {}), ...(t.i ? { i: true } : {}), ...(t.u ? { u: true } : {}),
+    ...(t.ff !== "sans" ? { ff: t.ff } : {}), ...(t.al !== "l" ? { al: t.al } : {}), ...(t.bg ? { bg: t.bg } : {}), ...(t.bd ? { bd: true } : {}),
+    ...(Math.abs(t.lh - LH) > 0.004 ? { lh: r2(t.lh) } : {}),
+    ...(t.i0 >= 0 && items[t.i0]?.t === "x" && (items[t.i0] as AnnText).rot ? { rot: (items[t.i0] as AnnText).rot } : {}),
+  });
+  const typingFrom = (it: AnnText, i0: number): Typing => ({ x: it.x, y: it.y, s: it.s, i0, c: it.c, h: it.h, b: !!it.b, i: !!it.i, u: !!it.u, ff: it.ff ?? "sans", al: it.al ?? "l", bg: it.bg, bd: !!it.bd, lh: it.lh ?? LH });
   const commitText = () => {
     if (!typing) return;
     const t = typing;
     setTyping(null);
+    setGuide(null);
     const next = items.slice();
     if (!t.s.trim()) {
-      if (t.i >= 0) {
-        next.splice(t.i, 1);
+      if (t.i0 >= 0) {
+        next.splice(t.i0, 1);
         commit(next);
         setSel(null);
       }
       return;
     }
-    const ent: AnnItem = { t: "x", x: t.x, y: t.y, s: t.s, c: t.c, h: t.h, ...(t.b ? { b: true } : {}) };
-    if (t.i >= 0) next[t.i] = ent;
+    const ent = textOf(t);
+    if (t.i0 >= 0) next[t.i0] = ent;
     else next.push(ent);
     commit(next);
-    setSel(t.i >= 0 ? t.i : next.length - 1);
+    setSel(t.i0 >= 0 ? t.i0 : next.length - 1);
   };
+
+  // ——— Halten = gerade Linie ———
+  const clearHold = () => {
+    if (hold.current.timer) clearTimeout(hold.current.timer);
+    hold.current.timer = 0;
+  };
+  const armHold = (ev: { clientX: number; clientY: number }) => {
+    clearHold();
+    hold.current.x = ev.clientX;
+    hold.current.y = ev.clientY;
+    hold.current.timer = window.setTimeout(() => {
+      hold.current.timer = 0;
+      const d = dragRef.current;
+      if (d && (d.kind === "pen" || d.kind === "shape") && !d.straight) setDragNow({ ...d, straight: true });
+    }, HOLD_MS);
+  };
+
+  // ——— Neue Elemente aus den Einstellungen ———
+  const makeItem = (d: Drag & { kind: "pen" | "shape" }): AnnItem | null => {
+    if (d.kind === "pen") {
+      const pts = d.straight ? [d.pts[0]!, d.end ?? d.pts[d.pts.length - 1]!] : d.pts;
+      if (tool === "marker") return { t: "s", c: color, w: mw, pts, o: 0.5, m: true };
+      const pr = !d.straight && d.pr && d.pr.length === pts.length && Math.max(...d.pr) - Math.min(...d.pr) > 0.08 ? d.pr : undefined;
+      return { t: "s", c: color, w, pts, ...(dash ? { d: dash } : {}), ...(pr ? { pr } : {}) };
+    }
+    const dx = d.b[0] - d.a[0];
+    const dy = d.b[1] - d.a[1];
+    if (tool === "line" || tool === "arrow") {
+      if (Math.hypot(dx, dy) < 6) return null;
+      let a = d.a;
+      let b = d.b;
+      let q: Pt | undefined;
+      if (d.straight) b = snapAngle(a, b);
+      else if (curvy && d.pts.length > 3) {
+        const f = fitLine(d.pts);
+        a = f.a;
+        b = f.b;
+        q = f.q;
+      }
+      const it: AnnLine = { t: "l", c: color, w, a, b, ...(q ? { q } : {}), ...(dash ? { d: dash } : {}) };
+      if (tool === "arrow") {
+        it.ar = true;
+        if (solidHead) it.ah = "solid";
+        if (doubleHead) it.a2 = true;
+      }
+      return it;
+    }
+    if (Math.hypot(dx, dy) < 6) return null;
+    return { t: tool === "ellipse" ? "e" : "r", c: color, w, x: d.a[0], y: d.a[1], bw: dx, bh: dy, ...(fillShape ? { f: true } : {}), ...(dash ? { d: dash } : {}) };
+  };
+
+  const placeMark = (list: AnnItem[], p: Pt): AnnItem[] => [...list, { t: "k", mk: tool === "check" ? "check" : "cross", x: p[0], y: p[1], s: markH, c: color, ...(markBadge ? { bg: true } : {}) }];
 
   const toolDown = (ev: React.PointerEvent) => {
     const p = toLocal(ev);
-    const t = tol(ev.pointerType === "touch");
+    const touch = ev.pointerType === "touch";
+    const t = tol(touch);
     if (typing) commitText();
-    // Text-Eingabe hat gerade geschlossen: gleiche Liste weiterverwenden
     const list = items;
+
+    // Das gewählte Element lässt sich mit jedem Werkzeug ändern (Griffe, Verschieben), ohne erst „Auswählen“ zu nehmen
+    if (sel !== null && list[sel] && (tool === "select" || tool === "text" || tool === "check" || tool === "cross")) {
+      const h = handleAt(p, t);
+      if (h) {
+        if (h.kind === "resize") setDragNow({ kind: "resize", i: sel, start: p, base: list });
+        else if (h.kind === "rotate") {
+          const c = frame(list[sel]!).c;
+          setDragNow({ kind: "rotate", i: sel, base: list, c, a0: Math.atan2(p[1] - c[1], p[0] - c[0]) });
+        } else setDragNow({ kind: "end", i: sel, which: h.which, base: list });
+        return;
+      }
+      if (tool !== "select" && hitTop(list, p, t) === sel) {
+        const it = list[sel]!;
+        setDragNow({ kind: "move", i: sel, start: p, base: list, moved: false, tapEdit: tool === "text" && it.t === "x" });
+        return;
+      }
+    }
+
+    if (tool === "rubber") {
+      setHover(p);
+      const next = eraseAt(list, p, eraseR);
+      setDraft(next ?? list);
+      setDragNow({ kind: "rub", list: next ?? list, changed: !!next });
+      setSel(null);
+      return;
+    }
     if (tool === "erase") {
       const i = hitTop(list, p, t);
       const next = i >= 0 ? list.filter((_, j) => j !== i) : list;
@@ -207,11 +390,6 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       return;
     }
     if (tool === "select") {
-      const h = handleAt(p, t);
-      if (h && sel !== null) {
-        setDragNow(h.kind === "resize" ? { kind: "resize", i: sel, start: p, base: list } : { kind: "end", i: sel, which: h.which, base: list });
-        return;
-      }
       const i = hitTop(list, p, t);
       if (i < 0) {
         setSel(null);
@@ -221,7 +399,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       const now = Date.now();
       const it = list[i]!;
       if (it.t === "x" && lastTap.current.i === i && now - lastTap.current.t < 380) {
-        startTyping({ x: it.x, y: it.y, s: it.s, i, c: it.c, h: it.h, b: !!it.b });
+        startTyping(typingFrom(it, i));
         setDragNow(null);
         return;
       }
@@ -233,20 +411,38 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     if (tool === "text") {
       const i = hitTop(list, p, t);
       const hit = i >= 0 ? list[i] : undefined;
-      if (hit && hit.t === "x") startTyping({ x: hit.x, y: hit.y, s: hit.s, i, c: hit.c, h: hit.h, b: !!hit.b });
-      else startTyping({ x: p[0], y: p[1], s: "", i: -1, c: color, h: textH, b: bold });
+      if (hit && hit.t === "x") startTyping(typingFrom(hit, i));
+      else {
+        // neues Textfeld: am linken Rand der anderen einrasten
+        const proto: AnnText = { t: "x", x: p[0], y: p[1], s: "", c: color, h: tx.h, ...(tx.ff !== "sans" ? { ff: tx.ff } : {}) };
+        const sn = snapText(list, -1, p[0], p[1], proto);
+        setGuide(sn.guide);
+        startTyping({ ...tx, x: p[0] + sn.dx, y: p[1], s: "", i0: -1, c: color });
+      }
       return;
     }
     if (tool === "check" || tool === "cross") {
-      const h = textH * 1.5;
-      const next: AnnItem[] = [...list, { t: "x", x: p[0] - h * 0.32, y: p[1] - h * 0.6, s: tool === "check" ? "✓" : "✗", c: color, h, b: true }];
-      commit(next);
+      const i = hitTop(list, p, t);
+      if (i >= 0 && list[i]!.t === "k") {
+        // vorhandenen Haken oder vorhandenes Kreuz antippen: auswählen und verschieben, nicht noch einen daneben setzen
+        setSel(i);
+        setDragNow({ kind: "move", i, start: p, base: list, moved: false });
+        return;
+      }
+      const next = placeMark(list, p);
+      setDraft(next);
       setSel(next.length - 1);
+      setDragNow({ kind: "place", i: next.length - 1, start: p, base: next });
       return;
     }
     setSel(null);
-    if (tool === "pen" || tool === "marker") setDragNow({ kind: "pen", pts: [p] });
-    else setDragNow({ kind: "shape", a: p, b: p });
+    if (tool === "pen" || tool === "marker") {
+      setDragNow({ kind: "pen", pts: [p], ...(ev.pointerType === "pen" ? { pr: [ev.pressure || 0.5] } : {}) });
+      armHold(ev);
+    } else {
+      setDragNow({ kind: "shape", a: p, b: p, pts: [p] });
+      if (tool === "line" || tool === "arrow") armHold(ev);
+    }
   };
 
   const toolMove = (ev: React.PointerEvent) => {
@@ -254,15 +450,41 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     if (!d) return;
     const p = toLocal(ev);
     if (d.kind === "pen") {
-      const l = d.pts[d.pts.length - 1]!;
-      if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 1.5) return;
-      setDragNow({ kind: "pen", pts: [...d.pts, p] });
-    } else if (d.kind === "shape") setDragNow({ kind: "shape", a: d.a, b: p });
-    else if (d.kind === "move") {
-      const dx = p[0] - d.start[0];
+      if (d.straight) return setDragNow({ ...d, end: snapAngle(d.pts[0]!, p) });
+      // alle Zwischenpunkte des Stifts mitnehmen: feiner und genauer; je näher herangezoomt, desto dichter
+      const native = ev.nativeEvent as PointerEvent;
+      const list = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+      const evs = list.length ? list : [native];
+      const minD = Math.max(0.12, 0.7 / Math.max(0.05, unit));
+      const pts = d.pts.slice();
+      const pr = d.pr ? d.pr.slice() : undefined;
+      for (const ce of evs) {
+        const q = toLocal(ce);
+        const l = pts[pts.length - 1]!;
+        if (Math.hypot(q[0] - l[0], q[1] - l[1]) < minD) continue;
+        pts.push(q);
+        if (pr) pr.push(ce.pressure || 0.5);
+      }
+      if (pts.length === d.pts.length) return;
+      if (Math.hypot(ev.clientX - hold.current.x, ev.clientY - hold.current.y) > 6) armHold(ev);
+      setDragNow({ kind: "pen", pts, ...(pr ? { pr } : {}) });
+    } else if (d.kind === "shape") {
+      if (d.straight) return setDragNow({ ...d, b: p });
+      if (Math.hypot(ev.clientX - hold.current.x, ev.clientY - hold.current.y) > 6 && (tool === "line" || tool === "arrow")) armHold(ev);
+      setDragNow({ kind: "shape", a: d.a, b: p, pts: curvy ? [...d.pts, p] : d.pts });
+    } else if (d.kind === "move" || d.kind === "place") {
+      let dx = p[0] - d.start[0];
       const dy = p[1] - d.start[1];
-      if (!d.moved && Math.hypot(dx, dy) * unit < 4) return;
-      if (!d.moved) setDragNow({ ...d, moved: true });
+      if (d.kind === "move") {
+        if (!d.moved && Math.hypot(dx, dy) * unit < 4) return;
+        if (!d.moved) setDragNow({ ...d, moved: true });
+      }
+      const base = d.base[d.i]!;
+      if (base.t === "x") {
+        const sn = snapText(d.base, d.i, base.x + dx, base.y + dy, base);
+        dx += sn.dx;
+        setGuide(sn.guide);
+      }
       setDraft(d.base.map((it, j) => (j === d.i ? moveItem(it, dx, dy) : it)));
     } else if (d.kind === "resize") {
       const base = d.base[d.i]!;
@@ -271,15 +493,26 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         setDraft(d.base.map((it, j) => (j === d.i ? { ...base, x: bx.x, y: bx.y, bw: Math.max(6, p[0] - bx.x), bh: Math.max(6, p[1] - bx.y) } : it)));
       } else {
         const b = itemBox(base);
-        const vx = d.start[0] - b.x;
-        const vy = d.start[1] - b.y;
+        const q = unrotate(base, p);
+        const s0 = unrotate(base, d.start);
+        const vx = s0[0] - b.x;
+        const vy = s0[1] - b.y;
         const l2 = vx * vx + vy * vy || 1;
-        const k = clamp(((p[0] - b.x) * vx + (p[1] - b.y) * vy) / l2, 0.15, 12);
+        const k = clamp(((q[0] - b.x) * vx + (q[1] - b.y) * vy) / l2, 0.15, 12);
         setDraft(d.base.map((it, j) => (j === d.i ? scaleItem(base, k) : it)));
       }
+    } else if (d.kind === "rotate") {
+      let ang = Math.atan2(p[1] - d.c[1], p[0] - d.c[0]) - d.a0;
+      const step = Math.PI / 12;
+      const near = Math.round(ang / step) * step;
+      if (Math.abs(near - ang) < 0.07) ang = near;
+      const base = d.base[d.i]!;
+      setDraft(d.base.map((it, j) => (j === d.i ? rotateItem(base, ang) : it)));
     } else if (d.kind === "end") {
       const base = d.base[d.i]!;
-      if (base.t === "l") setDraft(d.base.map((it, j) => (j === d.i ? { ...base, [d.which]: p } : it)));
+      if (base.t !== "l") return;
+      if (d.which === "q") setDraft(d.base.map((it, j) => (j === d.i ? bendLine(base, p) : it)));
+      else setDraft(d.base.map((it, j) => (j === d.i ? { ...base, [d.which]: p } : it)));
     } else if (d.kind === "erase") {
       const i = hitTop(d.list, p, tol(ev.pointerType === "touch"));
       if (i >= 0) {
@@ -287,30 +520,46 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         setDraft(next);
         setDragNow({ kind: "erase", list: next, changed: true });
       }
+    } else if (d.kind === "rub") {
+      setHover(p);
+      // auch zwischen zwei Messpunkten radieren, damit schnelle Züge keine Lücken lassen
+      const native = ev.nativeEvent as PointerEvent;
+      const list = typeof native.getCoalescedEvents === "function" ? native.getCoalescedEvents() : [];
+      let cur = d.list;
+      let changed = d.changed;
+      for (const ce of list.length ? list : [native]) {
+        const next = eraseAt(cur, toLocal(ce), eraseR);
+        if (next) {
+          cur = next;
+          changed = true;
+        }
+      }
+      if (cur !== d.list) {
+        setDraft(cur);
+        setDragNow({ kind: "rub", list: cur, changed });
+      }
     }
   };
 
   const toolUp = () => {
+    clearHold();
     const d = dragRef.current;
     setDragNow(null);
+    setHover(null);
     if (!d) return;
-    if (d.kind === "pen") {
-      const it: AnnItem = tool === "marker" ? { t: "s", c: color, w: Math.max(w * 4, 14), pts: d.pts, o: 0.35 } : { t: "s", c: color, w, pts: d.pts };
-      commit([...items, it]);
-    } else if (d.kind === "shape") {
-      const dx = d.b[0] - d.a[0];
-      const dy = d.b[1] - d.a[1];
-      if (Math.hypot(dx, dy) < 6) return;
-      const it: AnnItem =
-        tool === "line" || tool === "arrow"
-          ? { t: "l", c: color, w, a: d.a, b: d.b, ...(tool === "arrow" ? { ar: true } : {}) }
-          : { t: tool === "ellipse" ? "e" : "r", c: color, w, x: d.a[0], y: d.a[1], bw: dx, bh: dy };
-      const next = [...items, it];
-      commit(next);
-    } else if (d.kind === "move" || d.kind === "resize" || d.kind === "end") {
+    if (d.kind !== "pen" && d.kind !== "shape") setGuide(null);
+    if (d.kind === "pen" || d.kind === "shape") {
+      const it = makeItem(d);
+      if (it) commit([...items, it]);
+      else setDraft(null);
+    } else if (d.kind === "move" && !d.moved && d.tapEdit) {
+      const it = items[d.i];
+      if (it?.t === "x") startTyping(typingFrom(it, d.i));
+      setDraft(null);
+    } else if (d.kind === "move" || d.kind === "place" || d.kind === "resize" || d.kind === "end" || d.kind === "rotate") {
       if (draft) commit(draft);
       else setDraft(null);
-    } else if (d.kind === "erase") {
+    } else if (d.kind === "erase" || d.kind === "rub") {
       if (d.changed) commit(d.list);
       else setDraft(null);
     }
@@ -319,19 +568,35 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   // Zeiger auf der ganzen Fläche: auf dem Blatt arbeitet das Werkzeug, daneben und mit zwei Fingern bewegt und zoomt man
   const onDown = (ev: React.PointerEvent) => {
     if ((ev.target as HTMLElement).closest("textarea")) return;
+    const ty = ev.pointerType;
+    ptrTypes.current.set(ev.pointerId, ty);
+    // Handfläche beim Schreiben mit dem Stift: Finger werden ignoriert, solange der Stift auf dem Blatt ist
+    if (ty === "touch" && [...ptrTypes.current.values()].includes("pen")) return;
+    if (ty === "pen") {
+      try {
+        if (localStorage.getItem("nodra-ann-pen") === null) {
+          localStorage.setItem("nodra-ann-pen", "1");
+          setPenOnly(true);
+          setToast("Stift erkannt: „Nur Stift“ ist an, der Finger bewegt das Blatt. Oben lässt sich das umschalten.");
+        }
+      } catch {}
+    }
     const vpEl = vpRef.current!;
     vpEl.setPointerCapture(ev.pointerId);
     ptrs.current.set(ev.pointerId, [ev.clientX, ev.clientY]);
     if (ptrs.current.size >= 2) {
       // zweiter Finger: Werkzeug abbrechen, zoomen
+      clearHold();
       setDragNow(null);
       setDraft(null);
+      setGuide(null);
       const [a, b] = [...ptrs.current.values()];
       mode.current = "pinch";
       g0.current = { view, dist: Math.hypot(a![0] - b![0], a![1] - b![1]) || 1, c: [(a![0] + b![0]) / 2, (a![1] + b![1]) / 2], start: [0, 0] };
       return;
     }
-    if (ev.button === 1 || (ev.button === 0 && !inSheet(ev))) {
+    const fingerPan = ty === "touch" && penOnly && tool !== "select";
+    if (ev.button === 1 || (ev.button === 0 && (!inSheet(ev) || fingerPan))) {
       mode.current = "pan";
       g0.current = { view, dist: 0, c: [0, 0], start: [ev.clientX, ev.clientY] };
       return;
@@ -341,6 +606,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     toolDown(ev);
   };
   const onMove = (ev: React.PointerEvent) => {
+    if (tool === "rubber" && ev.pointerType === "mouse" && sheet.current && inSheet(ev)) setHover(toLocal(ev));
     if (!ptrs.current.has(ev.pointerId)) return;
     ptrs.current.set(ev.pointerId, [ev.clientX, ev.clientY]);
     const g = g0.current;
@@ -356,6 +622,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     } else if (mode.current === "tool") toolMove(ev);
   };
   const onUp = (ev: React.PointerEvent) => {
+    ptrTypes.current.delete(ev.pointerId);
     if (!ptrs.current.has(ev.pointerId)) return;
     ptrs.current.delete(ev.pointerId);
     if (mode.current === "tool") toolUp();
@@ -369,10 +636,10 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     } else setView((v) => clampView({ s: v.s, tx: v.tx - ev.deltaX, ty: v.ty - ev.deltaY }));
   };
 
-  // Tastatur (Rechner): Entf löscht die Auswahl, Strg+Z macht rückgängig
+  // Tastatur (Rechner): Entf löscht die Auswahl, Strg+Z macht rückgängig, Pfeile schieben
   useEffect(() => {
     const k = (ev: KeyboardEvent) => {
-      if ((ev.target as HTMLElement | null)?.closest("textarea,input")) return;
+      if ((ev.target as HTMLElement | null)?.closest("textarea,input,select")) return;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") {
         ev.preventDefault();
         if (ev.shiftKey) redo();
@@ -380,13 +647,19 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       } else if ((ev.key === "Delete" || ev.key === "Backspace") && sel !== null) {
         ev.preventDefault();
         removeSel();
+      } else if (sel !== null && items[sel] && ev.key.startsWith("Arrow")) {
+        ev.preventDefault();
+        const s = ev.shiftKey ? 10 : 1;
+        const dx = ev.key === "ArrowLeft" ? -s : ev.key === "ArrowRight" ? s : 0;
+        const dy = ev.key === "ArrowUp" ? -s : ev.key === "ArrowDown" ? s : 0;
+        edit((it) => moveItem(it, dx, dy));
       }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   });
 
-  // Auswahl ändern
+  // ——— Auswahl ändern ———
   const edit = (f: (it: AnnItem) => AnnItem) => {
     if (sel === null || !items[sel]) return;
     commit(items.map((it, j) => (j === sel ? f(it) : it)));
@@ -402,36 +675,107 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     commit(next);
     setSel(next.length - 1);
   };
+  const reorder = (front: boolean) => {
+    if (sel === null || !items[sel]) return;
+    const it = items[sel]!;
+    const rest = items.filter((_, j) => j !== sel);
+    const next = front ? [...rest, it] : [it, ...rest];
+    commit(next);
+    setSel(front ? next.length - 1 : 0);
+  };
+  const marker = selItem ? isMarker(selItem) : tool === "marker";
   const pickColor = (c: string) => {
     setColor(c);
+    lastColors.current[selItem ? (isMarker(selItem) ? "marker" : selItem.t === "k" ? selItem.mk : "pen") : colorGroup(tool)] = c;
     if (typing) setTyping({ ...typing, c });
     else if (sel !== null) edit((it) => recolor(it, c));
   };
   const pickWidth = (v: number) => {
-    setW(v);
-    if (sel !== null) edit((it) => (it.t === "s" ? { ...it, w: it.o ? Math.max(v * 4, 14) : v } : it.t === "x" ? it : { ...it, w: v }));
+    if (marker) setMw(v);
+    else setW(v);
+    if (sel !== null) edit((it) => (it.t === "s" || it.t === "l" || it.t === "r" || it.t === "e" ? { ...it, w: v } : it));
   };
-  const textSize = (f: (h: number) => number) => {
-    if (typing) return setTyping({ ...typing, h: clamp(Math.round(f(typing.h)), 8, 240) });
-    if (selItem?.t === "x") return edit((it) => (it.t === "x" ? { ...it, h: clamp(Math.round(f(it.h)), 8, 240) } : it));
-    setTextH((h) => clamp(Math.round(f(h)), 8, 240));
+  const pickDash = (d: Dash | undefined) => {
+    setDash(d);
+    if (sel !== null) edit((it) => (it.t === "s" || it.t === "l" || it.t === "r" || it.t === "e" ? { ...it, d } : it));
   };
-  const toggleBold = () => {
-    if (typing) return setTyping({ ...typing, b: !typing.b });
-    if (selItem?.t === "x") return edit((it) => (it.t === "x" ? { ...it, b: !it.b } : it));
-    setBold((b) => !b);
+  const toggleFill = () => {
+    const on = selItem && (selItem.t === "r" || selItem.t === "e") ? !selItem.f : !fillShape;
+    setFillShape(on);
+    if (selItem && (selItem.t === "r" || selItem.t === "e")) edit((it) => (it.t === "r" || it.t === "e" ? { ...it, f: on || undefined } : it));
   };
+  const setHead = (patch: { solid?: boolean; double?: boolean }) => {
+    if (patch.solid !== undefined) setSolidHead(patch.solid);
+    if (patch.double !== undefined) setDoubleHead(patch.double);
+    if (selItem?.t === "l" && selItem.ar)
+      edit((it) => {
+        if (it.t !== "l") return it;
+        const { ah: _ah, a2: _a2, ...rest } = it;
+        void _ah;
+        void _a2;
+        const solid = patch.solid ?? it.ah === "solid";
+        const dbl = patch.double ?? !!it.a2;
+        return { ...rest, ...(solid ? { ah: "solid" as const } : {}), ...(dbl ? { a2: true } : {}) };
+      });
+  };
+  const straightenSel = () => edit((it) => (it.t === "l" ? bendLine(it, [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2]) : it));
+
+  const curTx: TS = typing ?? (selItem?.t === "x" ? { h: selItem.h, b: !!selItem.b, i: !!selItem.i, u: !!selItem.u, ff: selItem.ff ?? "sans", al: selItem.al ?? "l", bg: selItem.bg, bd: !!selItem.bd, lh: selItem.lh ?? LH } : tx);
+  const cleanText = (it: AnnText): AnnText => {
+    const o = { ...it } as AnnText & Record<string, unknown>;
+    for (const k of ["b", "i", "u", "bd"] as const) if (!o[k]) delete o[k];
+    if (o.ff === "sans") delete o.ff;
+    if (o.al === "l") delete o.al;
+    if (!o.bg) delete o.bg;
+    if (o.lh === undefined || Math.abs(o.lh - LH) < 0.004) delete o.lh;
+    else o.lh = r2(o.lh);
+    return o;
+  };
+  const setStyle = (patch: Partial<TS>) => {
+    const p = { ...patch };
+    if (p.h !== undefined) p.h = clamp(Math.round(p.h), 8, 240);
+    if (p.lh !== undefined) p.lh = clamp(r2(p.lh), 0.7, 3);
+    setTx((t) => ({ ...t, ...p }));
+    if (typing) setTyping({ ...typing, ...p });
+    else if (selItem?.t === "x") edit((it) => (it.t === "x" ? cleanText({ ...it, ...p } as AnnText) : it));
+  };
+  const textSize = (f: (h: number) => number) => setStyle({ h: f(curTx.h) });
+  const applyAllText = () => {
+    commit(items.map((it) => (it.t === "x" ? cleanText({ ...it, h: curTx.h, b: curTx.b, i: curTx.i, u: curTx.u, ff: curTx.ff, al: curTx.al, bg: curTx.bg, bd: curTx.bd, lh: curTx.lh }) : it)));
+    setToast("Stil auf alle Textfelder angewendet.");
+  };
+  const markSize = (f: number) => {
+    setMarkH((h) => clamp(Math.round(h * f), 14, 400));
+    if (selItem?.t === "k") edit((it) => (it.t === "k" ? { ...it, s: clamp(Math.round(it.s * f), 14, 400) } : it));
+  };
+  const toggleBadge = () => {
+    const on = selItem?.t === "k" ? !selItem.bg : !markBadge;
+    setMarkBadge(on);
+    if (selItem?.t === "k") edit((it) => (it.t === "k" ? { ...it, bg: on || undefined } : it));
+  };
+
   const toolPick = (t: Tool) => {
     if (typing) commitText();
+    lastColors.current[colorGroup(tool)] = color;
     setTool(t);
-    if (t !== "select") setSel(null);
+    setColor(lastColors.current[colorGroup(t)]!);
+    setGuide(null);
+    if (!["select", "text", "check", "cross"].includes(t)) setSel(null);
+  };
+  const togglePenOnly = () => {
+    const on = !penOnly;
+    setPenOnly(on);
+    try {
+      localStorage.setItem("nodra-ann-pen", on ? "1" : "0");
+    } catch {}
+    setToast(on ? "Nur Stift: Der Finger bewegt und zoomt das Blatt, gezeichnet wird mit dem Stift." : "Stift und Finger zeichnen.");
   };
 
   const save = () => {
     let finalItems = items;
     if (typing && typing.s.trim()) {
-      const ent: AnnItem = { t: "x", x: typing.x, y: typing.y, s: typing.s, c: typing.c, h: typing.h, ...(typing.b ? { b: true } : {}) };
-      finalItems = typing.i >= 0 ? items.map((it, i) => (i === typing.i ? ent : it)) : [...items, ent];
+      const ent = textOf(typing);
+      finalItems = typing.i0 >= 0 ? items.map((it, i) => (i === typing.i0 ? ent : it)) : [...items, ent];
     }
     if (editor) {
       const node = editor.state.doc.nodeAt(e.pos);
@@ -444,32 +788,57 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   };
 
   // Was gerade gezeigt wird
-  const shownItems = useMemo(() => (typing && typing.i >= 0 ? work.filter((_, i) => i !== typing.i) : work), [work, typing]);
+  const shownItems = useMemo(() => (typing && typing.i0 >= 0 ? work.filter((_, i) => i !== typing.i0) : work), [work, typing]);
   const shown: Ann = { v: 1, items: shownItems };
   const liveSvg = (() => {
-    if (!drag) return "";
-    if (drag.kind === "pen") return tool === "marker" ? `<path d="${strokePath(drag.pts)}" fill="none" stroke="${color}" stroke-opacity="0.35" stroke-width="${Math.max(w * 4, 14)}" stroke-linecap="round" stroke-linejoin="round"/>` : `<path d="${strokePath(drag.pts)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (drag.kind !== "shape") return "";
-    const dx = drag.b[0] - drag.a[0];
-    const dy = drag.b[1] - drag.a[1];
-    const b = normBox(drag.a[0], drag.a[1], dx, dy);
-    const st = `fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-    if (tool === "line" || tool === "arrow") return `<path d="M${drag.a[0]} ${drag.a[1]}L${drag.b[0]} ${drag.b[1]}${tool === "arrow" ? arrowHead(drag.a, drag.b, w) : ""}" ${st}/>`;
-    if (tool === "ellipse") return `<ellipse cx="${b.x + b.bw / 2}" cy="${b.y + b.bh / 2}" rx="${b.bw / 2}" ry="${b.bh / 2}" ${st}/>`;
-    return `<rect x="${b.x}" y="${b.y}" width="${b.bw}" height="${b.bh}" rx="2" ${st}/>`;
+    if (!drag || (drag.kind !== "pen" && drag.kind !== "shape")) return "";
+    const it = makeItem(drag);
+    return it ? itemSvg(it) : "";
   })();
 
-  const handleR = 9 / Math.max(0.05, unit);
-  const selBox = selItem && !typing ? itemBox(selItem) : null;
-  const selIsText = selItem?.t === "x";
-  const showText = tool === "text" || !!typing || selIsText;
-  const showWidth = !showText && (["pen", "marker", "line", "arrow", "rect", "ellipse"].includes(tool) || (!!selItem && !selIsText));
-  const curH = typing ? typing.h : selItem?.t === "x" ? selItem.h : textH;
-  const curBold = typing ? typing.b : selItem?.t === "x" ? !!selItem.b : bold;
+  const ctxSubject: "s" | "m" | "x" | "l" | "b" | "k" | null = typing
+    ? "x"
+    : selItem
+      ? selItem.t === "s"
+        ? isMarker(selItem)
+          ? "m"
+          : "s"
+        : selItem.t === "r" || selItem.t === "e"
+          ? "b"
+          : selItem.t
+      : tool === "pen"
+        ? "s"
+        : tool === "marker"
+          ? "m"
+          : tool === "text"
+            ? "x"
+            : tool === "line" || tool === "arrow"
+              ? "l"
+              : tool === "rect" || tool === "ellipse"
+                ? "b"
+                : tool === "check" || tool === "cross"
+                  ? "k"
+                  : null;
+  const isArrow = selItem?.t === "l" ? !!selItem.ar : tool === "arrow";
+  const strokeSel = selItem && !typing && (selItem.t === "s" || selItem.t === "l" || selItem.t === "r" || selItem.t === "e") ? selItem : null;
+  const curW = strokeSel ? strokeSel.w : marker ? mw : w;
+  const curDash = strokeSel ? strokeSel.d : dash;
+  const curFill = selItem && (selItem.t === "r" || selItem.t === "e") ? !!selItem.f : fillShape;
+  const curSolid = selItem?.t === "l" ? selItem.ah === "solid" : solidHead;
+  const curDouble = selItem?.t === "l" ? !!selItem.a2 : doubleHead;
+  const curMarkS = selItem?.t === "k" ? selItem.s : markH;
+  const curBadge = selItem?.t === "k" ? !!selItem.bg : markBadge;
   const curColor = typing ? typing.c : selItem ? selItem.c : color;
-  const cursor = tool === "select" ? "default" : tool === "text" ? "text" : tool === "erase" ? "pointer" : "crosshair";
+  const palette = marker ? MARKER_COLORS : COLORS;
+  const widths = marker ? MARKER_W : WIDTHS;
+  const cursor = tool === "select" ? "default" : tool === "text" ? "text" : tool === "erase" ? "pointer" : tool === "rubber" ? "none" : "crosshair";
+
+  const selFrame = selItem && !typing ? frame(selItem) : null;
+  const selRot = selItem ? rotOf(selItem) : null;
 
   const btn = "inline-flex h-10 items-center justify-center rounded-lg text-sm text-text hover:bg-surface2 disabled:opacity-40 [@media(pointer:coarse)]:h-11";
+  const chip = (on: boolean) => "inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-sm [@media(pointer:coarse)]:h-10 " + (on ? "bg-accent-soft text-accent" : "text-text hover:bg-surface2");
+  const sep = <span className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Bild ausfüllen" data-testid="img-annotate" className="fixed inset-0 z-[96] flex flex-col bg-bg pt-[var(--top-gap)]">
@@ -493,11 +862,23 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         <button type="button" aria-label="Ganzes Blatt zeigen" onClick={fit} className={btn + " w-10 [@media(pointer:coarse)]:w-11"}>
           <Maximize size={17} />
         </button>
+        <span className="mx-1 h-6 w-px bg-line" />
+        <button
+          type="button"
+          aria-label="Nur Stift"
+          aria-pressed={penOnly}
+          data-testid="ann-penonly"
+          title="Nur mit dem Stift zeichnen, der Finger bewegt und zoomt das Blatt"
+          onClick={togglePenOnly}
+          className={btn + " gap-1.5 px-2.5 " + (penOnly ? "bg-accent-soft text-accent" : "")}
+        >
+          <PenTool size={16} /> <span className="hidden md:inline">Nur Stift</span>
+        </button>
         <span className="flex-1" />
         <button type="button" onClick={onClose} className="h-10 rounded-lg px-3 text-sm text-muted hover:bg-surface2 [@media(pointer:coarse)]:h-11">
           Abbrechen
         </button>
-        <button type="button" data-testid="ann-save" onClick={save} className="h-10 rounded-lg bg-accent px-4 text-sm font-medium text-white [@media(pointer:coarse)]:h-11">
+        <button type="button" data-testid="ann-save" onClick={save} className="h-10 rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast [@media(pointer:coarse)]:h-11">
           Übernehmen
         </button>
         <div className="flex w-full items-center gap-0.5 overflow-x-auto py-1.5" role="toolbar" aria-label="Werkzeuge">
@@ -509,59 +890,196 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
               aria-pressed={tool === id}
               data-ann-tool={id}
               onClick={() => toolPick(id)}
-              className={"inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm [@media(pointer:coarse)]:h-11 " + (tool === id ? "bg-accent text-white" : "text-text hover:bg-surface2")}
+              className={"inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm [@media(pointer:coarse)]:h-11 " + (tool === id ? "bg-accent text-accent-contrast" : "text-text hover:bg-surface2")}
             >
               <I size={16} /> <span className="hidden lg:inline">{label}</span>
             </button>
           ))}
         </div>
-        <div className="flex w-full flex-wrap items-center gap-1 border-t border-line/70 py-1.5" data-testid="ann-context">
-          {COLORS.map((c) => (
-            <button key={c} type="button" aria-label={`Farbe ${c}`} aria-pressed={curColor === c} onClick={() => pickColor(c)} className={"h-8 w-8 rounded-full border-2 " + (curColor === c ? "border-accent" : "border-transparent")}>
-              <span className="mx-auto block h-5 w-5 rounded-full" style={{ background: c }} />
-            </button>
-          ))}
-          <label aria-label="Eigene Farbe" className="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-dashed border-line">
-            <input type="color" value={/^#[0-9a-f]{6}$/i.test(curColor) ? curColor : "#1f2937"} onChange={(ev) => pickColor(ev.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-            <span className="h-4 w-4 rounded-full" style={{ background: "conic-gradient(#dc2626,#ea580c,#16a34a,#2563eb,#9333ea,#dc2626)" }} />
-          </label>
-          {showWidth && (
+        <div
+          className="scroll-thin flex w-full items-center gap-1 overflow-x-auto border-t border-line/70 py-1.5"
+          data-testid="ann-context"
+          onMouseDown={(ev) => {
+            // Beim Schreiben soll ein Klick auf Fett, Größe oder Farbe den Cursor im Textfeld lassen
+            if (typing && (ev.target as HTMLElement).closest("button")) ev.preventDefault();
+          }}
+        >
+          {tool !== "rubber" && tool !== "erase" && (
             <>
-              <span className="mx-1 h-6 w-px bg-line" />
-              {WIDTHS.map((s) => (
-                <button key={s} type="button" aria-label={`Stärke ${s}`} aria-pressed={w === s} onClick={() => pickWidth(s)} className={"inline-flex h-8 w-8 items-center justify-center rounded-lg " + (w === s ? "bg-surface2" : "")}>
-                  <span className="rounded-full bg-text" style={{ width: Math.min(18, s * 2 + 2), height: Math.min(18, s * 2 + 2) }} />
+              {palette.map((c) => (
+                <button key={c} type="button" aria-label={`Farbe ${c}`} aria-pressed={curColor === c} onClick={() => pickColor(c)} className={"h-8 w-8 shrink-0 rounded-full border-2 " + (curColor === c ? "border-accent" : "border-transparent")}>
+                  <span className="mx-auto block h-5 w-5 rounded-full" style={{ background: c }} />
+                </button>
+              ))}
+              <label aria-label="Eigene Farbe" className="relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-dashed border-line">
+                <input type="color" value={/^#[0-9a-f]{6}$/i.test(curColor) ? curColor : "#1f2937"} onChange={(ev) => pickColor(ev.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                <span className="h-4 w-4 rounded-full" style={{ background: "conic-gradient(#dc2626,#ea580c,#16a34a,#2563eb,#9333ea,#dc2626)" }} />
+              </label>
+            </>
+          )}
+          {tool === "rubber" && (
+            <>
+              <span className="px-1 text-xs text-muted">Radiergummi</span>
+              {ERASE_R.map((r) => (
+                <button key={r} type="button" aria-label={`Radiergröße ${r}`} aria-pressed={eraseR === r} data-testid={`ann-erase-${r}`} onClick={() => setEraseR(r)} className={chip(eraseR === r) + " w-10"}>
+                  <span className="rounded-full border-2 border-current" style={{ width: Math.min(24, r * 0.7 + 8), height: Math.min(24, r * 0.7 + 8) }} />
                 </button>
               ))}
             </>
           )}
-          {showText && (
+          {(ctxSubject === "s" || ctxSubject === "m" || ctxSubject === "l" || ctxSubject === "b") && (
             <>
-              <span className="mx-1 h-6 w-px bg-line" />
-              <button type="button" aria-label="Text kleiner" data-testid="ann-smaller" onClick={() => textSize((h) => h / 1.15)} className={btn + " w-10 text-xs font-medium [@media(pointer:coarse)]:w-11"}>
+              {sep}
+              {widths.map((s) => (
+                <button key={s} type="button" aria-label={`Stärke ${s}`} aria-pressed={curW === s} onClick={() => pickWidth(s)} className={chip(curW === s) + " w-9"}>
+                  <span className={ctxSubject === "m" ? "rounded-[2px] bg-current" : "rounded-full bg-current"} style={ctxSubject === "m" ? { width: 18, height: Math.max(4, s / 2.4) } : { width: Math.min(18, s * 1.6 + 2), height: Math.min(18, s * 1.6 + 2) }} />
+                </button>
+              ))}
+            </>
+          )}
+          {(ctxSubject === "s" || ctxSubject === "l" || ctxSubject === "b") && (
+            <>
+              {sep}
+              {([[undefined, "Durchgezogen", ""], ["dash", "Gestrichelt", "6 4"], ["dot", "Gepunktet", "0.5 4"]] as [Dash | undefined, string, string][]).map(([d, l, da]) => (
+                <button key={l} type="button" aria-label={l} aria-pressed={curDash === d} data-testid={`ann-dash-${d ?? "solid"}`} onClick={() => pickDash(d)} className={chip(curDash === d) + " w-11"}>
+                  <svg width="26" height="8" viewBox="0 0 26 8">
+                    <line x1="2" y1="4" x2="24" y2="4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeDasharray={da || undefined} />
+                  </svg>
+                </button>
+              ))}
+            </>
+          )}
+          {ctxSubject === "b" && (
+            <button type="button" aria-pressed={curFill} data-testid="ann-fill" onClick={toggleFill} className={chip(curFill)}>
+              Füllen
+            </button>
+          )}
+          {isArrow && (
+            <>
+              {sep}
+              <button type="button" aria-pressed={curSolid} data-testid="ann-head-solid" onClick={() => setHead({ solid: !curSolid })} className={chip(curSolid)}>
+                Spitze gefüllt
+              </button>
+              <button type="button" aria-pressed={curDouble} data-testid="ann-head-double" onClick={() => setHead({ double: !curDouble })} className={chip(curDouble)}>
+                Beidseitig
+              </button>
+            </>
+          )}
+          {!selItem && (tool === "line" || tool === "arrow") && (
+            <button type="button" aria-pressed={curvy} data-testid="ann-curvy" onClick={() => setCurvy((c) => !c)} className={chip(curvy)} title="Freihand ziehen, daraus wird eine weiche Kurve">
+              <Spline size={15} /> Kurve
+            </button>
+          )}
+          {selItem?.t === "l" && (
+            <button type="button" data-testid="ann-straighten" onClick={straightenSel} disabled={!selItem.q} className={chip(false) + " disabled:opacity-40"}>
+              Gerade
+            </button>
+          )}
+          {ctxSubject === "x" && (
+            <>
+              {sep}
+              <button type="button" aria-label="Text kleiner" data-testid="ann-smaller" onClick={() => textSize((h) => h / 1.15)} className={btn + " w-10 shrink-0 text-xs font-medium [@media(pointer:coarse)]:w-11"}>
                 A−
               </button>
-              <span className="min-w-8 text-center text-xs tabular-nums text-muted" data-testid="ann-size">{Math.round(curH)}</span>
-              <button type="button" aria-label="Text größer" data-testid="ann-bigger" onClick={() => textSize((h) => h * 1.15)} className={btn + " w-10 text-base font-medium [@media(pointer:coarse)]:w-11"}>
+              <span className="min-w-8 shrink-0 text-center text-xs tabular-nums text-muted" data-testid="ann-size">{Math.round(curTx.h)}</span>
+              <button type="button" aria-label="Text größer" data-testid="ann-bigger" onClick={() => textSize((h) => h * 1.15)} className={btn + " w-10 shrink-0 text-base font-medium [@media(pointer:coarse)]:w-11"}>
                 A+
               </button>
-              <button type="button" aria-label="Fett" aria-pressed={curBold} onClick={toggleBold} className={btn + " w-10 [@media(pointer:coarse)]:w-11 " + (curBold ? "bg-surface2" : "")}>
+              <button type="button" aria-label="Fett" aria-pressed={curTx.b} onClick={() => setStyle({ b: !curTx.b })} className={chip(curTx.b) + " w-9"}>
                 <Bold size={16} />
+              </button>
+              <button type="button" aria-label="Kursiv" aria-pressed={curTx.i} data-testid="ann-italic" onClick={() => setStyle({ i: !curTx.i })} className={chip(curTx.i) + " w-9"}>
+                <Italic size={16} />
+              </button>
+              <button type="button" aria-label="Unterstrichen" aria-pressed={curTx.u} onClick={() => setStyle({ u: !curTx.u })} className={chip(curTx.u) + " w-9"}>
+                <Underline size={16} />
+              </button>
+              {sep}
+              <select aria-label="Schrift" data-testid="ann-font" value={curTx.ff} onChange={(ev) => setStyle({ ff: ev.target.value as FontKey })} className="h-9 shrink-0 rounded-lg border border-line bg-surface px-2 text-sm text-text [@media(pointer:coarse)]:h-10">
+                {(Object.keys(FONTS) as FontKey[]).map((k) => (
+                  <option key={k} value={k}>
+                    {FONTS[k].label}
+                  </option>
+                ))}
+              </select>
+              {(["l", "c", "r"] as const).map((a) => {
+                const I = a === "l" ? AlignLeft : a === "c" ? AlignCenter : AlignRight;
+                return (
+                  <button key={a} type="button" aria-label={a === "l" ? "Linksbündig" : a === "c" ? "Zentriert" : "Rechtsbündig"} aria-pressed={curTx.al === a} onClick={() => setStyle({ al: a })} className={chip(curTx.al === a) + " w-9"}>
+                    <I size={16} />
+                  </button>
+                );
+              })}
+              {sep}
+              {/* Zeilenabstand: fein in Hundertstel einstellbar */}
+              <span className="shrink-0 pl-1 text-xs text-muted">Zeilenabstand</span>
+              <button type="button" aria-label="Zeilenabstand enger" data-testid="ann-lh-minus" onClick={() => setStyle({ lh: curTx.lh - 0.01 })} className={btn + " w-8 shrink-0 text-base [@media(pointer:coarse)]:w-9"}>
+                −
+              </button>
+              <input
+                type="range"
+                aria-label="Zeilenabstand"
+                data-testid="ann-lh"
+                min={0.7}
+                max={3}
+                step={0.01}
+                value={curTx.lh}
+                onChange={(ev) => setStyle({ lh: Number(ev.target.value) })}
+                className="h-9 w-28 shrink-0 accent-[var(--accent,#2563eb)] [@media(pointer:coarse)]:h-10"
+              />
+              <button type="button" aria-label="Zeilenabstand weiter" data-testid="ann-lh-plus" onClick={() => setStyle({ lh: curTx.lh + 0.01 })} className={btn + " w-8 shrink-0 text-base [@media(pointer:coarse)]:w-9"}>
+                +
+              </button>
+              <span className="min-w-10 shrink-0 text-center text-xs tabular-nums text-muted" data-testid="ann-lh-val">{curTx.lh.toFixed(2).replace(".", ",")}</span>
+              {sep}
+              {TEXT_BG.map(([c, l]) => (
+                <button key={l} type="button" aria-label={`Hinterlegt: ${l}`} aria-pressed={curTx.bg === c} onClick={() => setStyle({ bg: c })} className={"h-8 w-8 shrink-0 rounded-md border-2 " + (curTx.bg === c ? "border-accent" : "border-line")} style={{ background: c ?? "transparent" }}>
+                  {!c && <span className="block text-[10px] leading-none text-muted">Ø</span>}
+                </button>
+              ))}
+              <button type="button" aria-label="Rahmen" aria-pressed={curTx.bd} data-testid="ann-frame" onClick={() => setStyle({ bd: !curTx.bd })} className={chip(curTx.bd)}>
+                Rahmen
+              </button>
+              {items.some((it) => it.t === "x") && (
+                <button type="button" data-testid="ann-all-text" onClick={applyAllText} className={chip(false)} title="Größe, Schrift, Zeilenabstand und Stil auf alle Textfelder übertragen">
+                  Für alle Textfelder
+                </button>
+              )}
+            </>
+          )}
+          {ctxSubject === "k" && (
+            <>
+              {sep}
+              <button type="button" aria-label="Kleiner" data-testid="ann-mark-smaller" onClick={() => markSize(1 / 1.2)} className={btn + " w-10 shrink-0 text-xs font-medium [@media(pointer:coarse)]:w-11"}>
+                A−
+              </button>
+              <span className="min-w-8 shrink-0 text-center text-xs tabular-nums text-muted" data-testid="ann-mark-size">{Math.round(curMarkS)}</span>
+              <button type="button" aria-label="Größer" data-testid="ann-mark-bigger" onClick={() => markSize(1.2)} className={btn + " w-10 shrink-0 text-base font-medium [@media(pointer:coarse)]:w-11"}>
+                A+
+              </button>
+              <button type="button" aria-pressed={curBadge} data-testid="ann-badge" onClick={toggleBadge} className={chip(curBadge)}>
+                Im Kreis
               </button>
             </>
           )}
           {selItem && !typing && (
             <>
-              <span className="mx-1 h-6 w-px bg-line" />
+              {sep}
               {selItem.t === "x" && (
-                <button type="button" onClick={() => startTyping({ x: selItem.x, y: selItem.y, s: selItem.s, i: sel!, c: selItem.c, h: selItem.h, b: !!selItem.b })} className={btn + " gap-1.5 px-2.5"}>
+                <button type="button" onClick={() => startTyping(typingFrom(selItem, sel!))} className={btn + " shrink-0 gap-1.5 px-2.5"}>
                   <Type size={15} /> Text ändern
                 </button>
               )}
-              <button type="button" aria-label="Doppeln" onClick={duplicate} className={btn + " gap-1.5 px-2.5"}>
+              <button type="button" aria-label="Nach vorn" onClick={() => reorder(true)} className={btn + " w-10 shrink-0 [@media(pointer:coarse)]:w-11"}>
+                <BringToFront size={16} />
+              </button>
+              <button type="button" aria-label="Nach hinten" onClick={() => reorder(false)} className={btn + " w-10 shrink-0 [@media(pointer:coarse)]:w-11"}>
+                <SendToBack size={16} />
+              </button>
+              <button type="button" aria-label="Doppeln" onClick={duplicate} className={btn + " shrink-0 gap-1.5 px-2.5"}>
                 <Copy size={15} /> <span className="hidden md:inline">Doppeln</span>
               </button>
-              <button type="button" aria-label="Auswahl entfernen" data-testid="ann-remove" onClick={removeSel} className={btn + " gap-1.5 px-2.5 text-danger"}>
+              <button type="button" aria-label="Auswahl entfernen" data-testid="ann-remove" onClick={removeSel} className={btn + " shrink-0 gap-1.5 px-2.5 text-danger"}>
                 <Trash2 size={15} /> <span className="hidden md:inline">Entfernen</span>
               </button>
             </>
@@ -577,7 +1095,13 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
+        onPointerLeave={() => tool === "rubber" && !dragRef.current && setHover(null)}
         onWheel={onWheel}
+        onScroll={(ev) => {
+          // Der Container scrollt nie von selbst (Fokus im Textfeld kann ihn verschieben): sofort zurück
+          ev.currentTarget.scrollTop = 0;
+          ev.currentTarget.scrollLeft = 0;
+        }}
       >
         <div
           ref={sheet}
@@ -589,23 +1113,36 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
           <svg data-testid="ann-svg" viewBox={`0 0 ${ANN_W} ${H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
             <g dangerouslySetInnerHTML={{ __html: annSvgInner(shown) }} />
             <g dangerouslySetInnerHTML={{ __html: liveSvg }} />
-            {selBox && selItem && (
+            {guide && (
+              <line data-testid="ann-guide" x1={guide.x} x2={guide.x} y1={guide.y1 - 14 / unit} y2={guide.y2 + 14 / unit} stroke="#ec4899" strokeWidth={1.5 / unit} strokeDasharray={`${5 / unit} ${4 / unit}`} />
+            )}
+            {selFrame && selItem && (
               <g data-testid="ann-selection">
-                <rect x={selBox.x - 4} y={selBox.y - 4} width={selBox.w + 8} height={selBox.h + 8} fill="none" stroke="#2563eb" strokeWidth={1.6 / Math.max(0.05, unit) * 1.2} strokeDasharray={`${6 / unit} ${4 / unit}`} rx={3} />
                 {selItem.t === "l" ? (
                   <>
                     <circle cx={selItem.a[0]} cy={selItem.a[1]} r={handleR} fill="#fff" stroke="#2563eb" strokeWidth={2 / unit} />
                     <circle cx={selItem.b[0]} cy={selItem.b[1]} r={handleR} fill="#fff" stroke="#2563eb" strokeWidth={2 / unit} />
+                    {/* Griff in der Mitte: ziehen biegt die Linie weich */}
+                    <circle cx={lineMid(selItem)[0]} cy={lineMid(selItem)[1]} r={handleR * 0.85} fill="#2563eb" fillOpacity={0.9} stroke="#fff" strokeWidth={2 / unit} data-testid="ann-bend" />
                   </>
                 ) : (
-                  <circle cx={selBox.x + selBox.w + 4} cy={selBox.y + selBox.h + 4} r={handleR} fill="#2563eb" stroke="#fff" strokeWidth={2 / unit} />
+                  <g transform={selRot ? `rotate(${selRot.rot} ${selRot.cx} ${selRot.cy})` : undefined}>
+                    <rect x={selFrame.b.x - pad} y={selFrame.b.y - pad} width={selFrame.b.w + pad * 2} height={selFrame.b.h + pad * 2} fill="none" stroke="#2563eb" strokeWidth={2 / unit} strokeDasharray={`${6 / unit} ${4 / unit}`} rx={3 / unit} />
+                    <line x1={selFrame.rotate[0]} y1={selFrame.rotate[1]} x2={selFrame.rotate[0]} y2={selFrame.b.y - pad} stroke="#2563eb" strokeWidth={2 / unit} />
+                    <circle cx={selFrame.rotate[0]} cy={selFrame.rotate[1]} r={handleR} fill="#fff" stroke="#2563eb" strokeWidth={2 / unit} data-testid="ann-rotate" />
+                    <circle cx={selFrame.resize[0]} cy={selFrame.resize[1]} r={handleR} fill="#2563eb" stroke="#fff" strokeWidth={2 / unit} data-testid="ann-resize" />
+                  </g>
                 )}
               </g>
             )}
+            {tool === "rubber" && hover && <circle data-testid="ann-eraser" cx={hover[0]} cy={hover[1]} r={eraseR} fill="rgba(255,255,255,.25)" stroke="#475569" strokeWidth={1.5 / unit} strokeDasharray={`${4 / unit} ${3 / unit}`} />}
           </svg>
           {typing && (
             <textarea
-              autoFocus
+              ref={(el) => {
+                // Fokus ohne den Browser scrollen zu lassen, sonst springt die Ansicht weg
+                if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+              }}
               data-testid="ann-text"
               value={typing.s}
               onChange={(ev) => setTyping({ ...typing, s: ev.target.value })}
@@ -616,7 +1153,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 // Gleich nach dem Antippen nimmt der Browser den Fokus noch einmal weg: zurückholen
                 if (Date.now() - typingAt.current < 350) {
                   const el = ev.currentTarget;
-                  setTimeout(() => el.focus(), 0);
+                  setTimeout(() => el.focus({ preventScroll: true }), 0);
                   return;
                 }
                 commitText();
@@ -625,25 +1162,53 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 if (ev.key === "Enter" && !ev.shiftKey) {
                   ev.preventDefault();
                   commitText();
+                } else if (ev.key === "Enter" && ev.shiftKey) {
+                  // Neue Zeile unter einem Listenpunkt: nächster Punkt gleich dabei, eine leere Zeile beendet die Liste
+                  const el = ev.currentTarget;
+                  const before = el.value.slice(0, el.selectionStart);
+                  const ln = before.slice(before.lastIndexOf("\n") + 1);
+                  if (/^[-–] /.test(ln)) {
+                    ev.preventDefault();
+                    const rest = el.value.slice(el.selectionEnd);
+                    const empty = /^[-–] $/.test(ln);
+                    const head = empty ? before.slice(0, before.length - ln.length) : before + "\n- ";
+                    // sofort schreiben, damit der Cursor an der richtigen Stelle steht, bevor die nächste Taste kommt
+                    flushSync(() => setTyping({ ...typing, s: head + rest }));
+                    el.setSelectionRange(head.length, head.length);
+                  }
                 }
               }}
-              className="absolute min-w-[6rem] resize-none overflow-hidden rounded border border-accent bg-white/85 p-0.5 leading-tight outline-none"
+              className="absolute min-w-[6rem] resize-none overflow-hidden rounded border border-accent p-0.5 outline-none"
               style={{
                 left: `${(typing.x / ANN_W) * 100}%`,
                 top: `${(typing.y / H) * 100}%`,
+                // Schrift und Zeilenabstand wie im fertigen Text; der erste Zeilenabstand sitzt in der Zeile, daher nach oben ausgleichen
+                marginTop: `${-((typing.lh - LH) / 2) * (typing.h / ANN_W) * fitW}px`,
                 color: typing.c,
+                background: typing.bg ?? "rgba(255,255,255,.85)",
                 fontWeight: typing.b ? 700 : 400,
+                fontStyle: typing.i ? "italic" : "normal",
+                textDecoration: typing.u ? "underline" : "none",
+                textAlign: typing.al === "c" ? "center" : typing.al === "r" ? "right" : "left",
+                fontFamily: FONTS[typing.ff].css,
                 fontSize: `${(typing.h / ANN_W) * fitW}px`,
-                lineHeight: 1.25,
+                lineHeight: typing.lh,
                 width: `${Math.max(typing.s.split("\n").reduce((m, l) => Math.max(m, l.length), 4) * 0.62, 6)}em`,
               }}
               rows={Math.max(1, typing.s.split("\n").length)}
             />
           )}
         </div>
-        {hintOn && <p className="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-fit max-w-[92%] rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/85">
-          Auf dem Blatt arbeitet das Werkzeug. Daneben bewegst du mit einem Finger, mit zwei Fingern zoomst du.
-        </p>}
+        {hintOn && (
+          <p className="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-fit max-w-[92%] rounded-full bg-black/55 px-3 py-1 text-center text-[11px] text-white/85">
+            Auf dem Blatt arbeitet das Werkzeug. Daneben bewegst du mit einem Finger, mit zwei Fingern zoomst du. Beim Zeichnen kurz halten macht die Linie gerade.
+          </p>
+        )}
+        {toast && (
+          <p role="status" data-testid="ann-toast" className="pointer-events-none absolute inset-x-0 top-2 mx-auto w-fit max-w-[92%] rounded-full bg-black/70 px-3.5 py-1.5 text-center text-xs text-white">
+            {toast}
+          </p>
+        )}
       </div>
     </div>
   );

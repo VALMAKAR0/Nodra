@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.0.12",
+    "date": "2026-12-14",
+    "notes": [
+      "Ausfüllen: Marker neu – blasse Farben, flache Kanten, der Text darunter bleibt lesbar. Haken und Kreuz sind jetzt gezeichnet (statt Schriftzeichen), auf Wunsch im ausgefüllten Kreis.",
+      "Ausfüllen: Liegt der Stift kurz auf einer Stelle, wird der Strich oder die Linie gerade (rastet auf 15°). Linie und Pfeil lassen sich weich biegen – Freihand ziehen mit „Kurve“ oder am Punkt in der Mitte ziehen –, Pfeile gefüllt, offen und beidseitig.",
+      "Ausfüllen: Neuer Radierer, der Striche, Linien und Formen an der Stelle durchtrennt. „Löschen“ entfernt wie bisher ganze Objekte.",
+      "Ausfüllen: Haken, Kreuze und Textfelder stapeln sich nicht mehr: Antippen eines vorhandenen wählt es aus. Das gewählte Element lässt sich mit jedem Werkzeug verschieben, drehen (Griff oben) und skalieren, ohne erst „Auswählen“ zu nehmen.",
+      "Ausfüllen: Textfelder einstellbar – Größe, Fett, Kursiv, Unterstrichen, Schrift, Ausrichtung, Hinterlegung, Rahmen und Zeilenabstand in Hundertstel-Schritten; „Für alle Textfelder“ überträgt den Stil. Textfelder rasten nur an einer Hilfslinie am linken Rand anderer Textfelder ein, nicht aneinander.",
+      "Ausfüllen: Schalter „Nur Stift“ – der Finger bewegt und zoomt dann das Blatt, gezeichnet wird mit dem Stift (wird beim ersten Stift automatisch angeboten, Handballen werden ignoriert). Feineres Malen: dichtere Punkte, druckabhängige Strichbreite, dünnere Stärken, Strichart gestrichelt/gepunktet, Füllung für Rechteck und Kreis.",
+      "Ausfüllen: Zeilen, die mit „- “ beginnen, werden zur Aufzählung mit Punkt und Einzug (Umschalt+Enter setzt die Liste fort). Das Menü ist im dunklen Design wieder lesbar (Schrift auf der Akzentfarbe war weiß auf hellgrau), und die Ansicht springt beim Wechsel zwischen Text und Auswählen nicht mehr weg."
+    ]
+  },
+  {
     "version": "1.0.11",
     "date": "2026-12-14",
     "notes": [

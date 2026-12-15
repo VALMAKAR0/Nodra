@@ -1,17 +1,50 @@
-// Ausfüllen auf Bildern: Striche, Formen und Textfelder in eigener Ebene, Koordinaten auf 1000 Einheiten Bildbreite.
+// Ausfüllen auf Bildern: Striche, Formen, Haken und Textfelder in eigener Ebene, Koordinaten auf 1000 Einheiten Bildbreite.
 // Das Bild selbst bleibt unverändert.
 
-export type AnnStroke = { t: "s"; c: string; w: number; pts: [number, number][]; /** Deckkraft (Marker) */ o?: number };
-export type AnnText = { t: "x"; x: number; y: number; s: string; c: string; h: number; /** fett */ b?: boolean };
-/** Linie oder Pfeil von a nach b */
-export type AnnLine = { t: "l"; c: string; w: number; a: [number, number]; b: [number, number]; ar?: boolean };
+export type Pt = [number, number];
+export type Dash = "dash" | "dot";
+export type FontKey = "sans" | "serif" | "hand" | "mono";
+
+/** Strich; m: Marker (flache Kanten, überlagert den Text darunter statt ihn zu decken) */
+export type AnnStroke = { t: "s"; c: string; w: number; pts: Pt[]; /** Deckkraft (Marker) */ o?: number; m?: boolean; d?: Dash; /** Druck je Punkt (0 bis 1), vom Stift: dünner und dicker je nach Druck */ pr?: number[] };
+export type AnnText = {
+  t: "x";
+  x: number;
+  y: number;
+  s: string;
+  c: string;
+  h: number;
+  b?: boolean;
+  i?: boolean;
+  u?: boolean;
+  ff?: FontKey;
+  al?: "l" | "c" | "r";
+  /** Hinterlegung */
+  bg?: string;
+  /** Rahmen */
+  bd?: boolean;
+  /** Drehung in Grad */
+  rot?: number;
+  /** Zeilenabstand als Vielfaches der Schrifthöhe (Standard 1,25) */
+  lh?: number;
+};
+/** Linie oder Pfeil von a nach b; q: Kurvenpunkt (weiche Kurve), ah: gefüllte Spitze, a2: auch am Anfang eine Spitze */
+export type AnnLine = { t: "l"; c: string; w: number; a: Pt; b: Pt; ar?: boolean; q?: Pt; ah?: "solid"; a2?: boolean; d?: Dash };
 /** Rechteck (r) oder Ellipse (e) in der Box x, y, bw, bh */
-export type AnnBox = { t: "r" | "e"; c: string; w: number; x: number; y: number; bw: number; bh: number; /** leicht gefüllt */ f?: boolean };
-export type AnnItem = AnnStroke | AnnText | AnnLine | AnnBox;
+export type AnnBox = { t: "r" | "e"; c: string; w: number; x: number; y: number; bw: number; bh: number; /** leicht gefüllt */ f?: boolean; rot?: number; d?: Dash };
+/** Haken oder Kreuz, Mitte x, y und Größe s; bg: Haken im ausgefüllten Kreis */
+export type AnnMark = { t: "k"; mk: "check" | "cross"; x: number; y: number; s: number; c: string; bg?: boolean; rot?: number };
+export type AnnItem = AnnStroke | AnnText | AnnLine | AnnBox | AnnMark;
 export type Ann = { v: 1; items: AnnItem[] };
 
 export const ANN_W = 1000;
 const FONT = "'Instrument Sans', system-ui, sans-serif";
+export const FONTS: Record<FontKey, { label: string; css: string }> = {
+  sans: { label: "Standard", css: FONT },
+  serif: { label: "Serif", css: "Georgia, 'Times New Roman', serif" },
+  hand: { label: "Handschrift", css: "'Segoe Print', 'Bradley Hand', 'Marker Felt', 'Comic Sans MS', cursive" },
+  mono: { label: "Schreibmaschine", css: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace" },
+};
 
 export function parseAnn(raw: unknown): Ann | null {
   if (!raw || typeof raw !== "string") return null;
@@ -24,46 +57,329 @@ export function parseAnn(raw: unknown): Ann | null {
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const f1 = (n: number) => n.toFixed(1);
+const f2 = (n: number) => n.toFixed(2);
 
-export const strokePath = (pts: [number, number][]) => {
+// ——— Grundlagen ———
+
+export const isMarker = (it: AnnItem): boolean => it.t === "s" && (!!it.m || (it.o !== undefined && it.o < 1));
+
+export const strokePath = (pts: Pt[]) => {
   if (!pts.length) return "";
-  if (pts.length === 1) return `M${pts[0]![0]} ${pts[0]![1]}l0.01 0`;
-  let d = `M${pts[0]![0].toFixed(1)} ${pts[0]![1].toFixed(1)}`;
+  if (pts.length === 1) return `M${f2(pts[0]![0])} ${f2(pts[0]![1])}l0.01 0`;
+  let d = `M${f2(pts[0]![0])} ${f2(pts[0]![1])}`;
+  if (pts.length === 2) return d + `L${f2(pts[1]![0])} ${f2(pts[1]![1])}`;
   for (let i = 1; i < pts.length - 1; i++) {
     const mx = (pts[i]![0] + pts[i + 1]![0]) / 2;
     const my = (pts[i]![1] + pts[i + 1]![1]) / 2;
-    d += `Q${pts[i]![0].toFixed(1)} ${pts[i]![1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+    d += `Q${f2(pts[i]![0])} ${f2(pts[i]![1])} ${f2(mx)} ${f2(my)}`;
   }
   const l = pts[pts.length - 1]!;
-  return d + `L${l[0].toFixed(1)} ${l[1].toFixed(1)}`;
+  return d + `L${f2(l[0])} ${f2(l[1])}`;
 };
-
-/** Pfeilspitze: zwei kurze Striche am Ende */
-export function arrowHead(a: [number, number], b: [number, number], w: number): string {
-  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-  const len = Math.max(14, w * 4.5);
-  const p = (d: number): string => `${(b[0] - len * Math.cos(ang + d)).toFixed(1)} ${(b[1] - len * Math.sin(ang + d)).toFixed(1)}`;
-  return `M${p(0.45)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}L${p(-0.45)}`;
-}
 
 export const normBox = (x: number, y: number, bw: number, bh: number) => ({ x: bw < 0 ? x + bw : x, y: bh < 0 ? y + bh : y, bw: Math.abs(bw), bh: Math.abs(bh) });
 
-const stroke = (c: string, w: number, extra = "") => `fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra}`;
+const dashArr = (d: Dash | undefined, w: number): number[] | undefined => (d === "dash" ? [w * 3, w * 2.2] : d === "dot" ? [0.1, w * 2.2] : undefined);
+
+// ——— Kurven (Linie und Pfeil) ———
+
+export const qPoint = (a: Pt, q: Pt, b: Pt, t: number): Pt => {
+  const u = 1 - t;
+  return [u * u * a[0] + 2 * u * t * q[0] + t * t * b[0], u * u * a[1] + 2 * u * t * q[1] + t * t * b[1]];
+};
+
+/** Punkte entlang der Linie (bei Kurve gerundet) */
+export function lineSamples(it: AnnLine, n = 28): Pt[] {
+  if (!it.q) return [it.a, it.b];
+  const out: Pt[] = [];
+  for (let i = 0; i <= n; i++) out.push(qPoint(it.a, it.q, it.b, i / n));
+  return out;
+}
+
+/** Mitte der Linie (Griff zum Biegen) */
+export const lineMid = (it: AnnLine): Pt => (it.q ? qPoint(it.a, it.q, it.b, 0.5) : [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2]);
+
+/** Kurve so legen, dass sie durch p läuft; nah an der Geraden bleibt es eine Gerade */
+export function bendLine(it: AnnLine, p: Pt): AnnLine {
+  const m: Pt = [(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2];
+  if (Math.hypot(p[0] - m[0], p[1] - m[1]) < 5) {
+    const { q: _q, ...rest } = it;
+    void _q;
+    return rest;
+  }
+  return { ...it, q: [2 * p[0] - m[0], 2 * p[1] - m[1]] };
+}
+
+/** Freihand-Zug zu Linie mit weicher Kurve: Anfang, Ende und die Mitte des Zugs bestimmen den Bogen */
+export function fitLine(pts: Pt[]): { a: Pt; b: Pt; q?: Pt } {
+  const a = pts[0]!;
+  const b = pts[pts.length - 1]!;
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+  let acc = 0;
+  let mid = pts[Math.floor(pts.length / 2)]!;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+    if (acc + seg >= total / 2) {
+      const k = seg ? (total / 2 - acc) / seg : 0;
+      mid = [pts[i - 1]![0] + (pts[i]![0] - pts[i - 1]![0]) * k, pts[i - 1]![1] + (pts[i]![1] - pts[i - 1]![1]) * k];
+      break;
+    }
+    acc += seg;
+  }
+  const m: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if (Math.hypot(mid[0] - m[0], mid[1] - m[1]) < Math.max(6, total * 0.03)) return { a, b };
+  return { a, b, q: [2 * mid[0] - m[0], 2 * mid[1] - m[1]] };
+}
+
+/** Winkel auf das nächste Vielfache von 15° rasten, wenn er nah dran ist (Halten = gerade Linie) */
+export function snapAngle(a: Pt, b: Pt): Pt {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l = Math.hypot(dx, dy);
+  if (l < 1) return b;
+  const ang = Math.atan2(dy, dx);
+  const step = Math.PI / 12;
+  const near = Math.round(ang / step) * step;
+  if (Math.abs(near - ang) > 0.07) return b;
+  return [a[0] + l * Math.cos(near), a[1] + l * Math.sin(near)];
+}
+
+// ——— Pfeilspitzen ———
+
+/** Pfeilspitze am Punkt tip, kommend aus Richtung from */
+export function headPath(from: Pt, tip: Pt, w: number, solid?: boolean): string {
+  const ang = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+  const len = Math.max(solid ? 16 : 14, w * (solid ? 5 : 4.5));
+  const p = (d: number): string => `${f1(tip[0] - len * Math.cos(ang + d))} ${f1(tip[1] - len * Math.sin(ang + d))}`;
+  const spread = solid ? 0.4 : 0.45;
+  return solid ? `M${p(spread)}L${f1(tip[0])} ${f1(tip[1])}L${p(-spread)}Z` : `M${p(spread)}L${f1(tip[0])} ${f1(tip[1])}L${p(-spread)}`;
+}
+
+/** Offene Spitze (alte Schreibweise, bleibt für Vorschau und Tests) */
+export const arrowHead = (a: Pt, b: Pt, w: number) => headPath(a, b, w, false);
+
+// ——— Text ———
+
+let meas: CanvasRenderingContext2D | null = null;
+const fontStr = (h: number, b?: boolean, i?: boolean, ff?: FontKey) => `${i ? "italic " : ""}${b ? "700 " : ""}${h}px ${FONTS[ff ?? "sans"].css}`;
+/** Breite einer Textzeile in Einheiten (gemessen, sonst geschätzt) */
+export function textWidth(s: string, h: number, bold?: boolean, italic?: boolean, ff?: FontKey): number {
+  try {
+    meas ??= document.createElement("canvas").getContext("2d");
+    if (meas) {
+      meas.font = fontStr(h, bold, italic, ff);
+      return meas.measureText(s).width;
+    }
+  } catch {}
+  return s.length * h * (ff === "mono" ? 0.6 : 0.55);
+}
+
+export const LH = 1.25;
+/** Zeilenabstand in Einheiten */
+const lineStep = (it: AnnText) => it.h * (it.lh ?? LH);
+/** Zeile mit „- “ am Anfang ist ein Listenpunkt: Punkt vorn, der Text rückt ein. Bei zentriertem oder rechtsbündigem Text steht der Punkt direkt vor dem Text. */
+const bulletOf = (ln: string) => (/^[-–] /.test(ln) ? ln.slice(2) : null);
+const indentOf = (it: AnnText) => it.h * 0.85;
+/** Anzeige einer Zeile: Punkt (nur bei linksbündig), Text und Einzug */
+function lineParts(it: AnnText, ln: string): { dot: boolean; text: string; ind: number } {
+  const b = bulletOf(ln);
+  if (b === null) return { dot: false, text: ln, ind: 0 };
+  if (it.al === "c" || it.al === "r") return { dot: false, text: "• " + b, ind: 0 };
+  return { dot: true, text: b, ind: indentOf(it) };
+}
+/** Maße des Textfelds: Inhalt und Polster (bei Hinterlegung oder Rahmen) */
+export function textGeom(it: AnnText) {
+  const lines = it.s.split("\n");
+  const w = Math.max(
+    it.h * 0.6,
+    ...lines.map((l) => {
+      const q = lineParts(it, l);
+      return q.ind + textWidth(q.text, it.h, it.b, it.i, it.ff);
+    }),
+  );
+  const h = (lines.length - 1) * lineStep(it) + it.h * LH;
+  const pad = it.bg || it.bd ? it.h * 0.3 : 0;
+  return { lines, w, h, pad };
+}
+
+// ——— Teile (für SVG und Leinwand) ———
+
+type Part = { d: string; c?: string; w?: number; fill?: string; fo?: number; so?: number; cap?: "round" | "butt" | "square"; dash?: number[]; blend?: "multiply" };
+
+const MARK_PATH: Record<"check" | "cross", (string | number)[][]> = {
+  check: [["M", -0.38, 0.04, "C", -0.28, 0.12, -0.18, 0.24, -0.1, 0.36, "C", 0.04, 0.08, 0.26, -0.2, 0.46, -0.36]],
+  cross: [
+    ["M", -0.34, -0.34, "C", -0.12, -0.1, 0.1, 0.12, 0.34, 0.36],
+    ["M", 0.36, -0.35, "C", 0.12, -0.12, -0.1, 0.12, -0.36, 0.34],
+  ],
+};
+function markPaths(it: AnnMark): string[] {
+  const k = it.bg ? 0.62 : 0.9;
+  return MARK_PATH[it.mk].map((cmds) => {
+    let out = "";
+    let par = 0;
+    for (const t of cmds) {
+      if (typeof t === "string") {
+        out += t;
+        par = 0;
+      } else {
+        out += f1(par === 0 ? it.x + t * it.s * k : it.y + t * it.s * k) + " ";
+        par ^= 1;
+      }
+    }
+    return out;
+  });
+}
+export const markStroke = (it: AnnMark) => Math.max(2, it.s * (it.bg ? 0.1 : 0.12));
+
+/** Mittelpunkt und Winkel (Grad), wenn das Element gedreht ist */
+export function rotOf(it: AnnItem): { rot: number; cx: number; cy: number } | null {
+  if (it.t === "s" || it.t === "l" || !it.rot) return null;
+  if (it.t === "k") return { rot: it.rot, cx: it.x, cy: it.y };
+  const b = itemBox(it);
+  return { rot: it.rot, cx: b.x + b.w / 2, cy: b.y + b.h / 2 };
+}
+
+/** Strich mit wechselnder Breite: Umriss links und rechts der Spur, dazu runde Enden */
+function pressureParts(it: AnnStroke): Part[] {
+  const pts = it.pts;
+  const n = pts.length;
+  // Druck glätten, damit die Breite fließt
+  const pr = it.pr!.map((_, i) => {
+    let s = 0;
+    let c = 0;
+    for (let k = -3; k <= 3; k++) {
+      const v = it.pr![i + k];
+      if (v !== undefined) {
+        s += v;
+        c++;
+      }
+    }
+    return s / c;
+  });
+  const rad = (i: number) => (it.w / 2) * (0.3 + 0.9 * pr[i]!);
+  const L: Pt[] = [];
+  const R: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 2)]!;
+    const b = pts[Math.min(n - 1, i + 2)]!;
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const l = Math.hypot(dx, dy) || 1;
+    const nx = -dy / l;
+    const ny = dx / l;
+    const r = rad(i);
+    L.push([pts[i]![0] + nx * r, pts[i]![1] + ny * r]);
+    R.push([pts[i]![0] - nx * r, pts[i]![1] - ny * r]);
+  }
+  const side = (ps: Pt[]) => {
+    let d = "";
+    for (let i = 1; i < ps.length - 1; i++) d += `Q${f2(ps[i]![0])} ${f2(ps[i]![1])} ${f2((ps[i]![0] + ps[i + 1]![0]) / 2)} ${f2((ps[i]![1] + ps[i + 1]![1]) / 2)}`;
+    return d + `L${f2(ps[ps.length - 1]![0])} ${f2(ps[ps.length - 1]![1])}`;
+  };
+  const Rr = R.slice().reverse();
+  const poly = `M${f2(L[0]![0])} ${f2(L[0]![1])}${side(L)}L${f2(Rr[0]![0])} ${f2(Rr[0]![1])}${side(Rr)}Z`;
+  const dot = (p: Pt, r: number) => `M${f2(p[0] - r)} ${f2(p[1])}a${f2(r)} ${f2(r)} 0 1 0 ${f2(2 * r)} 0a${f2(r)} ${f2(r)} 0 1 0 ${f2(-2 * r)} 0Z`;
+  return [
+    { d: poly, fill: it.c },
+    { d: dot(pts[0]!, rad(0)), fill: it.c },
+    { d: dot(pts[n - 1]!, rad(n - 1)), fill: it.c },
+  ];
+}
+
+function itemParts(it: AnnItem): Part[] {
+  if (it.t === "x") return [];
+  if (it.t === "s") {
+    if (!isMarker(it) && it.pr && it.pr.length === it.pts.length && it.pts.length > 2) return pressureParts(it);
+    if (isMarker(it)) return [{ d: strokePath(it.pts), c: it.c, w: it.w, so: it.o ?? 0.5, cap: "square", blend: "multiply" }];
+    return [{ d: strokePath(it.pts), c: it.c, w: it.w, dash: dashArr(it.d, it.w) }];
+  }
+  if (it.t === "l") {
+    const solid = it.ar && it.ah === "solid";
+    const hlen = Math.max(16, it.w * 5);
+    // Linie endet unter der gefüllten Spitze, damit nichts herausragt
+    let a = it.a;
+    let b = it.b;
+    const from = (end: "a" | "b"): Pt => (it.q ? it.q : end === "b" ? it.a : it.b);
+    const cut = (p: Pt, ref: Pt): Pt => {
+      const l = Math.hypot(p[0] - ref[0], p[1] - ref[1]);
+      return l > hlen ? [p[0] - ((p[0] - ref[0]) / l) * hlen * 0.6, p[1] - ((p[1] - ref[1]) / l) * hlen * 0.6] : p;
+    };
+    if (solid) {
+      b = cut(it.b, from("b"));
+      if (it.a2) a = cut(it.a, from("a"));
+    }
+    const d = it.q ? `M${f1(a[0])} ${f1(a[1])}Q${f1(it.q[0])} ${f1(it.q[1])} ${f1(b[0])} ${f1(b[1])}` : `M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}`;
+    const out: Part[] = [{ d, c: it.c, w: it.w, dash: dashArr(it.d, it.w) }];
+    if (it.ar) {
+      out.push(solid ? { d: headPath(from("b"), it.b, it.w, true), c: it.c, w: it.w * 0.5, fill: it.c } : { d: headPath(from("b"), it.b, it.w), c: it.c, w: it.w });
+      if (it.a2) out.push(solid ? { d: headPath(from("a"), it.a, it.w, true), c: it.c, w: it.w * 0.5, fill: it.c } : { d: headPath(from("a"), it.a, it.w), c: it.c, w: it.w });
+    }
+    return out;
+  }
+  if (it.t === "k") {
+    const out: Part[] = [];
+    const sw = markStroke(it);
+    if (it.bg) {
+      const r = it.s * 0.62;
+      out.push({ d: `M${f1(it.x - r)} ${f1(it.y)}a${f1(r)} ${f1(r)} 0 1 0 ${f1(2 * r)} 0a${f1(r)} ${f1(r)} 0 1 0 ${f1(-2 * r)} 0Z`, fill: it.c });
+    }
+    for (const d of markPaths(it)) out.push({ d, c: it.bg ? "#ffffff" : it.c, w: sw });
+    return out;
+  }
+  const b = normBox(it.x, it.y, it.bw, it.bh);
+  const fill = it.f ? { fill: it.c, fo: 0.12 } : {};
+  if (it.t === "r") {
+    const r = Math.min(6, b.bw / 4, b.bh / 4);
+    const d = `M${f1(b.x + r)} ${f1(b.y)}H${f1(b.x + b.bw - r)}Q${f1(b.x + b.bw)} ${f1(b.y)} ${f1(b.x + b.bw)} ${f1(b.y + r)}V${f1(b.y + b.bh - r)}Q${f1(b.x + b.bw)} ${f1(b.y + b.bh)} ${f1(b.x + b.bw - r)} ${f1(b.y + b.bh)}H${f1(b.x + r)}Q${f1(b.x)} ${f1(b.y + b.bh)} ${f1(b.x)} ${f1(b.y + b.bh - r)}V${f1(b.y + r)}Q${f1(b.x)} ${f1(b.y)} ${f1(b.x + r)} ${f1(b.y)}Z`;
+    return [{ d, c: it.c, w: it.w, dash: dashArr(it.d, it.w), ...fill }];
+  }
+  const rx = Math.max(0.1, b.bw / 2);
+  const ry = Math.max(0.1, b.bh / 2);
+  const cx = b.x + rx;
+  const cy = b.y + ry;
+  return [{ d: `M${f1(cx - rx)} ${f1(cy)}a${f1(rx)} ${f1(ry)} 0 1 0 ${f1(2 * rx)} 0a${f1(rx)} ${f1(ry)} 0 1 0 ${f1(-2 * rx)} 0Z`, c: it.c, w: it.w, dash: dashArr(it.d, it.w), ...fill }];
+}
+
+const partSvg = (p: Part) => {
+  const st = p.c ? ` stroke="${p.c}" stroke-width="${f1(p.w ?? 2)}" stroke-linecap="${p.cap ?? "round"}" stroke-linejoin="round"${p.so !== undefined && p.so < 1 ? ` stroke-opacity="${p.so}"` : ""}${p.dash ? ` stroke-dasharray="${p.dash.map((n) => f1(n)).join(" ")}"` : ""}` : ' stroke="none"';
+  const fl = p.fill ? ` fill="${p.fill}"${p.fo !== undefined ? ` fill-opacity="${p.fo}"` : ""}` : ' fill="none"';
+  return `<path d="${p.d}"${fl}${st}${p.blend ? ` style="mix-blend-mode:${p.blend}"` : ""}/>`;
+};
+
+function textSvg(it: AnnText): string {
+  const g = textGeom(it);
+  const ff = FONTS[it.ff ?? "sans"].css;
+  const lh = lineStep(it);
+  const anchor = it.al === "c" ? "middle" : it.al === "r" ? "end" : "start";
+  const ax = it.al === "c" ? it.x + g.w / 2 : it.al === "r" ? it.x + g.w : it.x;
+  let out = "";
+  if (it.bg) out += `<rect x="${f1(it.x - g.pad)}" y="${f1(it.y - g.pad * 0.6)}" width="${f1(g.w + g.pad * 2)}" height="${f1(g.h + g.pad * 1.2)}" rx="${f1(g.pad * 0.7)}" fill="${it.bg}"/>`;
+  if (it.bd) out += `<rect x="${f1(it.x - g.pad)}" y="${f1(it.y - g.pad * 0.6)}" width="${f1(g.w + g.pad * 2)}" height="${f1(g.h + g.pad * 1.2)}" rx="${f1(g.pad * 0.7)}" fill="none" stroke="${it.c}" stroke-width="${f1(Math.max(1.5, it.h * 0.06))}"/>`;
+  out += g.lines
+    .map((ln, i) => {
+      const q = lineParts(it, ln);
+      // Listenpunkt als eigener Abschnitt, der Text rückt ein
+      const body = q.dot ? `<tspan>•</tspan><tspan x="${f1(ax + q.ind)}">${esc(q.text)}</tspan>` : esc(q.text);
+      return `<text x="${f1(ax)}" y="${f1(it.y + i * lh)}" font-size="${it.h}"${it.b ? ' font-weight="700"' : ""}${it.i ? ' font-style="italic"' : ""}${it.u ? ' text-decoration="underline"' : ""} text-anchor="${anchor}" fill="${it.c}" font-family="${ff}" dominant-baseline="hanging">${body}</text>`;
+    })
+    .join("");
+  return out;
+}
+
+const rotWrap = (it: AnnItem, inner: string) => {
+  const r = rotOf(it);
+  return r ? `<g transform="rotate(${f1(r.rot)} ${f1(r.cx)} ${f1(r.cy)})">${inner}</g>` : inner;
+};
 
 /** SVG-Text eines Elements */
 export function itemSvg(it: AnnItem): string {
-  if (it.t === "x") {
-    return it.s
-      .split("\n")
-      .map((ln, i) => `<text x="${it.x}" y="${it.y + i * it.h * 1.25}" font-size="${it.h}"${it.b ? ' font-weight="700"' : ""} fill="${it.c}" font-family="${FONT}" dominant-baseline="hanging">${esc(ln)}</text>`)
-      .join("");
-  }
-  if (it.t === "s") return `<path d="${strokePath(it.pts)}" ${stroke(it.c, it.w, it.o && it.o < 1 ? ` stroke-opacity="${it.o}"` : "")}/>`;
-  if (it.t === "l") return `<path d="M${it.a[0]} ${it.a[1]}L${it.b[0]} ${it.b[1]}${it.ar ? arrowHead(it.a, it.b, it.w) : ""}" ${stroke(it.c, it.w)}/>`;
-  const b = normBox(it.x, it.y, it.bw, it.bh);
-  const fill = it.f ? ` fill="${it.c}" fill-opacity="0.12"` : "";
-  if (it.t === "r") return `<rect x="${b.x}" y="${b.y}" width="${b.bw}" height="${b.bh}" rx="2" ${stroke(it.c, it.w)}${fill}/>`;
-  return `<ellipse cx="${b.x + b.bw / 2}" cy="${b.y + b.bh / 2}" rx="${b.bw / 2}" ry="${b.bh / 2}" ${stroke(it.c, it.w)}${fill}/>`;
+  if (it.t === "x") return rotWrap(it, textSvg(it));
+  const inner = itemParts(it).map(partSvg).join("");
+  if (it.t === "k") return `<g data-ann="k">${rotWrap(it, inner)}</g>`;
+  return rotWrap(it, inner);
 }
 
 /** SVG-Inhalt der Ebene (ohne äußeres svg), Höhe h in Einheiten */
@@ -71,24 +387,17 @@ export function annSvgInner(a: Ann): string {
   return a.items.map(itemSvg).join("");
 }
 
-let meas: CanvasRenderingContext2D | null = null;
-/** Breite einer Textzeile in Einheiten (gemessen, sonst geschätzt) */
-export function textWidth(s: string, h: number, bold?: boolean): number {
-  try {
-    meas ??= document.createElement("canvas").getContext("2d");
-    if (meas) {
-      meas.font = `${bold ? "700 " : ""}${h}px ${FONT}`;
-      return meas.measureText(s).width;
-    }
-  } catch {}
-  return s.length * h * 0.55;
-}
+// ——— Rahmen, Treffer, Bewegen ———
 
-/** Rahmen eines Elements (für Auswahl und Treffer) */
+/** Rahmen eines Elements (für Auswahl und Treffer), ohne Drehung */
 export function itemBox(it: AnnItem): { x: number; y: number; w: number; h: number } {
   if (it.t === "x") {
-    const lines = it.s.split("\n");
-    return { x: it.x, y: it.y, w: Math.max(it.h * 0.6, ...lines.map((l) => textWidth(l, it.h, it.b))), h: lines.length * it.h * 1.25 };
+    const g = textGeom(it);
+    return { x: it.x - g.pad, y: it.y - g.pad * 0.6, w: g.w + g.pad * 2, h: g.h + g.pad * 1.2 };
+  }
+  if (it.t === "k") {
+    const r = it.s * (it.bg ? 0.66 : 0.52);
+    return { x: it.x - r, y: it.y - r, w: r * 2, h: r * 2 };
   }
   if (it.t === "s") {
     const xs = it.pts.map((p) => p[0]);
@@ -99,15 +408,18 @@ export function itemBox(it: AnnItem): { x: number; y: number; w: number; h: numb
     return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
   }
   if (it.t === "l") {
-    const x = Math.min(it.a[0], it.b[0]);
-    const y = Math.min(it.a[1], it.b[1]);
-    return { x, y, w: Math.abs(it.a[0] - it.b[0]), h: Math.abs(it.a[1] - it.b[1]) };
+    const ps = lineSamples(it, 16);
+    const xs = ps.map((p) => p[0]);
+    const ys = ps.map((p) => p[1]);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
   const b = normBox(it.x, it.y, it.bw, it.bh);
   return { x: b.x, y: b.y, w: b.bw, h: b.bh };
 }
 
-const dist = (p: [number, number], a: [number, number], b: [number, number]) => {
+const dist = (p: Pt, a: Pt, b: Pt) => {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const l2 = dx * dx + dy * dy;
@@ -115,19 +427,35 @@ const dist = (p: [number, number], a: [number, number], b: [number, number]) => 
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
 };
 
+const polyDist = (pts: Pt[], p: Pt) => {
+  let m = Infinity;
+  for (let i = 1; i < pts.length; i++) m = Math.min(m, dist(p, pts[i - 1]!, pts[i]!));
+  return m;
+};
+
+/** Punkt in den Rahmen des Elements zurückdrehen */
+export function unrotate(it: AnnItem, p: Pt): Pt {
+  const r = rotOf(it);
+  if (!r) return p;
+  const a = (-r.rot * Math.PI) / 180;
+  const dx = p[0] - r.cx;
+  const dy = p[1] - r.cy;
+  return [r.cx + dx * Math.cos(a) - dy * Math.sin(a), r.cy + dx * Math.sin(a) + dy * Math.cos(a)];
+}
+
 /** Trifft der Punkt das Element? tol = Toleranz in Einheiten (Finger brauchen mehr) */
-export function hitItem(it: AnnItem, p: [number, number], tol: number): boolean {
-  if (it.t === "x") {
+export function hitItem(it: AnnItem, pt: Pt, tol: number): boolean {
+  const p = unrotate(it, pt);
+  if (it.t === "x" || it.t === "k") {
     const b = itemBox(it);
     return p[0] >= b.x - tol && p[0] <= b.x + b.w + tol && p[1] >= b.y - tol && p[1] <= b.y + b.h + tol;
   }
   if (it.t === "s") {
     const t = Math.max(tol, it.w / 2 + tol / 2);
     if (it.pts.length === 1) return Math.hypot(it.pts[0]![0] - p[0], it.pts[0]![1] - p[1]) < t + it.w;
-    for (let i = 1; i < it.pts.length; i++) if (dist(p, it.pts[i - 1]!, it.pts[i]!) < t) return true;
-    return false;
+    return polyDist(it.pts, p) < t;
   }
-  if (it.t === "l") return dist(p, it.a, it.b) < Math.max(tol, it.w / 2 + tol / 2);
+  if (it.t === "l") return polyDist(lineSamples(it), p) < Math.max(tol, it.w / 2 + tol / 2);
   const b = normBox(it.x, it.y, it.bw, it.bh);
   const t = Math.max(tol, it.w / 2 + tol / 2);
   if (it.t === "r") {
@@ -148,9 +476,9 @@ export function hitItem(it: AnnItem, p: [number, number], tol: number): boolean 
 
 /** Element verschieben */
 export function moveItem(it: AnnItem, dx: number, dy: number): AnnItem {
-  if (it.t === "x") return { ...it, x: it.x + dx, y: it.y + dy };
-  if (it.t === "s") return { ...it, pts: it.pts.map((q) => [q[0] + dx, q[1] + dy] as [number, number]) };
-  if (it.t === "l") return { ...it, a: [it.a[0] + dx, it.a[1] + dy], b: [it.b[0] + dx, it.b[1] + dy] };
+  if (it.t === "x" || it.t === "k") return { ...it, x: it.x + dx, y: it.y + dy };
+  if (it.t === "s") return { ...it, pts: it.pts.map((q) => [q[0] + dx, q[1] + dy] as Pt) };
+  if (it.t === "l") return { ...it, a: [it.a[0] + dx, it.a[1] + dy], b: [it.b[0] + dx, it.b[1] + dy], ...(it.q ? { q: [it.q[0] + dx, it.q[1] + dy] as Pt } : {}) };
   return { ...it, x: it.x + dx, y: it.y + dy };
 }
 
@@ -162,13 +490,135 @@ export function scaleItem(it: AnnItem, k: number): AnnItem {
   const sx = (v: number) => ox + (v - ox) * k;
   const sy = (v: number) => oy + (v - oy) * k;
   if (it.t === "x") return { ...it, h: Math.max(8, Math.min(240, it.h * k)) };
-  if (it.t === "s") return { ...it, pts: it.pts.map((q) => [sx(q[0]), sy(q[1])] as [number, number]) };
-  if (it.t === "l") return { ...it, a: [sx(it.a[0]), sy(it.a[1])], b: [sx(it.b[0]), sy(it.b[1])] };
+  if (it.t === "k") return { ...it, s: Math.max(14, Math.min(400, it.s * k)) };
+  if (it.t === "s") return { ...it, pts: it.pts.map((q) => [sx(q[0]), sy(q[1])] as Pt) };
+  if (it.t === "l") return { ...it, a: [sx(it.a[0]), sy(it.a[1])], b: [sx(it.b[0]), sy(it.b[1])], ...(it.q ? { q: [sx(it.q[0]), sy(it.q[1])] as Pt } : {}) };
   return { ...it, x: sx(it.x), y: sy(it.y), bw: it.bw * k, bh: it.bh * k };
 }
 
+/** Um den Winkel ang (Bogenmaß) drehen: Texte, Haken und Formen merken sich den Winkel, Striche und Linien werden umgerechnet */
+export function rotateItem(it: AnnItem, ang: number): AnnItem {
+  if (it.t === "x" || it.t === "k" || it.t === "r" || it.t === "e") {
+    let r = (((it.rot ?? 0) + (ang * 180) / Math.PI) % 360 + 360) % 360;
+    if (r > 180) r -= 360;
+    return { ...it, rot: Math.abs(r) < 0.05 ? undefined : r };
+  }
+  const b = itemBox(it);
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const rp = (p: Pt): Pt => [cx + (p[0] - cx) * c - (p[1] - cy) * s, cy + (p[0] - cx) * s + (p[1] - cy) * c];
+  if (it.t === "s") return { ...it, pts: it.pts.map(rp) };
+  if (it.t !== "l") return it;
+  return { ...it, a: rp(it.a), b: rp(it.b), ...(it.q ? { q: rp(it.q) } : {}) };
+}
+
 /** Farbe setzen */
-export const recolor = (it: AnnItem, c: string): AnnItem => ({ ...it, c });
+export const recolor = (it: AnnItem, c: string): AnnItem => (it.t === "x" && it.bd === undefined && !it.bg ? { ...it, c } : { ...it, c });
+
+// ——— Radierer ———
+
+const densify = (pts: Pt[], step: number, pr?: number[]): { pts: Pt[]; pr?: number[] } => {
+  const out: Pt[] = [pts[0]!];
+  const op: number[] | undefined = pr ? [pr[0]!] : undefined;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.ceil(l / step));
+    for (let k = 1; k <= n; k++) {
+      out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+      if (op && pr) op.push(pr[i - 1]! + (pr[i]! - pr[i - 1]!) * (k / n));
+    }
+  }
+  return { pts: out, pr: op };
+};
+
+/** Linie oder Form als Strich, damit man Teile wegradieren kann */
+function toStroke(it: AnnLine | AnnBox): AnnStroke {
+  if (it.t === "l") return { t: "s", c: it.c, w: it.w, pts: lineSamples(it, 40), ...(it.d ? { d: it.d } : {}) };
+  const b = normBox(it.x, it.y, it.bw, it.bh);
+  let pts: Pt[];
+  if (it.t === "r") pts = [[b.x, b.y], [b.x + b.bw, b.y], [b.x + b.bw, b.y + b.bh], [b.x, b.y + b.bh], [b.x, b.y]];
+  else {
+    pts = [];
+    for (let i = 0; i <= 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      pts.push([b.x + b.bw / 2 + (b.bw / 2) * Math.cos(a), b.y + b.bh / 2 + (b.bh / 2) * Math.sin(a)]);
+    }
+  }
+  const s: AnnStroke = { t: "s", c: it.c, w: it.w, pts, ...(it.d ? { d: it.d } : {}) };
+  // gedrehte Form: Punkte um die Mitte drehen
+  const r = ((it.rot ?? 0) * Math.PI) / 180;
+  if (r) {
+    const cx = b.x + b.bw / 2;
+    const cy = b.y + b.bh / 2;
+    s.pts = pts.map((q) => [cx + (q[0] - cx) * Math.cos(r) - (q[1] - cy) * Math.sin(r), cy + (q[0] - cx) * Math.sin(r) + (q[1] - cy) * Math.cos(r)] as Pt);
+  }
+  return s;
+}
+
+/** Radieren an der Stelle p mit Radius r: Striche werden an der Stelle durchtrennt, Linien und Formen werden dafür zu Strichen, Texte und Haken ganz entfernt. null = nichts getroffen */
+export function eraseAt(list: AnnItem[], p: Pt, r: number): AnnItem[] | null {
+  let changed = false;
+  const out: AnnItem[] = [];
+  for (const it of list) {
+    if (it.t === "x" || it.t === "k") {
+      if (hitItem(it, p, r * 0.5)) {
+        changed = true;
+        continue;
+      }
+      out.push(it);
+      continue;
+    }
+    let s: AnnStroke | null = null;
+    if (it.t === "s") s = it;
+    else if (hitItem(it, p, r * 0.8)) s = toStroke(it);
+    if (!s) {
+      out.push(it);
+      continue;
+    }
+    const reach = r + s.w / 2;
+    const near = s.pts.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < reach + 30) || polyDist(s.pts.length > 1 ? s.pts : [s.pts[0]!, s.pts[0]!], p) < reach;
+    if (!near) {
+      out.push(it);
+      continue;
+    }
+    const dn = s.pts.length > 1 ? densify(s.pts, Math.max(1.5, r / 3), s.pr && s.pr.length === s.pts.length ? s.pr : undefined) : { pts: s.pts, pr: undefined };
+    const pts = dn.pts;
+    const runs: { pts: Pt[]; pr?: number[] }[] = [];
+    let cur: Pt[] = [];
+    let curPr: number[] = [];
+    let hit = false;
+    pts.forEach((q, i) => {
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) < reach) {
+        hit = true;
+        if (cur.length) runs.push({ pts: cur, pr: dn.pr ? curPr : undefined });
+        cur = [];
+        curPr = [];
+      } else {
+        cur.push(q);
+        if (dn.pr) curPr.push(dn.pr[i]!);
+      }
+    });
+    if (cur.length) runs.push({ pts: cur, pr: dn.pr ? curPr : undefined });
+    if (!hit) {
+      out.push(it);
+      continue;
+    }
+    changed = true;
+    for (const run of runs) {
+      if (run.pts.length < 2) continue;
+      const { pr: _pr, ...rest } = s;
+      void _pr;
+      out.push({ ...rest, pts: run.pts, ...(run.pr ? { pr: run.pr } : {}) });
+    }
+  }
+  return changed ? out : null;
+}
+
+// ——— Zusammenrechnen ———
 
 /** Bild mit Ebene zu einem Bild zusammenrechnen (für Vollbild und Export) */
 export async function composite(url: string, a: Ann | null, mime = "image/png"): Promise<string> {
@@ -189,37 +639,74 @@ export async function composite(url: string, a: Ann | null, mime = "image/png"):
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    if (it.t === "s") {
-      ctx.strokeStyle = it.c;
-      ctx.globalAlpha = it.o ?? 1;
-      ctx.lineWidth = it.w;
-      ctx.stroke(new Path2D(strokePath(it.pts)));
-    } else if (it.t === "l") {
-      ctx.strokeStyle = it.c;
-      ctx.lineWidth = it.w;
-      ctx.stroke(new Path2D(`M${it.a[0]} ${it.a[1]}L${it.b[0]} ${it.b[1]}${it.ar ? arrowHead(it.a, it.b, it.w) : ""}`));
-    } else if (it.t === "r" || it.t === "e") {
-      const b = normBox(it.x, it.y, it.bw, it.bh);
-      ctx.strokeStyle = it.c;
-      ctx.lineWidth = it.w;
-      ctx.beginPath();
-      if (it.t === "r") ctx.rect(b.x, b.y, b.bw, b.bh);
-      else ctx.ellipse(b.x + b.bw / 2, b.y + b.bh / 2, Math.max(0.1, b.bw / 2), Math.max(0.1, b.bh / 2), 0, 0, Math.PI * 2);
-      if (it.f) {
+    const r = rotOf(it);
+    if (r) {
+      ctx.translate(r.cx, r.cy);
+      ctx.rotate((r.rot * Math.PI) / 180);
+      ctx.translate(-r.cx, -r.cy);
+    }
+    if (it.t === "x") drawText(ctx, it);
+    else
+      for (const p of itemParts(it)) {
         ctx.save();
-        ctx.globalAlpha = 0.12;
-        ctx.fillStyle = it.c;
-        ctx.fill();
+        const path = new Path2D(p.d);
+        if (p.blend) ctx.globalCompositeOperation = p.blend;
+        if (p.fill) {
+          ctx.globalAlpha = p.fo ?? 1;
+          ctx.fillStyle = p.fill;
+          ctx.fill(path);
+        }
+        if (p.c) {
+          ctx.globalAlpha = p.so ?? 1;
+          ctx.strokeStyle = p.c;
+          ctx.lineWidth = p.w ?? 2;
+          ctx.lineCap = p.cap ?? "round";
+          ctx.setLineDash(p.dash ?? []);
+          ctx.stroke(path);
+        }
         ctx.restore();
       }
-      ctx.stroke();
-    } else if (it.t === "x") {
-      ctx.fillStyle = it.c;
-      ctx.font = `${it.b ? "700 " : ""}${it.h}px ${FONT}`;
-      ctx.textBaseline = "top";
-      it.s.split("\n").forEach((ln, i) => ctx.fillText(ln, it.x, it.y + i * it.h * 1.25));
-    }
     ctx.restore();
   }
   return c.toDataURL(mime, 0.92);
+}
+
+function drawText(ctx: CanvasRenderingContext2D, it: AnnText) {
+  const g = textGeom(it);
+  const lh = lineStep(it);
+  const rr = (x: number, y: number, w: number, h: number, r: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+  if (it.bg) {
+    ctx.fillStyle = it.bg;
+    rr(it.x - g.pad, it.y - g.pad * 0.6, g.w + g.pad * 2, g.h + g.pad * 1.2, g.pad * 0.7);
+    ctx.fill();
+  }
+  if (it.bd) {
+    ctx.strokeStyle = it.c;
+    ctx.lineWidth = Math.max(1.5, it.h * 0.06);
+    rr(it.x - g.pad, it.y - g.pad * 0.6, g.w + g.pad * 2, g.h + g.pad * 1.2, g.pad * 0.7);
+    ctx.stroke();
+  }
+  ctx.fillStyle = it.c;
+  ctx.font = fontStr(it.h, it.b, it.i, it.ff);
+  ctx.textBaseline = "top";
+  ctx.textAlign = it.al === "c" ? "center" : it.al === "r" ? "right" : "left";
+  const ax = it.al === "c" ? it.x + g.w / 2 : it.al === "r" ? it.x + g.w : it.x;
+  g.lines.forEach((ln, i) => {
+    const q = lineParts(it, ln);
+    if (q.dot) ctx.fillText("•", ax, it.y + i * lh);
+    ctx.fillText(q.text, ax + q.ind, it.y + i * lh);
+    if (it.u) {
+      const lw = ctx.measureText(q.text).width;
+      const x0 = it.al === "c" ? ax - lw / 2 : it.al === "r" ? ax - lw : ax + q.ind;
+      ctx.fillRect(x0, it.y + i * lh + it.h * 1.02, lw, Math.max(1, it.h * 0.06));
+    }
+  });
 }

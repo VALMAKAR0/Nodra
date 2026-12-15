@@ -37,7 +37,7 @@ export const tests = {
     await open(page, base);
     await openAnnotate(page);
 
-    for (const id of ["select", "pen", "marker", "text", "line", "arrow", "rect", "ellipse", "check", "cross", "erase"]) {
+    for (const id of ["select", "pen", "marker", "text", "line", "arrow", "rect", "ellipse", "check", "cross", "rubber", "erase"]) {
       assert.equal(await page.locator(`[data-ann-tool=${id}]`).count(), 1, "Werkzeug " + id);
     }
 
@@ -97,12 +97,13 @@ export const tests = {
     assert.ok(t1.x - t0.x > 40 && t1.y - t0.y > 25, "Text verschoben");
 
     // Formen und Entfernen
+    const pathsBefore = await svgCount(page, "path");
     await page.locator("[data-ann-tool=rect]").click();
     await page.mouse.move(b2.x + b2.width * 0.2, b2.y + b2.height * 0.2);
     await page.mouse.down();
     await page.mouse.move(b2.x + b2.width * 0.5, b2.y + b2.height * 0.3, { steps: 5 });
     await page.mouse.up();
-    assert.ok((await svgCount(page, "rect")) >= 1, "Rechteck gezeichnet");
+    assert.ok((await svgCount(page, "path")) > pathsBefore, "Rechteck gezeichnet");
     await page.locator("[data-ann-tool=arrow]").click();
     await page.mouse.move(b2.x + b2.width * 0.2, b2.y + b2.height * 0.8);
     await page.mouse.down();
@@ -110,20 +111,221 @@ export const tests = {
     await page.mouse.up();
     await page.locator("[data-ann-tool=check]").click();
     await page.mouse.click(b2.x + b2.width * 0.7, b2.y + b2.height * 0.5);
-    assert.equal(await svgCount(page, "text"), 2, "Haken ist ein Zeichen");
+    assert.equal(await svgCount(page, "g[data-ann=k]"), 1, "Haken ist eine gezeichnete Form");
+    assert.equal(await svgCount(page, "text"), 1, "der Haken ist kein Textzeichen mehr");
 
     // Rückgängig und Wiederholen
-    const n = await svgCount(page, "text");
     await page.getByTestId("img-annotate").getByRole("button", { name: "Rückgängig" }).click();
-    assert.equal(await svgCount(page, "text"), n - 1);
+    assert.equal(await svgCount(page, "g[data-ann=k]"), 0);
     await page.getByTestId("img-annotate").getByRole("button", { name: "Wiederholen" }).click();
-    assert.equal(await svgCount(page, "text"), n);
+    assert.equal(await svgCount(page, "g[data-ann=k]"), 1);
 
     // Entfernen der Auswahl
     await page.locator("[data-ann-tool=select]").click();
     const tb = await textBox(page);
     await page.mouse.click(tb.x + 6, tb.y + tb.height / 2);
     await page.getByTestId("ann-remove").click();
-    assert.equal(await svgCount(page, "text"), n - 1);
+    assert.equal(await svgCount(page, "text"), 0);
+  },
+
+  "Ausfüllen: Halten macht gerade, Radierer teilt Striche, Marker überlagert": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    const at = (fx, fy) => [sb.x + sb.width * fx, sb.y + sb.height * fy];
+
+    // Kurz halten: der Strich wird gerade (zwei Punkte, keine Kurve)
+    await page.locator("[data-ann-tool=pen]").click();
+    await page.mouse.move(...at(0.2, 0.3));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.3, 0.32), { steps: 6 });
+    await page.mouse.move(...at(0.4, 0.3), { steps: 6 });
+    await page.waitForTimeout(800);
+    await page.mouse.move(...at(0.6, 0.3), { steps: 3 });
+    await page.mouse.up();
+    const d = await page.locator("[data-testid=ann-svg] path").first().getAttribute("d");
+    assert.match(d, /^M[-\d. ]+L[-\d. ]+$/, "gehalten = gerade Linie: " + d);
+
+    // Normaler Strich bleibt Freihand
+    await page.mouse.move(...at(0.2, 0.5));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.5, 0.52), { steps: 12 });
+    await page.mouse.move(...at(0.8, 0.5), { steps: 12 });
+    await page.mouse.up();
+    assert.equal(await svgCount(page, "path"), 2);
+
+    // Radierer: ein Klick in die Mitte trennt den Strich in zwei Teile
+    await page.locator("[data-ann-tool=rubber]").click();
+    await page.mouse.click(...at(0.5, 0.52));
+    assert.equal(await svgCount(page, "path"), 3, "Strich ist geteilt");
+    await page.getByTestId("img-annotate").getByRole("button", { name: "Rückgängig" }).click();
+    assert.equal(await svgCount(page, "path"), 2, "Radieren lässt sich zurücknehmen");
+
+    // Marker: pastellig mit Multiplikation, damit Text darunter lesbar bleibt
+    await page.locator("[data-ann-tool=marker]").click();
+    await page.mouse.move(...at(0.1, 0.1));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.5, 0.1), { steps: 8 });
+    await page.mouse.up();
+    const style = await page.locator("[data-testid=ann-svg] path").last().getAttribute("style");
+    assert.match(style ?? "", /multiply/, "Marker multipliziert");
+  },
+
+  "Ausfüllen: Haken stapeln nicht, Kurven, Drehen ohne Auswählen": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    const at = (fx, fy) => [sb.x + sb.width * fx, sb.y + sb.height * fy];
+
+    // Haken: zweiter Tipp auf denselben Haken wählt ihn nur, setzt keinen neuen
+    await page.locator("[data-ann-tool=check]").click();
+    await page.mouse.click(...at(0.5, 0.5));
+    await page.mouse.click(...at(0.5, 0.5));
+    assert.equal(await svgCount(page, "g[data-ann=k]"), 1, "kein zweiter Haken");
+    // Ziehen verschiebt den Haken, ohne Auswählen-Werkzeug
+    const m0 = await page.locator("[data-testid=ann-svg] g[data-ann=k]").boundingBox();
+    await page.mouse.move(m0.x + m0.width / 2, m0.y + m0.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(m0.x + m0.width / 2 + 90, m0.y + m0.height / 2 + 40, { steps: 6 });
+    await page.mouse.up();
+    const m1 = await page.locator("[data-testid=ann-svg] g[data-ann=k]").boundingBox();
+    assert.equal(await svgCount(page, "g[data-ann=k]"), 1);
+    assert.ok(m1.x - m0.x > 60, "Haken verschoben");
+    // Größe über „Im Kreis“ und A+
+    await page.getByTestId("ann-badge").click();
+    await page.getByTestId("ann-mark-bigger").click();
+    assert.ok(Number(await page.getByTestId("ann-mark-size").innerText()) > 46);
+    // Drehgriff
+    const rb = await page.getByTestId("ann-rotate").boundingBox();
+    await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(rb.x + rb.width / 2 + 90, rb.y + rb.height / 2 + 70, { steps: 6 });
+    await page.mouse.up();
+    assert.ok((await page.locator("[data-testid=ann-svg] g[transform^=rotate]").count()) >= 1, "gedreht");
+
+    // Pfeil als weiche Kurve: Kurve-Schalter, Freihand ziehen
+    await page.locator("[data-ann-tool=arrow]").click();
+    await page.getByTestId("ann-curvy").click();
+    await page.mouse.move(...at(0.1, 0.8));
+    await page.mouse.down();
+    for (let i = 1; i <= 16; i++) await page.mouse.move(...at(0.1 + i * 0.04, 0.8 - Math.sin((i / 16) * Math.PI) * 0.12));
+    await page.mouse.up();
+    const ds = await page.locator("[data-testid=ann-svg] path").evaluateAll((els) => els.map((e) => e.getAttribute("d")));
+    assert.ok(ds.some((d) => d.includes("Q")), "Pfeil ist gebogen");
+
+    // Linie biegen mit dem Griff in der Mitte
+    await page.locator("[data-ann-tool=line]").click();
+    await page.getByTestId("ann-curvy").click();
+    await page.mouse.move(...at(0.1, 0.2));
+    await page.mouse.down();
+    await page.mouse.move(...at(0.6, 0.2), { steps: 6 });
+    await page.mouse.up();
+    await page.locator("[data-ann-tool=select]").click();
+    await page.mouse.click(...at(0.35, 0.2));
+    const bend = await page.getByTestId("ann-bend").boundingBox();
+    await page.mouse.move(bend.x + bend.width / 2, bend.y + bend.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bend.x + bend.width / 2, bend.y + bend.height / 2 + 50, { steps: 6 });
+    await page.mouse.up();
+    const ds2 = await page.locator("[data-testid=ann-svg] path").evaluateAll((els) => els.map((e) => e.getAttribute("d")));
+    assert.ok(ds2.filter((d) => d.includes("Q")).length >= 2, "Linie ist gebogen");
+  },
+
+  "Ausfüllen: Textfelder rasten links an der Hilfslinie ein, Zeilenabstand fein": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    const at = (fx, fy) => [sb.x + sb.width * fx, sb.y + sb.height * fy];
+    await page.locator("[data-ann-tool=text]").click();
+    await page.mouse.click(...at(0.2, 0.3));
+    await page.getByTestId("ann-text").fill("Eins");
+    await page.keyboard.press("Enter");
+    // zweites Feld knapp daneben und weiter unten: Hilfslinie erscheint, x rastet ein
+    const [x2, y2] = at(0.2, 0.5);
+    await page.mouse.click(x2 + 4, y2);
+    assert.equal(await page.getByTestId("ann-guide").count(), 1, "Hilfslinie sichtbar");
+    await page.getByTestId("ann-text").fill("Zwei");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.getByTestId("ann-guide").count(), 0, "Hilfslinie danach weg");
+    const xs = await page.locator("[data-testid=ann-svg] text").evaluateAll((els) => els.map((e) => e.getAttribute("x")));
+    assert.equal(xs[0], xs[1], "linke Kanten bündig");
+    // Verschieben des zweiten Felds: nur an der Hilfslinie, nicht aneinander (Abstand in y bleibt)
+    await page.locator("[data-ann-tool=select]").click();
+    await page.waitForTimeout(500);
+    const tb = await textBox(page, 1);
+    await page.mouse.move(tb.x + 6, tb.y + tb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(tb.x + 6 + 50, tb.y + tb.height / 2 + 40, { steps: 6 });
+    await page.mouse.move(tb.x + 6 + 3, tb.y + tb.height / 2 + 40, { steps: 3 });
+    assert.equal(await page.getByTestId("ann-guide").count(), 1, "Hilfslinie beim Ziehen");
+    await page.mouse.up();
+    const xs2 = await page.locator("[data-testid=ann-svg] text").evaluateAll((els) => els.map((e) => e.getAttribute("x")));
+    assert.equal(xs2[0], xs2[1], "rastet beim Ziehen ein");
+
+    // Zeilenabstand: zweizeiliger Text, feine Schritte
+    await page.locator("[data-ann-tool=text]").click();
+    await page.mouse.click(...at(0.5, 0.7));
+    await page.getByTestId("ann-text").fill("A\nB");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.getByTestId("ann-lh-val").innerText(), "1,25");
+    const gap = async () => {
+      const ys = await page.locator("[data-testid=ann-svg] text").evaluateAll((els) => els.slice(-2).map((e) => Number(e.getAttribute("y"))));
+      return ys[1] - ys[0];
+    };
+    const g0 = await gap();
+    await page.getByTestId("ann-lh-plus").click();
+    await page.getByTestId("ann-lh-plus").click();
+    assert.equal(await page.getByTestId("ann-lh-val").innerText(), "1,27");
+    const g1 = await gap();
+    assert.ok(g1 > g0 && g1 - g0 < 2, `Zeilenabstand wächst fein (${g0} → ${g1})`);
+    await page.getByTestId("ann-lh-minus").click();
+    assert.equal(await page.getByTestId("ann-lh-val").innerText(), "1,26");
+
+    // Textstil: Kursiv, Rahmen, Schrift; für alle Textfelder
+    await page.getByTestId("ann-italic").click();
+    await page.getByTestId("ann-frame").click();
+    await page.getByTestId("ann-font").selectOption("serif");
+    await page.getByTestId("ann-all-text").click();
+    const styles = await page.locator("[data-testid=ann-svg] text").evaluateAll((els) => els.map((e) => e.getAttribute("font-style")));
+    assert.ok(styles.every((s) => s === "italic"), "alle Textfelder kursiv");
+  },
+
+  "Ausfüllen: Aufzählung bei „- “, Ansicht springt beim Wechseln nicht": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    await page.locator("[data-ann-tool=text]").click();
+    // ganz unten rechts schreiben: der Fokus darf die Ansicht nicht verschieben
+    await page.mouse.click(sb.x + sb.width * 0.7, sb.y + sb.height * 0.9);
+    await page.getByTestId("ann-text").type("- Eins");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("Zwei");
+    assert.equal(await page.getByTestId("ann-text").inputValue(), "- Eins\n- Zwei", "Liste wird fortgesetzt");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("[data-testid=ann-svg] text tspan").count(), 4, "zwei Listenpunkte mit Einzug");
+    const first = await page.locator("[data-testid=ann-svg] text").first().textContent();
+    assert.ok(first.startsWith("•"), "Punkt statt Strich: " + first);
+    assert.equal(await page.getByTestId("ann-viewport").evaluate((e) => e.scrollTop + e.scrollLeft), 0, "kein Scrollen");
+    const before = await sheetBox(page);
+    for (const t of ["select", "text", "select", "text"]) await page.locator(`[data-ann-tool=${t}]`).click();
+    const after = await sheetBox(page);
+    assert.ok(Math.abs(after.x - before.x) < 1 && Math.abs(after.y - before.y) < 1, "Blatt bleibt beim Werkzeugwechsel stehen");
+  },
+
+  "Ausfüllen: Nur Stift lässt sich umschalten": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const b = page.getByTestId("ann-penonly");
+    assert.equal(await b.getAttribute("aria-pressed"), "false");
+    await b.click();
+    assert.equal(await b.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.evaluate(() => localStorage.getItem("nodra-ann-pen")), "1");
+    await b.click();
+    assert.equal(await b.getAttribute("aria-pressed"), "false");
   },
 };

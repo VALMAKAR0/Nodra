@@ -8,7 +8,7 @@ import {
 import { useBack } from "@/lib/back";
 import { watchAttachmentUrl } from "@/lib/attachments";
 import {
-  ANN_W, FONTS, LH, PEN_KINDS, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
+  ANN_W, FONTS, LH, PEN_KINDS, textGeom, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
   type Ann, type AnnItem, type AnnLine, type AnnText, type Dash, type FontKey, type PenKind, type Pt,
 } from "@/lib/annot";
 import { useEditorStore } from "@/store/editor";
@@ -52,6 +52,7 @@ type Drag =
   | { kind: "rotate"; i: number; base: AnnItem[]; c: Pt; a0: number }
   | { kind: "end"; i: number; which: "a" | "b"; base: AnnItem[] }
   | { kind: "via"; i: number; idx: number; base: AnnItem[] }
+  | { kind: "tap"; cx: number; cy: number; p: Pt; i: number }
   | { kind: "tmove"; start: Pt; x0: number; y0: number }
   | { kind: "trot"; c: Pt; a0: number; rot0: number }
   | { kind: "erase"; list: AnnItem[]; changed: boolean }
@@ -382,6 +383,14 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
 
   const placeMark = (list: AnnItem[], p: Pt): AnnItem[] => [...list, { t: "k", mk: tool === "check" ? "check" : "cross", x: p[0], y: p[1], s: markH, c: color, ...(markBadge ? { bg: true } : {}) }];
 
+  const beginText = (p: Pt) => {
+    // neues Textfeld: am linken Rand der anderen einrasten
+    const proto: AnnText = { t: "x", x: p[0], y: p[1], s: "", c: color, h: tx.h, ...(tx.ff !== "sans" ? { ff: tx.ff } : {}) };
+    const sn = snapText(items, -1, p[0], p[1], proto);
+    setGuide(sn.guide);
+    startTyping({ ...tx, x: p[0] + sn.dx, y: p[1], s: "", i0: -1, c: color });
+  };
+
   const toolDown = (ev: React.PointerEvent) => {
     const p = toLocal(ev);
     const touch = ev.pointerType === "touch";
@@ -455,6 +464,9 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       if (i < 0) {
         setSel(null);
         lastTap.current = { t: 0, i: -1 };
+        // Ziehen auf leerer Fläche bewegt das Blatt
+        mode.current = "pan";
+        g0.current = { view, dist: 0, c: [0, 0], start: [ev.clientX, ev.clientY] };
         return;
       }
       const now = Date.now();
@@ -470,16 +482,9 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       return;
     }
     if (tool === "text") {
+      // Erst beim Loslassen schreiben: ein Ziehen bewegt nur das Blatt und setzt nichts
       const i = hitTop(list, p, t);
-      const hit = i >= 0 ? list[i] : undefined;
-      if (hit && hit.t === "x") startTyping(typingFrom(hit, i));
-      else {
-        // neues Textfeld: am linken Rand der anderen einrasten
-        const proto: AnnText = { t: "x", x: p[0], y: p[1], s: "", c: color, h: tx.h, ...(tx.ff !== "sans" ? { ff: tx.ff } : {}) };
-        const sn = snapText(list, -1, p[0], p[1], proto);
-        setGuide(sn.guide);
-        startTyping({ ...tx, x: p[0] + sn.dx, y: p[1], s: "", i0: -1, c: color });
-      }
+      setDragNow({ kind: "tap", cx: ev.clientX, cy: ev.clientY, p, i: i >= 0 && list[i]!.t === "x" ? i : -1 });
       return;
     }
     if (tool === "check" || tool === "cross") {
@@ -509,6 +514,15 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const toolMove = (ev: React.PointerEvent) => {
     const d = dragRef.current;
     if (!d) return;
+    if (d.kind === "tap") {
+      if (Math.hypot(ev.clientX - d.cx, ev.clientY - d.cy) > 8) {
+        mode.current = "pan";
+        g0.current = { view, dist: 0, c: [0, 0], start: [d.cx, d.cy] };
+        setDragNow(null);
+        setView(clampView({ s: view.s, tx: view.tx + (ev.clientX - d.cx), ty: view.ty + (ev.clientY - d.cy) }));
+      }
+      return;
+    }
     const p = toLocal(ev);
     if (d.kind === "pen") {
       if (d.straight) return setDragNow({ ...d, end: snapAngle(d.pts[0]!, p) });
@@ -631,6 +645,12 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     if (!d) return;
     if (d.kind !== "pen" && d.kind !== "shape") setGuide(null);
     if (d.kind === "tmove" || d.kind === "trot") return;
+    if (d.kind === "tap") {
+      const it = d.i >= 0 ? items[d.i] : undefined;
+      if (it?.t === "x") startTyping(typingFrom(it, d.i));
+      else beginText(d.p);
+      return;
+    }
     if (d.kind === "via") {
       const cur = draft?.[d.i];
       const cleaned = cur?.t === "l" ? cleanVia(cur) : null;
@@ -855,13 +875,42 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     else if (selItem?.t === "x") edit((it) => (it.t === "x" ? cleanText({ ...it, ...p } as AnnText) : it));
   };
   const textSize = (f: (h: number) => number) => setStyle({ h: f(curTx.h) });
+  const fns = useRef<Record<string, () => void>>({});
+  const repeat = useRef({ t: 0, i: 0 });
+  const stopRepeat = () => {
+    clearTimeout(repeat.current.t);
+    clearInterval(repeat.current.i);
+    repeat.current = { t: 0, i: 0 };
+  };
+  useEffect(() => stopRepeat, []);
+  /** Knopf mit Wiederholung beim Halten: jeder Tipp genau ein Schritt */
+  const press = (id: string, fn: () => void) => {
+    fns.current[id] = fn;
+    return {
+      onPointerDown: (ev: React.PointerEvent) => {
+        if (ev.button > 0) return;
+        stopRepeat();
+        fns.current[id]!();
+        repeat.current.t = window.setTimeout(() => {
+          repeat.current.i = window.setInterval(() => fns.current[id]!(), 70);
+        }, 420);
+      },
+      onPointerUp: stopRepeat,
+      onPointerLeave: stopRepeat,
+      onPointerCancel: stopRepeat,
+      onClick: (ev: React.MouseEvent) => {
+        if (ev.detail === 0) fns.current[id]!();
+      },
+    };
+  };
   const applyAllText = () => {
     commit(items.map((it) => (it.t === "x" ? cleanText({ ...it, h: curTx.h, b: curTx.b, i: curTx.i, u: curTx.u, ff: curTx.ff, al: curTx.al, bg: curTx.bg, bd: curTx.bd, lh: curTx.lh }) : it)));
     setToast("Stil auf alle Textfelder angewendet.");
   };
-  const markSize = (f: number) => {
-    setMarkH((h) => clamp(Math.round(h * f), 14, 400));
-    if (selItem?.t === "k") edit((it) => (it.t === "k" ? { ...it, s: clamp(Math.round(it.s * f), 14, 400) } : it));
+  const setMarkS = (v: number) => {
+    const n = clamp(Math.round(v), 14, 400);
+    setMarkH(n);
+    if (selItem?.t === "k") edit((it) => (it.t === "k" ? { ...it, s: n } : it));
   };
   const toggleBadge = () => {
     const on = selItem?.t === "k" ? !selItem.bg : !markBadge;
@@ -1105,11 +1154,11 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
           {ctxSubject === "x" && (
             <>
               {sep}
-              <button type="button" aria-label="Text kleiner" data-testid="ann-smaller" onClick={() => textSize((h) => h / 1.15)} className={btn + " w-10 shrink-0 text-xs font-medium [@media(pointer:coarse)]:w-11"}>
+              <button type="button" aria-label="Text kleiner" data-testid="ann-smaller" {...press("ts-", () => textSize((h) => h - 1))} className={btn + " w-10 shrink-0 text-xs font-medium [@media(pointer:coarse)]:w-11"}>
                 A−
               </button>
-              <span className="min-w-8 shrink-0 text-center text-xs tabular-nums text-muted" data-testid="ann-size">{Math.round(curTx.h)}</span>
-              <button type="button" aria-label="Text größer" data-testid="ann-bigger" onClick={() => textSize((h) => h * 1.15)} className={btn + " w-10 shrink-0 text-base font-medium [@media(pointer:coarse)]:w-11"}>
+              <NumField value={curTx.h} min={8} max={240} label="Textgröße" testid="ann-size" onCommit={(v) => setStyle({ h: v })} />
+              <button type="button" aria-label="Text größer" data-testid="ann-bigger" {...press("ts+", () => textSize((h) => h + 1))} className={btn + " w-10 shrink-0 text-base font-medium [@media(pointer:coarse)]:w-11"}>
                 A+
               </button>
               <button type="button" aria-label="Fett" aria-pressed={curTx.b} onClick={() => setStyle({ b: !curTx.b })} className={chip(curTx.b) + " w-9"}>
@@ -1134,7 +1183,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
               {sep}
               {/* Zeilenabstand: fein in Hundertstel einstellbar */}
               <span className="shrink-0 pl-1 text-xs text-muted">Zeilenabstand</span>
-              <button type="button" aria-label="Zeilenabstand enger" data-testid="ann-lh-minus" onClick={() => setStyle({ lh: curTx.lh - 0.01 })} className={btn + " w-8 shrink-0 text-base [@media(pointer:coarse)]:w-9"}>
+              <button type="button" aria-label="Zeilenabstand enger" data-testid="ann-lh-minus" {...press("lh-", () => setStyle({ lh: curTx.lh - 0.01 }))} className={btn + " w-8 shrink-0 text-base [@media(pointer:coarse)]:w-9"}>
                 −
               </button>
               <input
@@ -1148,7 +1197,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 onChange={(ev) => setStyle({ lh: Number(ev.target.value) })}
                 className="h-9 w-28 shrink-0 accent-[var(--accent,#2563eb)] [@media(pointer:coarse)]:h-10"
               />
-              <button type="button" aria-label="Zeilenabstand weiter" data-testid="ann-lh-plus" onClick={() => setStyle({ lh: curTx.lh + 0.01 })} className={btn + " w-8 shrink-0 text-base [@media(pointer:coarse)]:w-9"}>
+              <button type="button" aria-label="Zeilenabstand weiter" data-testid="ann-lh-plus" {...press("lh+", () => setStyle({ lh: curTx.lh + 0.01 }))} className={btn + " w-8 shrink-0 text-base [@media(pointer:coarse)]:w-9"}>
                 +
               </button>
               <span className="min-w-10 shrink-0 text-center text-xs tabular-nums text-muted" data-testid="ann-lh-val">{curTx.lh.toFixed(2).replace(".", ",")}</span>
@@ -1171,11 +1220,11 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
           {ctxSubject === "k" && (
             <>
               {sep}
-              <button type="button" aria-label="Kleiner" data-testid="ann-mark-smaller" onClick={() => markSize(1 / 1.2)} className={btn + " w-10 shrink-0 text-xs font-medium [@media(pointer:coarse)]:w-11"}>
+              <button type="button" aria-label="Kleiner" data-testid="ann-mark-smaller" {...press("ms-", () => setMarkS(curMarkS - 2))} className={btn + " w-10 shrink-0 text-xs font-medium [@media(pointer:coarse)]:w-11"}>
                 A−
               </button>
-              <span className="min-w-8 shrink-0 text-center text-xs tabular-nums text-muted" data-testid="ann-mark-size">{Math.round(curMarkS)}</span>
-              <button type="button" aria-label="Größer" data-testid="ann-mark-bigger" onClick={() => markSize(1.2)} className={btn + " w-10 shrink-0 text-base font-medium [@media(pointer:coarse)]:w-11"}>
+              <NumField value={curMarkS} min={14} max={400} label="Größe" testid="ann-mark-size" onCommit={setMarkS} />
+              <button type="button" aria-label="Größer" data-testid="ann-mark-bigger" {...press("ms+", () => setMarkS(curMarkS + 2))} className={btn + " w-10 shrink-0 text-base font-medium [@media(pointer:coarse)]:w-11"}>
                 A+
               </button>
               <button type="button" aria-pressed={curBadge} data-testid="ann-badge" onClick={toggleBadge} className={chip(curBadge)}>
@@ -1325,7 +1374,9 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                   }
                 }
               }}
-              className="absolute min-w-[6rem] resize-none overflow-hidden rounded border border-accent p-0.5 outline-none"
+              wrap="off"
+              spellCheck={false}
+              className="absolute resize-none overflow-hidden whitespace-pre rounded-sm p-0 outline-none"
               style={{
                 left: `${(typing.x / ANN_W) * 100}%`,
                 top: `${(typing.y / H) * 100}%`,
@@ -1335,7 +1386,8 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                   ? { transform: `rotate(${typing.rot}deg)`, transformOrigin: `${((typingHandles.c[0] - typing.x) / ANN_W) * fitW}px ${((typingHandles.c[1] - typing.y) / ANN_W) * fitW}px` }
                   : {}),
                 color: typing.c,
-                background: typing.bg ?? "rgba(255,255,255,.85)",
+                background: typing.bg ?? "transparent",
+                boxShadow: "0 0 0 1.5px #2563eb",
                 fontWeight: typing.b ? 700 : 400,
                 fontStyle: typing.i ? "italic" : "normal",
                 textDecoration: typing.u ? "underline" : "none",
@@ -1343,7 +1395,8 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 fontFamily: FONTS[typing.ff].css,
                 fontSize: `${(typing.h / ANN_W) * fitW}px`,
                 lineHeight: typing.lh,
-                width: `${Math.max(typing.s.split("\n").reduce((m, l) => Math.max(m, l.length), 4) * 0.62, 6)}em`,
+                // Breite aus dem gemessenen Text: kein Umbruch, nur wenig Platz für den Cursor
+                width: `${(Math.max(textGeom(textOf(typing)).w, typing.h * 2) + typing.h * 0.4) * (fitW / ANN_W)}px`,
               }}
               rows={Math.max(1, typing.s.split("\n").length)}
             />
@@ -1454,5 +1507,36 @@ function FontMenu({ value, onPick }: { value: FontKey; onPick: (k: FontKey) => v
         </div>
       )}
     </>
+  );
+}
+
+/** Zahl, die man antippen und selbst eintippen kann (gilt sofort, sobald sie im erlaubten Bereich liegt) */
+function NumField({ value, min, max, label, testid, onCommit }: { value: number; min: number; max: number; label: string; testid: string; onCommit: (v: number) => void }) {
+  const [txt, setTxt] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      aria-label={label}
+      data-testid={testid}
+      value={txt ?? String(Math.round(value))}
+      onFocus={(ev) => ev.currentTarget.select()}
+      onChange={(ev) => {
+        const t = ev.target.value.replace(/[^0-9]/g, "").slice(0, 3);
+        setTxt(t);
+        const n = Number(t);
+        if (t !== "" && n >= min) onCommit(Math.min(max, n));
+      }}
+      onBlur={() => setTxt(null)}
+      onKeyDown={(ev) => {
+        if (ev.key !== "Enter") return;
+        ev.preventDefault();
+        ev.currentTarget.blur();
+        // beim Schreiben zurück ins Textfeld
+        document.querySelector<HTMLTextAreaElement>("[data-testid=ann-text]")?.focus({ preventScroll: true });
+      }}
+      className="h-9 w-12 shrink-0 rounded-lg border border-line bg-surface text-center text-sm tabular-nums text-text outline-none focus:border-accent [@media(pointer:coarse)]:h-10"
+    />
   );
 }

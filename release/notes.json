@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.16",
+    "date": "2026-12-14",
+    "notes": [
+      "Ausfüllen: Das Textfeld bricht beim Bearbeiten nicht mehr um und sitzt genau dort, wo der Text im Ergebnis steht (vorher war die Vorschau schmaler und verschoben).",
+      "Ausfüllen: Ziehen auf dem Blatt bewegt es nur noch, auch mit dem Textwerkzeug – ein Textfeld entsteht erst beim Antippen, nicht beim Ziehen. Ebenso bewegt Ziehen auf leerer Fläche mit „Auswählen“ das Blatt.",
+      "Ausfüllen: Die Textgröße lässt sich als Zahl antippen und eintippen; die Knöpfe daneben gehen immer genau einen Schritt, beim Halten wiederholen sie schnell. Das gilt auch für Haken und Kreuze und den Zeilenabstand."
+    ]
+  },
+  {
     "version": "1.0.15",
     "date": "2026-12-14",
     "notes": [

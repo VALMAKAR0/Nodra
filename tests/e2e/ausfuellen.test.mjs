@@ -75,16 +75,16 @@ export const tests = {
     await page.getByTestId("ann-text").fill("Antwort");
     await page.keyboard.press("Enter");
     assert.equal(await svgCount(page, "text"), 1, "Text steht");
-    const size0 = Number(await page.getByTestId("ann-size").innerText());
+    const size0 = Number(await page.getByTestId("ann-size").inputValue());
     await page.locator("[data-ann-tool=select]").click();
     await page.mouse.click(b2.x + b2.width * 0.2 + 20, b2.y + b2.height * 0.6 + 12);
     assert.equal(await page.getByTestId("ann-selection").count(), 1, "Text ist ausgewählt");
     await page.getByTestId("ann-bigger").click();
-    const size1 = Number(await page.getByTestId("ann-size").innerText());
+    const size1 = Number(await page.getByTestId("ann-size").inputValue());
     assert.ok(size1 > size0, `Text größer (${size0} → ${size1})`);
     await page.getByTestId("ann-smaller").click();
     await page.getByTestId("ann-smaller").click();
-    assert.ok(Number(await page.getByTestId("ann-size").innerText()) < size1, "Text kleiner");
+    assert.ok(Number(await page.getByTestId("ann-size").inputValue()) < size1, "Text kleiner");
 
     // Verschieben mit Auswählen (kurz warten, sonst gilt es als Doppeltipp)
     await page.waitForTimeout(600);
@@ -196,7 +196,7 @@ export const tests = {
     // Größe über „Im Kreis“ und A+
     await page.getByTestId("ann-badge").click();
     await page.getByTestId("ann-mark-bigger").click();
-    assert.ok(Number(await page.getByTestId("ann-mark-size").innerText()) > 46);
+    assert.ok(Number(await page.getByTestId("ann-mark-size").inputValue()) > 46);
     // Drehgriff
     const rb = await page.getByTestId("ann-rotate").boundingBox();
     await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2);
@@ -494,6 +494,50 @@ export const tests = {
     await page.waitForFunction(() => document.querySelectorAll(".nodra-image").length === 3);
     const states = await page.locator(".nodra-image").evaluateAll((els) => els.map((e) => e.querySelectorAll(".nodra-image-ann path").length > 0));
     assert.equal(states.filter(Boolean).length, 1, "nur das ursprüngliche Bild hat Ausgefülltes: " + states.join());
+  },
+
+  "Ausfüllen: Blatt verschieben setzt nichts, Größe in Einerschritten und tippbar, Text bricht nicht um": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    await page.getByRole("button", { name: "Vergrößern" }).click();
+    await page.getByRole("button", { name: "Vergrößern" }).click();
+    const sb = await sheetBox(page);
+    const mid = [sb.x + sb.width / 2, sb.y + sb.height / 2];
+    // Textwerkzeug: Ziehen auf dem Blatt bewegt es, legt kein Textfeld an
+    await page.locator("[data-ann-tool=text]").click();
+    await page.mouse.move(...mid);
+    await page.mouse.down();
+    await page.mouse.move(mid[0] - 60, mid[1] - 80, { steps: 6 });
+    await page.mouse.up();
+    assert.equal(await page.getByTestId("ann-text").count(), 0, "kein Textfeld beim Verschieben");
+    const sb2 = await sheetBox(page);
+    assert.ok(Math.abs(sb2.x - sb.x) > 30 || Math.abs(sb2.y - sb.y) > 30, "Blatt bewegt");
+    // Auswählen: Ziehen auf leerer Fläche bewegt ebenfalls
+    await page.locator("[data-ann-tool=select]").click();
+    await page.mouse.move(...mid);
+    await page.mouse.down();
+    await page.mouse.move(mid[0] + 40, mid[1] + 40, { steps: 5 });
+    await page.mouse.up();
+    const sb3 = await sheetBox(page);
+    assert.ok(Math.abs(sb3.x - sb2.x) > 20, "auch mit Auswählen");
+    // Tippen setzt ein Textfeld, langer Text bleibt in einer Zeile
+    await page.locator("[data-ann-tool=text]").click();
+    const vpb = await page.getByTestId("ann-viewport").boundingBox();
+    await page.mouse.click(Math.max(sb3.x, vpb.x) + 80, Math.max(sb3.y, vpb.y) + 120);
+    await page.getByTestId("ann-text").fill("Häufig wiederkehrende Arbeitsabläufe (Routine -> Zeitersparnis, Fehler vermeidung)");
+    const one = await page.getByTestId("ann-text").evaluate((e) => e.scrollHeight <= e.clientHeight + 1 && e.clientHeight < parseFloat(getComputedStyle(e).fontSize) * 2);
+    assert.ok(one, "kein Umbruch im Textfeld");
+    // Größe: ein Tipp = genau ein Schritt; Zahl antippen und selbst eintippen
+    const v0 = Number(await page.getByTestId("ann-size").inputValue());
+    await page.getByTestId("ann-bigger").click();
+    assert.equal(Number(await page.getByTestId("ann-size").inputValue()), v0 + 1);
+    await page.getByTestId("ann-smaller").click();
+    await page.getByTestId("ann-smaller").click();
+    assert.equal(Number(await page.getByTestId("ann-size").inputValue()), v0 - 1);
+    await page.getByTestId("ann-size").fill("40");
+    assert.equal(await page.getByTestId("ann-text").count(), 1, "Eingabe bleibt offen");
+    assert.equal(Math.round(await page.getByTestId("ann-text").evaluate((e) => parseFloat(getComputedStyle(e).fontSize) / (e.parentElement.offsetWidth / 1000))), 40, "Größe 40 gilt");
   },
 
   "Ausfüllen: Nur Stift lässt sich umschalten": async (page, base) => {

@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.20",
+    "date": "2026-12-14",
+    "notes": [
+      "Formeln: a/b wird automatisch ein Bruch (untereinander), * ein Malpunkt, und h\"k\" ergibt ein tiefgestelltes k in gerader Schrift – z. B. für „Höhe des Körpers“. Echtes LaTeX funktioniert weiter, \\/ bleibt ein Schrägstrich.",
+      "Formel-Dialog: neue Bausteine für Index und Malpunkt, kurzer Hinweis zur Schreibweise.",
+      "Werkzeugleiste: Gruppen, die seitlich verdeckt sind, erscheinen als kleine Symbole am jeweiligen Ende und springen beim Antippen weich dorthin."
+    ]
+  },
+  {
     "version": "1.0.19",
     "date": "2026-12-14",
     "notes": [

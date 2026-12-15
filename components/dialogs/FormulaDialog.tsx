@@ -5,12 +5,15 @@ import katex from "katex";
 import { Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
+import { prepTex } from "@/lib/texPrep";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 
 const snippets = [
   { label: "x²", tex: "x^{2}" },
-  { label: "a/b", tex: "\\frac{a}{b}" },
+  { label: "a/b", tex: "a/b" },
+  { label: "xₖ", tex: '"k"' },
+  { label: "·", tex: " * " },
   { label: "√", tex: "\\sqrt{x}" },
   { label: "Σ", tex: "\\sum_{i=1}^{n}" },
   { label: "π", tex: "\\pi" },
@@ -31,7 +34,7 @@ export function FormulaDialog() {
   const html = useMemo(() => {
     if (!latex.trim()) return "";
     try {
-      return katex.renderToString(latex, { throwOnError: false, displayMode: block });
+      return katex.renderToString(prepTex(latex), { throwOnError: false, displayMode: block });
     } catch {
       return "";
     }
@@ -54,7 +57,7 @@ export function FormulaDialog() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const tex = latex.trim();
+    const tex = prepTex(latex.trim());
     if (!editor || !tex) return close();
     if (editing && formula) {
       const pos = formula.pos as number;
@@ -97,7 +100,7 @@ export function FormulaDialog() {
           value={latex}
           onChange={(e) => setLatex(e.target.value)}
           aria-label="Formel in LaTeX"
-          placeholder="zum Beispiel \frac{a}{b} oder x^2 + y^2 = r^2"
+          placeholder="zum Beispiel d/2 + n * 32 oder h&quot;k&quot; = 5"
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
@@ -115,6 +118,9 @@ export function FormulaDialog() {
             </button>
           ))}
         </div>
+        <p className="text-xs leading-relaxed text-muted">
+          <code>a/b</code> wird ein Bruch, <code>*</code> ein Malpunkt, <code>h&quot;k&quot;</code> ein tiefgestelltes k in gerader Schrift. Mit <code>\/</code> bleibt es ein Schrägstrich. Echtes LaTeX geht weiter.
+        </p>
         <label className="flex items-center gap-2.5 text-sm [@media(pointer:coarse)]:py-1">
           <input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" />
           Eigene Zeile, groß dargestellt

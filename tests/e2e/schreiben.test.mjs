@@ -119,4 +119,32 @@ export const tests = {
     await page.waitForTimeout(700);
     assert.ok((await sc()) > 300, "Scrollposition wurde nicht wiederhergestellt: " + (await sc()));
   },
+  "Leiste: verdeckte Gruppen erscheinen als Symbole am Rand und springen dorthin": async (page, base) => {
+    await open(page, base);
+    const r = page.getByTestId("ribbon-jump-r");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-testid=ribbon-jump-r]")).opacity === "1");
+    const btn = r.locator("button").first();
+    assert.ok((await r.locator("button").count()) >= 1, "rechts gibt es Sprung-Symbole");
+    const before = await page.getByTestId("ribbon").evaluate((e) => e.scrollLeft);
+    await btn.click();
+    await page.waitForFunction((b) => document.querySelector("[data-testid=ribbon]").scrollLeft > b + 20, before, { timeout: 3000 });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-testid=ribbon-jump-l]")).opacity === "1", null, { timeout: 3000 });
+    await page.getByTestId("ribbon-jump-l").locator("button").first().click();
+    await page.waitForFunction(() => document.querySelector("[data-testid=ribbon]").scrollLeft < 40, null, { timeout: 3000 });
+  },
+  "Formel: a/b wird ein Bruch, * ein Malpunkt, h\"k\" ein tiefes k": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Formeln");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Formel", exact: true }).first().click();
+    await page.getByLabel("Formel in LaTeX").fill('h"k" = d/2 + n * 32');
+    const prev = page.getByLabel("Vorschau");
+    await prev.locator(".mfrac").first().waitFor();
+    assert.ok((await prev.locator(".msupsub").count()) >= 1, "tiefgestelltes k");
+    assert.match(await prev.innerText(), /⋅|·/, "Malpunkt statt Stern");
+    await page.getByRole("button", { name: "Einfügen", exact: true }).click();
+    await page.locator(".ProseMirror .katex .mfrac").first().waitFor();
+  },
 };

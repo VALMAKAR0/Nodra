@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowUpRight, Bold, Box, ChevronDown, ChevronUp, Circle, Code, Copy, Eraser, FileOutput, FlipHorizontal, Grid3x3, Heading1,
+  ArrowUpRight, Bold, Box, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, Code, Copy, Eraser, FileOutput, FlipHorizontal, Grid3x3, Heading1,
   Highlighter, Image as ImageIcon, Info, Italic, Lasso, Layers, Link as LinkIcon, List, ListChecks, ListCollapse, ListOrdered,
   Magnet, Minus, Network, Paperclip, Pen, PenLine, Pilcrow, Palette, Quote, Redo2, RectangleHorizontal, Ruler,
   RulerDimensionLine, Scaling, Scissors, Shapes, Sigma, Slice, Spline, Square, SquareCode, Strikethrough, Table, Type,
@@ -615,16 +615,36 @@ const tabs: { id: Mode; label: string; icon: LucideIcon }[] = [
   { id: "zeichnen", label: "Zeichnen", icon: Ruler },
 ];
 
-/** Die Leiste scrollt seitlich; ein weicher Rand zeigt, auf welcher Seite noch etwas kommt */
+type Chip = { label: string; svg: string; left: number };
+
+/** Die Leiste scrollt seitlich; ein weicher Rand zeigt, auf welcher Seite noch etwas kommt,
+ *  und kleine Symbole der verdeckten Gruppen am Rand springen dorthin */
 function Ribbon({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ l: false, r: false });
+  const [chips, setChips] = useState<{ l: Chip[]; r: Chip[] }>({ l: [], r: [] });
   const measure = useCallback(() => {
     const el = ref.current;
     if (!el) return;
     const l = el.scrollLeft > 4;
     const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
     setEdge((e) => (e.l === l && e.r === r ? e : { l, r }));
+    const box = el.getBoundingClientRect();
+    const cl: Chip[] = [], cr: Chip[] = [];
+    el.querySelectorAll<HTMLElement>(":scope > [data-group]").forEach((g) => {
+      const b = g.getBoundingClientRect();
+      const vis = Math.min(b.right, box.right) - Math.max(b.left, box.left);
+      if (vis >= b.width * 0.6) return;
+      const svg = g.querySelector("svg")?.outerHTML ?? "";
+      const c = { label: g.dataset.group ?? "", svg, left: b.left - box.left + el.scrollLeft };
+      if (b.left < box.left) cl.push(c);
+      else cr.push(c);
+    });
+    const same = (x: Chip[], y: Chip[]) => x.length === y.length && x.every((c, i) => c.label === y[i]!.label);
+    setChips((o) => {
+      const nl = cl.slice(-3), nr = cr.slice(0, 3);
+      return same(o.l, nl) && same(o.r, nr) ? o : { l: nl.length || !l ? nl : o.l, r: nr.length || !r ? nr : o.r };
+    });
   }, []);
   useEffect(() => {
     measure();
@@ -635,18 +655,53 @@ function Ribbon({ children }: { children: React.ReactNode }) {
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   });
+  const jump = (left: number) => ref.current?.scrollTo({ left: Math.max(0, left - 12), behavior: "smooth" });
   const fade = `linear-gradient(90deg, ${edge.l ? "transparent, #000 36px" : "#000, #000 0"}, ${edge.r ? "#000 calc(100% - 36px), transparent" : "#000 100%, #000"})`;
+  const chipRow = (side: "l" | "r") => {
+    const on = side === "l" ? edge.l : edge.r;
+    const list = chips[side];
+    return (
+      <div
+        data-testid={"ribbon-jump-" + side}
+        aria-hidden={!on}
+        className={
+          "absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full border border-line bg-surface/95 p-0.5 shadow-[var(--shadow)] backdrop-blur transition-all duration-200 ease-out motion-reduce:transition-none " +
+          (side === "l" ? "left-1.5 " : "right-1.5 ") +
+          (on && list.length ? "scale-100 opacity-100" : "pointer-events-none scale-90 opacity-0 " + (side === "l" ? "-translate-x-2" : "translate-x-2"))
+        }
+      >
+        {side === "l" && <ChevronLeft size={14} className="ml-1 text-muted" />}
+        {list.map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            tabIndex={on ? 0 : -1}
+            title={c.label}
+            aria-label={"Zu " + c.label + " springen"}
+            onClick={() => jump(c.left)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-text active:scale-95 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 [&_svg]:h-[17px] [&_svg]:w-[17px]"
+            dangerouslySetInnerHTML={{ __html: c.svg }}
+          />
+        ))}
+        {side === "r" && <ChevronRight size={14} className="mr-1 text-muted" />}
+      </div>
+    );
+  };
   return (
-    <div
-      ref={ref}
-      role="tabpanel"
-      data-testid="ribbon"
-      data-fade={(edge.l ? "l" : "") + (edge.r ? "r" : "") || undefined}
-      onScroll={measure}
-      style={edge.l || edge.r ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
-      className="scroll-thin relative flex gap-3 overflow-x-auto border-t border-line bg-bg/40 px-3 py-2 sm:px-5"
-    >
-      {children}
+    <div className="relative">
+      <div
+        ref={ref}
+        role="tabpanel"
+        data-testid="ribbon"
+        data-fade={(edge.l ? "l" : "") + (edge.r ? "r" : "") || undefined}
+        onScroll={measure}
+        style={edge.l || edge.r ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
+        className="scroll-thin relative flex gap-3 overflow-x-auto border-t border-line bg-bg/40 px-3 py-2 sm:px-5"
+      >
+        {children}
+      </div>
+      {chipRow("l")}
+      {chipRow("r")}
     </div>
   );
 }

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.15",
+    "date": "2026-12-14",
+    "notes": [
+      "Bilder: Halten auf ein Bild (oder Rechtsklick) öffnet ein Menü mit „Bild kopieren“ (mit Drehung und Zuschnitt, ohne das Ausgefüllte), „Kopieren mit Ausgefülltem“, „Ausschneiden“ und „Bild darunter einfügen“.",
+      "Bilder: Wird ein Bild mit Ausgefülltem kopiert, ausgeschnitten und eingefügt, bleibt das Ausgefüllte bearbeitbar – Striche und Texte lassen sich weiter verschieben, radieren und ändern, sie sind nicht ins Bild eingerechnet. Das gilt auch für Strg+C, Strg+X und Strg+V auf einem gewählten Bild. In anderen Apps landet das Bild als normales Bild (bei „mit Ausgefülltem“ eingerechnet)."
+    ]
+  },
+  {
     "version": "1.0.14",
     "date": "2026-12-14",
     "notes": [

@@ -68,6 +68,8 @@ function Inner({ page, ydoc, hasStored }: { page: Page; ydoc: Y.Doc; hasStored: 
       scrollMargin: { top: 90, bottom: 150, left: 0, right: 0 },
       attributes: { class: "nodra-prose", lang: "de", autocapitalize: "sentences", "aria-label": "Seiteninhalt" },
       handlePaste: (view, event) => {
+        // eigenes Bild aus der Zwischenablage (mit Verweis und Ausgefülltem): normal einfügen, so bleibt alles bearbeitbar
+        if ((event.clipboardData?.getData("text/html") ?? "").includes("data-att=")) return false;
         const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
         if (!files.length || !editorRef.current) return false;
         void insertFiles(editorRef.current, files, "image");

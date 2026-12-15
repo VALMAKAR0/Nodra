@@ -142,11 +142,49 @@ export const AttachedImage = Image.extend({
         e.preventDefault();
         open();
       });
+      // Halten (oder Rechtsklick): Menü zum Kopieren, Ausschneiden und Einfügen
+      const menu = (x: number, y: number) => {
+        const pos = typeof getPos === "function" ? getPos() : undefined;
+        if (pos === undefined) return;
+        window.dispatchEvent(new CustomEvent("nodra-image-menu", { detail: { x, y, pos } }));
+      };
+      let hold = 0;
+      let held = false;
+      const stopHold = () => {
+        clearTimeout(hold);
+        hold = 0;
+      };
+      dom.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        held = true;
+        menu(e.clientX, e.clientY);
+      });
+      dom.addEventListener("pointermove", (e) => {
+        if (hold && Math.hypot(e.clientX - holdAt.x, e.clientY - holdAt.y) > 10) stopHold();
+      });
+      dom.addEventListener("pointerup", stopHold);
+      dom.addEventListener("pointercancel", stopHold);
+      const holdAt = { x: 0, y: 0 };
       let tapStart: { x: number; y: number; t: number } | null = null;
       dom.addEventListener("pointerdown", (e) => {
         tapStart = e.target === grip ? null : { x: e.clientX, y: e.clientY, t: Date.now() };
+        held = false;
+        stopHold();
+        if (e.target === grip || e.pointerType === "mouse") return;
+        holdAt.x = e.clientX;
+        holdAt.y = e.clientY;
+        hold = window.setTimeout(() => {
+          hold = 0;
+          held = true;
+          tapStart = null;
+          menu(holdAt.x, holdAt.y);
+        }, 550);
       });
       dom.addEventListener("pointerup", (e) => {
+        if (held) {
+          held = false;
+          return;
+        }
         if (e.pointerType !== "touch" || e.target === grip) return;
         const st = tapStart;
         tapStart = null;

@@ -113,6 +113,7 @@ export const roadmap: RoadmapStep[] = [
       i("Ausfüllen überarbeitet (erledigt, 1.0.12)", "Radierer, Marker, Halten macht gerade, Kurven für Linie und Pfeil, Haken und Kreuz neu, Drehen ohne Auswählen, Textstil mit feinem Zeilenabstand und Hilfslinie, Nur-Stift-Schalter."),
       i("Ausfüllen: Feinschliff (erledigt, 1.0.13)", "Weicherer Radierer in sechs Größen, echte Kurven mit mehreren Punkten, Textfelder beim Schreiben verschieben und drehen, Stift ohne ungewolltes Geradeziehen."),
       i("Ausfüllen: Stiftarten (erledigt, 1.0.14)", "Pinsel, Kalligrafie, Bleistift und Kreide, Druck nur beim Pinsel, Strichlinien bleiben gestrichelt, schönere Schriftauswahl."),
+      i("Bilder: Kontextmenü (erledigt, 1.0.15)", "Halten auf ein Bild: kopieren mit oder ohne Ausgefülltes, ausschneiden, einfügen; Ausgefülltes bleibt bearbeitbar."),
     ],
   },
   {

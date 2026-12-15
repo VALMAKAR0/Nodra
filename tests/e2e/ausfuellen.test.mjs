@@ -425,6 +425,77 @@ export const tests = {
     assert.equal(await page.locator("[role=option]").count(), 0, "Liste schließt");
   },
 
+  "Bild-Menü: Halten oder Rechtsklick, kopieren mit oder ohne Ausgefülltes, ausschneiden, einfügen": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(600);
+    await page.locator(".ProseMirror").first().click();
+    // Bild einfügen (wie aus der Zwischenablage)
+    await page.evaluate(async () => {
+      const c = document.createElement("canvas");
+      c.width = 300;
+      c.height = 200;
+      const x = c.getContext("2d");
+      x.fillStyle = "#cde";
+      x.fillRect(0, 0, 300, 200);
+      const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+      const dt = new DataTransfer();
+      dt.items.add(new File([blob], "a.png", { type: "image/png" }));
+      document.querySelector(".ProseMirror").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    });
+    await page.locator(".nodra-image").first().waitFor();
+    // Bild mit Ausgefülltem einfügen: Verweis auf denselben Anhang, Ebene als Text
+    const att = await page.evaluate(
+      () =>
+        new Promise((res) => {
+          const req = indexedDB.open("nodra");
+          req.onsuccess = () => {
+            const g = req.result.transaction("attachments").objectStore("attachments").getAll();
+            g.onsuccess = () => res(g.result.sort((a, b) => b.created_at - a.created_at)[0].id);
+          };
+        }),
+    );
+    await page.keyboard.press("ArrowRight");
+    const ann = JSON.stringify({ v: 1, items: [{ t: "s", c: "#dc2626", w: 5, pts: [[100, 100], [400, 200], [700, 120]] }] });
+    await page.evaluate(
+      ([att, ann]) => {
+        const dt = new DataTransfer();
+        const img = document.createElement("img");
+        img.setAttribute("data-att", att);
+        img.setAttribute("data-width", "100");
+        img.setAttribute("data-ann", ann);
+        dt.setData("text/html", img.outerHTML);
+        document.querySelector(".ProseMirror").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+      },
+      [att, ann],
+    );
+    await page.waitForFunction(() => document.querySelectorAll(".nodra-image").length === 2);
+    const withAnn = () => page.locator(".nodra-image-ann path").count();
+    assert.ok((await withAnn()) >= 1, "Ausgefülltes beim Einfügen übernommen und sichtbar");
+
+    // Rechtsklick auf das ausgefüllte Bild: Menü
+    await page.locator(".nodra-image").nth(1).click({ button: "right", position: { x: 40, y: 40 } });
+    await page.getByTestId("img-menu").waitFor();
+    assert.equal(await page.getByTestId("img-copy-ann").count(), 1, "Kopieren mit Ausgefülltem angeboten");
+    await page.getByTestId("img-cut").click();
+    await page.waitForFunction(() => document.querySelectorAll(".nodra-image").length === 1);
+    assert.equal(await withAnn(), 0);
+    // Einfügen: Ausgefülltes ist wieder da und weiter bearbeitbar (Ebene als Daten, nicht eingerechnet)
+    await page.locator(".nodra-image").first().click({ button: "right", position: { x: 40, y: 40 } });
+    await page.getByTestId("img-paste").click();
+    await page.waitForFunction(() => document.querySelectorAll(".nodra-image").length === 2);
+    assert.ok((await withAnn()) >= 1, "nach Ausschneiden und Einfügen noch ausgefüllt");
+    // Standard-Kopie des ausgefüllten Bilds: ohne Ausgefülltes
+    await page.locator(".nodra-image").nth(1).click({ button: "right", position: { x: 40, y: 40 } });
+    await page.getByTestId("img-copy").click();
+    await page.locator(".nodra-image").first().click({ button: "right", position: { x: 40, y: 40 } });
+    await page.getByTestId("img-paste").click();
+    await page.waitForFunction(() => document.querySelectorAll(".nodra-image").length === 3);
+    const states = await page.locator(".nodra-image").evaluateAll((els) => els.map((e) => e.querySelectorAll(".nodra-image-ann path").length > 0));
+    assert.equal(states.filter(Boolean).length, 1, "nur das ursprüngliche Bild hat Ausgefülltes: " + states.join());
+  },
+
   "Ausfüllen: Nur Stift lässt sich umschalten": async (page, base) => {
     await page.setViewportSize({ width: 1180, height: 820 });
     await open(page, base);

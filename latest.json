@@ -1,9 +1,17 @@
 {
-  "version": "1.0.17",
-  "build": 67,
+  "version": "1.0.18",
+  "build": 68,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.17/nodra-1.0.17.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.18/nodra-1.0.18.apk",
   "history": [
+    {
+      "version": "1.0.18",
+      "date": "2026-12-14",
+      "notes": [
+        "Docs: Beim Tippen wird „->“ zu einem Pfeil →, „<-“ zu ←, „<->“ zu ↔ und „=>“ zu ⇒. Die Rücktaste direkt danach macht es wieder rückgängig.",
+        "Ausfüllen: Im Textfeld zeigt ein blinkender blauer Cursor mit Punkt oben, wo man gerade schreibt; „->“ und „<-“ werden auch dort zu Pfeilen."
+      ]
+    },
     {
       "version": "1.0.17",
       "date": "2026-12-14",
@@ -133,15 +141,6 @@
         "Notizen sind jetzt eine eigene Art von Seite mit eigenem Icon (Notizzettel), damit man sie nicht mit normalen Seiten verwechselt. „Neue Notiz“ (im Bereich Notizen, im Neu-Menü der Bibliothek und in der Befehlssuche) öffnet gleich den Text zum Losschreiben",
         "Der Titel einer Notiz kommt aus der ersten Zeile, ein eigenes Titelfeld braucht es nicht. Wer will, setzt oben mit „Eigenen Titel setzen“ einen eigenen und kann später wieder zur ersten Zeile zurück",
         "Der Bereich Notizen zeigt nur noch Notizen (mit Vorschau der weiteren Zeilen), normale Seiten bleiben unter „Seiten“. Im Seitenmenü gibt es „Als Notiz markieren“ und „Zur normalen Seite machen“ für bestehende Seiten"
-      ]
-    },
-    {
-      "version": "1.0.3",
-      "date": "2026-12-14",
-      "notes": [
-        "Bild ausfüllen (Aufgabenblätter, Fotos): Mit einem Finger neben dem Blatt bewegst du die Ansicht, ohne dass ein Werkzeug etwas zeichnet, auch wenn eins gewählt ist. Die Werkzeuge arbeiten nur auf dem Blatt. Mit zwei Fingern zoomst du, dazu gibt es Zoom-Knöpfe und „Ganzes Blatt zeigen“",
-        "Neu: Auswählen. Antippen wählt einen Text, Strich oder eine Form, dann kannst du sie verschieben, an der Ecke größer oder kleiner ziehen, Farbe und Stärke ändern, doppeln oder entfernen. Doppeltippen auf einen Text ändert ihn",
-        "Textfelder: Größe mit A− und A+, fett, jede Farbe (auch eigene). Neue Werkzeuge: Marker, Linie, Pfeil, Rechteck, Kreis, Haken und Kreuz. Löschen entfernt beim Darüberziehen gleich mehrere Elemente. Rückgängig und Wiederholen über mehrere Schritte"
       ]
     }
   ]

@@ -6,7 +6,15 @@ export type Dash = "dash" | "dot";
 export type FontKey = "sans" | "serif" | "hand" | "mono";
 
 /** Strich; m: Marker (flache Kanten, überlagert den Text darunter statt ihn zu decken) */
-export type AnnStroke = { t: "s"; c: string; w: number; pts: Pt[]; /** Deckkraft (Marker) */ o?: number; m?: boolean; d?: Dash; /** Druck je Punkt (0 bis 1), vom Stift: dünner und dicker je nach Druck */ pr?: number[] };
+export type PenKind = "ball" | "brush" | "calli" | "pencil" | "chalk";
+export const PEN_KINDS: { id: PenKind; label: string }[] = [
+  { id: "ball", label: "Kugelschreiber" },
+  { id: "brush", label: "Pinsel" },
+  { id: "calli", label: "Kalligrafie" },
+  { id: "pencil", label: "Bleistift" },
+  { id: "chalk", label: "Kreide" },
+];
+export type AnnStroke = { t: "s"; c: string; w: number; pts: Pt[]; /** Stiftart (ohne Angabe: Kugelschreiber, gleichmäßig dick) */ pk?: PenKind; /** Deckkraft (Marker) */ o?: number; m?: boolean; d?: Dash; /** Druck je Punkt (0 bis 1), nur beim Pinsel: dünner und dicker je nach Druck */ pr?: number[] };
 export type AnnText = {
   t: "x";
   x: number;
@@ -344,34 +352,38 @@ export function rotOf(it: AnnItem): { rot: number; cx: number; cy: number } | nu
   return { rot: it.rot, cx: b.x + b.w / 2, cy: b.y + b.h / 2 };
 }
 
-/** Strich mit wechselnder Breite: Umriss links und rechts der Spur, dazu runde Enden */
-function pressureParts(it: AnnStroke): Part[] {
-  const pts = it.pts;
-  const n = pts.length;
-  // Druck glätten, damit die Breite fließt
-  const pr = it.pr!.map((_, i) => {
-    let s = 0;
+const smoothArr = (a: number[], k: number) =>
+  a.map((_, i) => {
+    let t = 0;
     let c = 0;
-    for (let k = -3; k <= 3; k++) {
-      const v = it.pr![i + k];
+    for (let q = -k; q <= k; q++) {
+      const v = a[i + q];
       if (v !== undefined) {
-        s += v;
+        t += v;
         c++;
       }
     }
-    return s / c;
+    return t / c;
   });
-  const rad = (i: number) => (it.w / 2) * (0.3 + 0.9 * pr[i]!);
+
+/** Normale (Einheitsvektor) der Spur an Punkt i */
+function normalAt(pts: Pt[], i: number): Pt {
+  const n = pts.length;
+  const a = pts[Math.max(0, i - 2)]!;
+  const b = pts[Math.min(n - 1, i + 2)]!;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const l = Math.hypot(dx, dy) || 1;
+  return [-dy / l, dx / l];
+}
+
+/** Strich mit wechselnder Breite: Umriss links und rechts der Spur, dazu runde Enden. rad(i) = Halbbreite an Punkt i */
+function variableParts(pts: Pt[], rad: (i: number) => number, c: string): Part[] {
+  const n = pts.length;
   const L: Pt[] = [];
   const R: Pt[] = [];
   for (let i = 0; i < n; i++) {
-    const a = pts[Math.max(0, i - 2)]!;
-    const b = pts[Math.min(n - 1, i + 2)]!;
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const l = Math.hypot(dx, dy) || 1;
-    const nx = -dy / l;
-    const ny = dx / l;
+    const [nx, ny] = normalAt(pts, i);
     const r = rad(i);
     L.push([pts[i]![0] + nx * r, pts[i]![1] + ny * r]);
     R.push([pts[i]![0] - nx * r, pts[i]![1] - ny * r]);
@@ -385,16 +397,82 @@ function pressureParts(it: AnnStroke): Part[] {
   const poly = `M${f2(L[0]![0])} ${f2(L[0]![1])}${side(L)}L${f2(Rr[0]![0])} ${f2(Rr[0]![1])}${side(Rr)}Z`;
   const dot = (p: Pt, r: number) => `M${f2(p[0] - r)} ${f2(p[1])}a${f2(r)} ${f2(r)} 0 1 0 ${f2(2 * r)} 0a${f2(r)} ${f2(r)} 0 1 0 ${f2(-2 * r)} 0Z`;
   return [
-    { d: poly, fill: it.c },
-    { d: dot(pts[0]!, rad(0)), fill: it.c },
-    { d: dot(pts[n - 1]!, rad(n - 1)), fill: it.c },
+    { d: poly, fill: c },
+    { d: dot(pts[0]!, rad(0)), fill: c },
+    { d: dot(pts[n - 1]!, rad(n - 1)), fill: c },
   ];
+}
+
+const arcLens = (pts: Pt[]) => {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+  return cum;
+};
+
+/** Pinsel: dicker bei mehr Druck, spitz an Anfang und Ende. Der Druckstoß beim Aufsetzen wird ignoriert, damit der Strich nicht dick beginnt. */
+function brushParts(it: AnnStroke): Part[] {
+  const pts = it.pts;
+  const n = pts.length;
+  const hasPr = !!it.pr && it.pr.length === n && Math.max(...it.pr) - Math.min(...it.pr) > 0.08;
+  let pr = hasPr ? it.pr!.slice() : new Array<number>(n).fill(0.55);
+  if (hasPr) {
+    const k = Math.min(4, n - 1);
+    for (let i = 0; i < k; i++) pr[i] = pr[k]!;
+  }
+  pr = smoothArr(smoothArr(pr, 3), 3);
+  const cum = arcLens(pts);
+  const total = cum[n - 1]!;
+  const rad = (i: number) => {
+    const tin = Math.min(1, 0.25 + (0.75 * cum[i]!) / (it.w * 5));
+    const tout = Math.min(1, 0.2 + (0.8 * (total - cum[i]!)) / (it.w * 9));
+    return Math.max(0.15, (it.w / 2) * (0.35 + 0.95 * pr[i]!) * tin * tout);
+  };
+  return variableParts(pts, rad, it.c);
+}
+
+/** Kalligrafie: flache Feder im Winkel von 45°, quer zur Feder breit, entlang der Feder dünn */
+function calliParts(it: AnnStroke): Part[] {
+  const pts = it.pts;
+  const n = pts.length;
+  const phi = -Math.PI / 4;
+  const f = smoothArr(
+    pts.map((_, i) => {
+      const a = pts[Math.max(0, i - 2)]!;
+      const b = pts[Math.min(n - 1, i + 2)]!;
+      const th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      return 0.18 + 0.82 * Math.abs(Math.sin(th - phi));
+    }),
+    2,
+  );
+  return variableParts(pts, (i) => Math.max(0.2, (it.w / 2) * 1.35 * f[i]!), it.c);
+}
+
+/** Bleistift und Kreide: mehrere dünne, leicht versetzte und unterbrochene Linien ergeben eine körnige Spur */
+function grainParts(it: AnnStroke): Part[] {
+  const chalk = it.pk === "chalk";
+  const w = chalk ? it.w * 1.6 : it.w;
+  const offs = chalk ? [-0.36, -0.12, 0.12, 0.36] : [-0.28, 0, 0.28];
+  const dashes = chalk ? [[3, 1.1], [4.5, 1.4], [3.5, 0.9], [5, 1.6]] : [[5, 0.9], [7, 1.2], [4, 0.7]];
+  const out: Part[] = [];
+  offs.forEach((o, k) => {
+    const pts = it.pts.map((p, i) => {
+      const [nx, ny] = normalAt(it.pts, i);
+      return [p[0] + nx * o * w, p[1] + ny * o * w] as Pt;
+    });
+    const sw = chalk ? w * 0.34 : w * 0.55;
+    out.push({ d: strokePath(pts), c: it.c, w: sw, so: chalk ? 0.8 : 0.62, dash: dashes[k]!.map((q) => q * (chalk ? w * 0.5 : w)) });
+  });
+  return out;
 }
 
 function itemParts(it: AnnItem): Part[] {
   if (it.t === "x") return [];
   if (it.t === "s") {
-    if (!isMarker(it) && it.pr && it.pr.length === it.pts.length && it.pts.length > 2) return pressureParts(it);
+    if (!isMarker(it) && it.pts.length > 2) {
+      if (it.pk === "brush") return brushParts(it);
+      if (it.pk === "calli") return calliParts(it);
+      if (it.pk === "pencil" || it.pk === "chalk") return grainParts(it);
+    }
     if (isMarker(it)) return [{ d: strokePath(it.pts), c: it.c, w: it.w, so: it.o ?? 0.5, cap: "square", blend: "multiply" }];
     return [{ d: strokePath(it.pts), c: it.c, w: it.w, dash: dashArr(it.d, it.w) }];
   }

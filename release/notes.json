@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.14",
+    "date": "2026-12-14",
+    "notes": [
+      "Ausfüllen: Mehr Stiftarten – Kugelschreiber, Pinsel (druckempfindlich, läuft spitz aus), Kalligrafie (flache Feder), Bleistift und Kreide (körnig).",
+      "Ausfüllen: Der Druck des Stifts wirkt nur noch beim Pinsel. Der Kugelschreiber bleibt gleichmäßig dick, damit der Strich nicht dick beginnt und sich danach verändert; der Druckstoß beim Aufsetzen wird auch beim Pinsel ignoriert. Strichlinien bleiben beim freien Zeichnen gestrichelt.",
+      "Ausfüllen: Die Schriftauswahl beim Text ist eine aufklappbare Liste mit Vorschau jeder Schrift statt der einfachen Auswahl."
+    ]
+  },
+  {
     "version": "1.0.13",
     "date": "2026-12-14",
     "notes": [

@@ -112,6 +112,7 @@ export const roadmap: RoadmapStep[] = [
       i("Notizen und Berichtsheft getrennt (erledigt, 1.0.11)", "Beides nur auf der Seite Notizen, nicht unter den normalen Seiten in Seitenleiste und Bibliothek."),
       i("Ausfüllen überarbeitet (erledigt, 1.0.12)", "Radierer, Marker, Halten macht gerade, Kurven für Linie und Pfeil, Haken und Kreuz neu, Drehen ohne Auswählen, Textstil mit feinem Zeilenabstand und Hilfslinie, Nur-Stift-Schalter."),
       i("Ausfüllen: Feinschliff (erledigt, 1.0.13)", "Weicherer Radierer in sechs Größen, echte Kurven mit mehreren Punkten, Textfelder beim Schreiben verschieben und drehen, Stift ohne ungewolltes Geradeziehen."),
+      i("Ausfüllen: Stiftarten (erledigt, 1.0.14)", "Pinsel, Kalligrafie, Bleistift und Kreide, Druck nur beim Pinsel, Strichlinien bleiben gestrichelt, schönere Schriftauswahl."),
     ],
   },
   {

@@ -3,13 +3,13 @@
 import { flushSync } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Check, Circle, Copy, Eraser, Highlighter, Italic, Maximize, Minus, MousePointer2, MoveUpRight, Pen, PenTool, Redo2, SendToBack, Spline, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut,
+  AlignCenter, AlignLeft, AlignRight, Bold, BringToFront, Check, ChevronDown, Circle, Copy, Eraser, Highlighter, Italic, Maximize, Minus, MousePointer2, MoveUpRight, Pen, PenTool, Redo2, SendToBack, Spline, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import { useBack } from "@/lib/back";
 import { watchAttachmentUrl } from "@/lib/attachments";
 import {
-  ANN_W, FONTS, LH, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
-  type Ann, type AnnItem, type AnnLine, type AnnText, type Dash, type FontKey, type Pt,
+  ANN_W, FONTS, LH, PEN_KINDS, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
+  type Ann, type AnnItem, type AnnLine, type AnnText, type Dash, type FontKey, type PenKind, type Pt,
 } from "@/lib/annot";
 import { useEditorStore } from "@/store/editor";
 
@@ -88,6 +88,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const [doubleHead, setDoubleHead] = useState(false);
   const [curvy, setCurvy] = useState(false);
   const [eraseR, setEraseR] = useState(8);
+  const [penKind, setPenKind] = useState<PenKind>("ball");
   const [penOnly, setPenOnly] = useState(() => {
     try {
       return localStorage.getItem("nodra-ann-pen") === "1";
@@ -349,8 +350,9 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     if (d.kind === "pen") {
       const pts = d.straight ? [d.pts[0]!, d.end ?? d.pts[d.pts.length - 1]!] : d.pts;
       if (tool === "marker") return { t: "s", c: color, w: mw, pts, o: 0.5, m: true };
-      const pr = !d.straight && d.pr && d.pr.length === pts.length && Math.max(...d.pr) - Math.min(...d.pr) > 0.08 ? d.pr : undefined;
-      return { t: "s", c: color, w, pts, ...(dash ? { d: dash } : {}), ...(pr ? { pr } : {}) };
+      // Druck zählt nur beim Pinsel; sonst bleibt der Strich gleichmäßig dick (Strichlinien bleiben gestrichelt)
+      const pr = penKind === "brush" && !d.straight && d.pr && d.pr.length === pts.length ? d.pr : undefined;
+      return { t: "s", c: color, w, pts, ...(penKind !== "ball" ? { pk: penKind } : {}), ...(dash && penKind === "ball" ? { d: dash } : {}), ...(pr ? { pr } : {}) };
     }
     const dx = d.b[0] - d.a[0];
     const dy = d.b[1] - d.a[1];
@@ -797,6 +799,17 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     else setW(v);
     if (sel !== null) edit((it) => (it.t === "s" || it.t === "l" || it.t === "r" || it.t === "e" ? { ...it, w: v } : it));
   };
+  const pickKind = (k: PenKind) => {
+    setPenKind(k);
+    if (selItem?.t === "s" && !isMarker(selItem))
+      edit((it) => {
+        if (it.t !== "s") return it;
+        const { pk: _pk, d: _d, ...rest } = it;
+        void _pk;
+        void _d;
+        return { ...rest, ...(k !== "ball" ? { pk: k } : {}), ...(k === "ball" && it.d ? { d: it.d } : {}) };
+      });
+  };
   const pickDash = (d: Dash | undefined) => {
     setDash(d);
     if (sel !== null) edit((it) => (it.t === "s" || it.t === "l" || it.t === "r" || it.t === "e" ? { ...it, d } : it));
@@ -925,6 +938,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const strokeSel = selItem && !typing && (selItem.t === "s" || selItem.t === "l" || selItem.t === "r" || selItem.t === "e") ? selItem : null;
   const curW = strokeSel ? strokeSel.w : marker ? mw : w;
   const curDash = strokeSel ? strokeSel.d : dash;
+  const curKind: PenKind = selItem?.t === "s" ? (selItem.pk ?? "ball") : penKind;
   const curFill = selItem && (selItem.t === "r" || selItem.t === "e") ? !!selItem.f : fillShape;
   const curSolid = selItem?.t === "l" ? selItem.ah === "solid" : solidHead;
   const curDouble = selItem?.t === "l" ? !!selItem.a2 : doubleHead;
@@ -1039,7 +1053,18 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
               ))}
             </>
           )}
-          {(ctxSubject === "s" || ctxSubject === "l" || ctxSubject === "b") && (
+          {ctxSubject === "s" && (
+            <>
+              {sep}
+              {PEN_KINDS.map(({ id, label }) => (
+                <button key={id} type="button" aria-pressed={curKind === id} data-testid={`ann-pen-${id}`} onClick={() => pickKind(id)} className={chip(curKind === id)}>
+                  <PenSample kind={id} />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </>
+          )}
+          {((ctxSubject === "s" && curKind === "ball") || ctxSubject === "l" || ctxSubject === "b") && (
             <>
               {sep}
               {([[undefined, "Durchgezogen", ""], ["dash", "Gestrichelt", "6 4"], ["dot", "Gepunktet", "0.5 4"]] as [Dash | undefined, string, string][]).map(([d, l, da]) => (
@@ -1097,13 +1122,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
                 <Underline size={16} />
               </button>
               {sep}
-              <select aria-label="Schrift" data-testid="ann-font" value={curTx.ff} onChange={(ev) => setStyle({ ff: ev.target.value as FontKey })} className="h-9 shrink-0 rounded-lg border border-line bg-surface px-2 text-sm text-text [@media(pointer:coarse)]:h-10">
-                {(Object.keys(FONTS) as FontKey[]).map((k) => (
-                  <option key={k} value={k}>
-                    {FONTS[k].label}
-                  </option>
-                ))}
-              </select>
+              <FontMenu value={curTx.ff} onPick={(k) => setStyle({ ff: k })} />
               {(["l", "c", "r"] as const).map((a) => {
                 const I = a === "l" ? AlignLeft : a === "c" ? AlignCenter : AlignRight;
                 return (
@@ -1359,4 +1378,81 @@ function useEsc(on: () => void) {
     window.addEventListener("keydown", k, true);
     return () => window.removeEventListener("keydown", k, true);
   }, [on]);
+}
+
+/** Kleine Vorschau einer Stiftart (gleiche Zeichenroutine wie im Blatt) */
+function PenSample({ kind }: { kind: PenKind }) {
+  const it: AnnItem = { t: "s", c: "currentColor", w: 4, pts: [[2, 12], [9, 5], [16, 10], [23, 4], [30, 9]], ...(kind !== "ball" ? { pk: kind } : {}) };
+  return (
+    <svg width="32" height="16" viewBox="0 0 32 16" aria-hidden="true">
+      <g dangerouslySetInnerHTML={{ __html: itemSvg(it) }} />
+    </svg>
+  );
+}
+
+/** Schrift wählen: aufklappbare Liste mit Vorschau jeder Schrift; hält den Cursor im Textfeld */
+function FontMenu({ value, onPick }: { value: FontKey; onPick: (k: FontKey) => void }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (ev: Event) => {
+      if (!(ev.target as HTMLElement).closest("[data-font-menu]")) setOpen(false);
+    };
+    window.addEventListener("pointerdown", close, true);
+    return () => window.removeEventListener("pointerdown", close, true);
+  }, [open]);
+  const cur = FONTS[value];
+  return (
+    <>
+      <button
+        ref={btn}
+        type="button"
+        data-font-menu
+        data-testid="ann-font"
+        aria-label="Schrift"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          const r = btn.current!.getBoundingClientRect();
+          setPos({ x: Math.max(8, Math.min(r.left, window.innerWidth - 276)), y: r.bottom + 6 });
+          setOpen((o) => !o);
+        }}
+        className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm text-text hover:bg-surface2 [@media(pointer:coarse)]:h-10"
+      >
+        <span className="text-base leading-none" style={{ fontFamily: cur.css }}>Aa</span>
+        <span>{cur.label}</span>
+        <ChevronDown size={14} className={"text-muted transition-transform " + (open ? "rotate-180" : "")} />
+      </button>
+      {open && (
+        <div data-font-menu role="listbox" aria-label="Schriften" className="fixed z-[120] w-[268px] rounded-xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.35)]" style={{ left: pos.x, top: pos.y }}>
+          {(Object.keys(FONTS) as FontKey[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="option"
+              aria-selected={k === value}
+              data-testid={`ann-font-${k}`}
+              onMouseDown={(ev) => ev.preventDefault()}
+              onClick={() => {
+                onPick(k);
+                setOpen(false);
+              }}
+              className={"flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left " + (k === value ? "bg-accent-soft" : "hover:bg-surface2")}
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface2 text-xl text-text" style={{ fontFamily: FONTS[k].css }}>
+                Aa
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-text">{FONTS[k].label}</span>
+                <span className="block truncate text-[13px] text-muted" style={{ fontFamily: FONTS[k].css }}>Aufgabe 1: Holzarten</span>
+              </span>
+              {k === value && <Check size={16} className="shrink-0 text-accent" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
 }

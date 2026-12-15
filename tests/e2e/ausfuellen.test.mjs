@@ -302,7 +302,8 @@ export const tests = {
     // Textstil: Kursiv, Rahmen, Schrift; für alle Textfelder
     await page.getByTestId("ann-italic").click();
     await page.getByTestId("ann-frame").click();
-    await page.getByTestId("ann-font").selectOption("serif");
+    await page.getByTestId("ann-font").click();
+    await page.getByTestId("ann-font-serif").click();
     await page.getByTestId("ann-all-text").click();
     const styles = await page.locator("[data-testid=ann-svg] text").evaluateAll((els) => els.map((e) => e.getAttribute("font-style")));
     assert.ok(styles.every((s) => s === "italic"), "alle Textfelder kursiv");
@@ -384,6 +385,44 @@ export const tests = {
     await page.mouse.move(...at(0.5, 0.85), { steps: 1 });
     await page.mouse.up();
     assert.equal((await svgCount(page, "> g:first-child > path")) - n0, 1, "Strich in zwei Teile getrennt, ohne Lücke im Zug");
+  },
+
+  "Ausfüllen: Stiftarten, Strichlinien bleiben gestrichelt": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    const at = (fx, fy) => [sb.x + sb.width * fx, sb.y + sb.height * fy];
+    const stroke = async (y) => {
+      await page.mouse.move(...at(0.2, y));
+      await page.mouse.down();
+      await page.mouse.move(...at(0.35, y + 0.03), { steps: 6 });
+      await page.mouse.move(...at(0.5, y - 0.02), { steps: 6 });
+      await page.mouse.move(...at(0.7, y), { steps: 6 });
+      await page.mouse.up();
+    };
+    await page.locator("[data-ann-tool=pen]").click();
+    for (const id of ["ball", "brush", "calli", "pencil", "chalk"]) assert.equal(await page.getByTestId(`ann-pen-${id}`).count(), 1, "Stiftart " + id);
+    // Strichlinie: Muster bleibt beim freien Zeichnen
+    await page.getByTestId("ann-dash-dash").click();
+    await stroke(0.2);
+    assert.ok((await page.locator("[data-testid=ann-svg] > g:first-child > path[stroke-dasharray]").count()) >= 1, "gestrichelt");
+    await page.getByTestId("ann-dash-solid").click();
+    // Pinsel: gefüllte Form mit wechselnder Breite
+    await page.getByTestId("ann-pen-brush").click();
+    await stroke(0.35);
+    assert.ok((await page.locator("[data-testid=ann-svg] > g:first-child > path[fill^='#']").count()) >= 1, "Pinsel ist eine Fläche");
+    // Bleistift: mehrere Spuren
+    const n0 = await svgCount(page, "> g:first-child > path");
+    await page.getByTestId("ann-pen-pencil").click();
+    await stroke(0.5);
+    assert.equal((await svgCount(page, "> g:first-child > path")) - n0, 3, "Bleistift besteht aus drei Spuren");
+    // Dropdown für die Schrift
+    await page.locator("[data-ann-tool=text]").click();
+    await page.getByTestId("ann-font").click();
+    assert.equal(await page.locator("[role=option]").count(), 4, "vier Schriften zur Wahl");
+    await page.getByTestId("ann-font-mono").click();
+    assert.equal(await page.locator("[role=option]").count(), 0, "Liste schließt");
   },
 
   "Ausfüllen: Nur Stift lässt sich umschalten": async (page, base) => {

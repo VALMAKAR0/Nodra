@@ -1,9 +1,18 @@
 {
-  "version": "1.0.18",
-  "build": 68,
+  "version": "1.0.19",
+  "build": 69,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.18/nodra-1.0.18.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.19/nodra-1.0.19.apk",
   "history": [
+    {
+      "version": "1.0.19",
+      "date": "2026-12-14",
+      "notes": [
+        "Docs: Pfeile werden jetzt sauber ersetzt – <-> ergibt ↔, -> ergibt →, <- ←, => ⇒ und neu L> ergibt ↳ (Unterpunkt). Die Pfeile sind schlanke Linienpfeile in Textfarbe.",
+        "Ausfüllen: Der Textcursor im Textfeld ist deutlich schmaler.",
+        "Ausfüllen: Das Textfeld zeigt jetzt den ganzen Text, ist nicht mehr eingeengt und hat mehr Luft um die Schrift."
+      ]
+    },
     {
       "version": "1.0.18",
       "date": "2026-12-14",
@@ -132,15 +141,6 @@
         "Zwei Seiten nebeneinander: Auf Tablet quer und Rechner (ab 900 px Breite) zeigt der Knopf mit den zwei Spalten oben in der Leiste eine zweite Seite neben der offenen. Alternativ im Seitenmenü „Daneben öffnen“. Beide Seiten lassen sich ganz normal bearbeiten, auch Zeichnungen, jede mit ihrer eigenen Werkzeugleiste",
         "Der Strich in der Mitte stellt die Breite ein. Oben rechts in der zweiten Seite: andere Seite wählen, Seiten tauschen, schließen. Texte aus beiden Seiten werden gespeichert und, wenn der Sync an ist, abgeglichen",
         "Für die zweite Seite startet ein eigenes kleines Fenster der App (ohne Ladebildschirm, Sync und Updates), das sich nur die Datenbank teilt. Dadurch stören sich die zwei Editoren nicht"
-      ]
-    },
-    {
-      "version": "1.0.4",
-      "date": "2026-12-14",
-      "notes": [
-        "Notizen sind jetzt eine eigene Art von Seite mit eigenem Icon (Notizzettel), damit man sie nicht mit normalen Seiten verwechselt. „Neue Notiz“ (im Bereich Notizen, im Neu-Menü der Bibliothek und in der Befehlssuche) öffnet gleich den Text zum Losschreiben",
-        "Der Titel einer Notiz kommt aus der ersten Zeile, ein eigenes Titelfeld braucht es nicht. Wer will, setzt oben mit „Eigenen Titel setzen“ einen eigenen und kann später wieder zur ersten Zeile zurück",
-        "Der Bereich Notizen zeigt nur noch Notizen (mit Vorschau der weiteren Zeilen), normale Seiten bleiben unter „Seiten“. Im Seitenmenü gibt es „Als Notiz markieren“ und „Zur normalen Seite machen“ für bestehende Seiten"
       ]
     }
   ]

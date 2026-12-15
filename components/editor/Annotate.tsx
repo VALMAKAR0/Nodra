@@ -133,6 +133,8 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const colorGroup = (t: Tool) => (t === "marker" ? "marker" : t === "check" ? "check" : t === "cross" ? "cross" : "pen");
   const hold = useRef<{ timer: number; x: number; y: number }>({ timer: 0, x: 0, y: 0 });
   const unitRef = useRef(1);
+  /** Antippen neben dem Blatt (ohne Ziehen) wählt ab */
+  const panTap = useRef(false);
 
   useEffect(() => watchAttachmentUrl(e.att, setUrl), [e.att]);
   useEffect(() => {
@@ -722,6 +724,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     const fingerPan = ty === "touch" && penOnly && tool !== "select";
     if (ev.button === 1 || (ev.button === 0 && (!inSheet(ev) || fingerPan))) {
       mode.current = "pan";
+      panTap.current = true;
       g0.current = { view, dist: 0, c: [0, 0], start: [ev.clientX, ev.clientY] };
       return;
     }
@@ -742,6 +745,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       const z = zoomAt(g.view, g.view.s * (d / g.dist), g.c[0] - box.left, g.c[1] - box.top);
       setView(clampView({ s: z.s, tx: z.tx + (c[0] - g.c[0]), ty: z.ty + (c[1] - g.c[1]) }));
     } else if (mode.current === "pan" && g) {
+      if (Math.hypot(ev.clientX - g.start[0], ev.clientY - g.start[1]) > 6) panTap.current = false;
       setView(clampView({ s: g.view.s, tx: g.view.tx + (ev.clientX - g.start[0]), ty: g.view.ty + (ev.clientY - g.start[1]) }));
     } else if (mode.current === "tool") toolMove(ev);
   };
@@ -750,6 +754,13 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     if (!ptrs.current.has(ev.pointerId)) return;
     ptrs.current.delete(ev.pointerId);
     if (mode.current === "tool") toolUp();
+    if (mode.current === "pan" && panTap.current && ptrs.current.size === 0) {
+      // nur angetippt, nicht gezogen: Auswahl aufheben, Eingabe beenden
+      panTap.current = false;
+      if (typing) commitText();
+      setSel(null);
+      setGuide(null);
+    }
     if (ptrs.current.size === 0) mode.current = "none";
     else if (mode.current === "pinch" && ptrs.current.size === 1) mode.current = "none"; // nach dem Zoomen nicht mit dem Rest-Finger weiterzeichnen
   };

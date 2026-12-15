@@ -115,6 +115,7 @@ export const roadmap: RoadmapStep[] = [
       i("Ausfüllen: Stiftarten (erledigt, 1.0.14)", "Pinsel, Kalligrafie, Bleistift und Kreide, Druck nur beim Pinsel, Strichlinien bleiben gestrichelt, schönere Schriftauswahl."),
       i("Bilder: Kontextmenü (erledigt, 1.0.15)", "Halten auf ein Bild: kopieren mit oder ohne Ausgefülltes, ausschneiden, einfügen; Ausgefülltes bleibt bearbeitbar."),
       i("Ausfüllen: Textfeld und Bedienung (erledigt, 1.0.16)", "Textfeld ohne Umbruch in der Vorschau, Blatt verschieben ohne Nebenwirkung, Größe tippbar und in Einerschritten."),
+      i("Ausfüllen: Abwählen neben dem Blatt (erledigt, 1.0.17)", "Antippen neben dem Blatt hebt die Auswahl auf und beendet die Eingabe."),
     ],
   },
   {

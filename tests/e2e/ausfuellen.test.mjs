@@ -540,6 +540,34 @@ export const tests = {
     assert.equal(Math.round(await page.getByTestId("ann-text").evaluate((e) => parseFloat(getComputedStyle(e).fontSize) / (e.parentElement.offsetWidth / 1000))), 40, "Größe 40 gilt");
   },
 
+  "Ausfüllen: Antippen neben dem Blatt wählt ab": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    const sb = await sheetBox(page);
+    await page.locator("[data-ann-tool=text]").click();
+    await page.mouse.click(sb.x + sb.width * 0.3, sb.y + sb.height * 0.3);
+    await page.getByTestId("ann-text").fill("Wert");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.getByTestId("ann-selection").count(), 1, "Text ist gewählt");
+    const vp = await page.getByTestId("ann-viewport").boundingBox();
+    // Ziehen neben dem Blatt bewegt nur die Ansicht und lässt die Wahl stehen
+    await page.mouse.move(vp.x + 6, vp.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(vp.x + 6, vp.y + 340, { steps: 4 });
+    await page.mouse.up();
+    assert.equal(await page.getByTestId("ann-selection").count(), 1, "Ziehen wählt nicht ab");
+    // Antippen neben dem Blatt wählt ab
+    await page.mouse.click(vp.x + 6, vp.y + 300);
+    assert.equal(await page.getByTestId("ann-selection").count(), 0, "Antippen neben dem Blatt wählt ab");
+    // auch beim Schreiben: beendet die Eingabe
+    await page.mouse.click(sb.x + sb.width * 0.3, sb.y + sb.height * 0.6);
+    await page.getByTestId("ann-text").fill("Zwei");
+    await page.mouse.click(vp.x + 6, vp.y + 300);
+    assert.equal(await page.getByTestId("ann-text").count(), 0, "Eingabe beendet");
+    assert.equal(await svgCount(page, "text"), 2, "Text bleibt erhalten");
+  },
+
   "Ausfüllen: Nur Stift lässt sich umschalten": async (page, base) => {
     await page.setViewportSize({ width: 1180, height: 820 });
     await open(page, base);

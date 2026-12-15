@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.0.17",
+    "date": "2026-12-14",
+    "notes": [
+      "Ausfüllen: Antippen neben dem Blatt wählt das gewählte Element ab (und beendet die Texteingabe). Ziehen neben dem Blatt bewegt weiter nur die Ansicht."
+    ]
+  },
+  {
     "version": "1.0.16",
     "date": "2026-12-14",
     "notes": [

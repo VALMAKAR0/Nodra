@@ -1,9 +1,19 @@
 {
-  "version": "1.0.12",
-  "build": 62,
+  "version": "1.0.13",
+  "build": 63,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.12/nodra-1.0.12.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.13/nodra-1.0.13.apk",
   "history": [
+    {
+      "version": "1.0.13",
+      "date": "2026-12-14",
+      "notes": [
+        "Ausfüllen: Der Radierer arbeitet weicher – er schneidet entlang des ganzen Wegs ohne Lücken und Stufen, mit sauberen Schnittkanten – und hat jetzt sechs Größen bis ganz fein (2, 4, 8, 16, 30, 50).",
+        "Ausfüllen: Kurven sind echte Kurven mit beliebig vielen Punkten (auch S-Form): Freihand ziehen mit „Kurve“ oder den Griff in der Mitte ziehen, dann lässt sich jeder Punkt weiter formen. „Gerade“ macht die Linie wieder gerade.",
+        "Ausfüllen: Textfelder lassen sich auch während des Schreibens verschieben und drehen (Griffe links oben und oben), gewählte Textfelder greifen auch am Rand.",
+        "Ausfüllen: Der Stift löst „Halten macht gerade“ nicht mehr beim langsamen, genauen Zeichnen aus (erst nach ruhigem Liegen und bei längeren Strichen), und eine aufliegende Hand bricht den Strich nicht mehr ab."
+      ]
+    },
     {
       "version": "1.0.12",
       "date": "2026-12-14",
@@ -135,17 +145,6 @@
       "notes": [
         "Neuer Bereich „Notizen“ (Seitenleiste, am Handy in der unteren Leiste statt „Suche“, die oben in der Leiste bleibt): Oben die Kurznotizen aus deinen Tagesnotizen (zuletzt 14 Tage, neueste zuerst, Antippen öffnet den Tag), darunter deine Notizseiten (ohne die Tagesseiten, zuletzt geänderte zuerst) und unten das Berichtsheft mit dem Hinweis, ob heute schon etwas drinsteht. Fehlt das Berichtsheft noch, legst du es dort mit einem Knopf an",
         "„Kurz notieren“ und „Neue Notiz“ stehen oben im Bereich. Auch in der Befehlssuche als „Notizen“ zu finden"
-      ]
-    },
-    {
-      "version": "0.18.1",
-      "date": "2026-12-14",
-      "notes": [
-        "Kästchen überall schicker: Checklisten im Text, Aufgaben auf der Startseite, Auswahl in der Bibliothek, Einstellungen, Dialoge und Zeichner haben jetzt dieselbe ruhige Form (abgerundet, im Hellen und Dunklen passend zur Akzentfarbe, mit weich einblendendem Haken)",
-        "Teilen an Nodra (Android): In anderen Apps „Teilen“ → Nodra. Text und Links werden zu einer neuen Seite (Links anklickbar, Betreff als Titel), geteilte Bilder landen als Bilder in der Seite. In der installierten Web-App geht das ebenfalls für Text und Links",
-        "Verknüpfungen: Langer Druck auf das Nodra-Symbol zeigt „Schnellnotiz“, „Neue Notiz“ und „Heute“. In der installierten Web-App gibt es „Schnellnotiz“ und „Neue Notiz“ ebenfalls",
-        "Sprachnotiz: Der Mikrofon-Knopf (Schreibleiste und über der Tastatur) nimmt auf, ein zweiter Druck legt die Aufnahme mit Player in die Seite. Sie ist eine Audiodatei, kein Text. Beim ersten Mal fragt Android nach der Mikrofon-Berechtigung",
-        "Fix: Wenn Nodra zum ersten Mal über „Teilen“ oder eine Verknüpfung startet, öffnet sich nicht mehr danach die Willkommensseite darüber"
       ]
     }
   ]

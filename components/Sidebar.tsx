@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
-import { tagStyle, useAllTags, useFolders, usePages, useTagColors, useWorkspaces } from "@/lib/hooks";
+import { isOwnArea, tagStyle, useAllTags, useFolders, usePages, useTagColors, useWorkspaces } from "@/lib/hooks";
 import { colorOf } from "@/lib/tags";
 import { APP_VERSION } from "@/lib/version";
 import { useUi } from "@/store/ui";
@@ -153,7 +153,7 @@ export function Sidebar() {
 
           {activeWs && (
             <PageTree
-              pages={pages ?? []}
+              pages={(pages ?? []).filter((p) => !isOwnArea(p))}
               folders={folders ?? []}
               workspaceId={activeWs.id}
               sort={treeSort}
@@ -195,7 +195,7 @@ export function Sidebar() {
               }
             />
           )}
-          {pages?.length === 0 && !folders?.length && <p className="px-2.5 py-1 text-xs text-muted">Noch keine Seiten.</p>}
+          {pages?.filter((p) => !isOwnArea(p)).length === 0 && !folders?.length && <p className="px-2.5 py-1 text-xs text-muted">Noch keine Seiten.</p>}
 
           <SectionTitle
             actions={

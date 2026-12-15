@@ -27,7 +27,10 @@ export const tests = {
     await page.reload();
     await page.getByRole("button", { name: "Einstellungen" }).waitFor();
     await page.waitForTimeout(1500);
-    await page.getByText("Berichtsheft", { exact: true }).first().click();
+    assert.equal(await page.locator("[data-page-row]").filter({ hasText: "Berichtsheft" }).count(), 0, "Berichtsheft steht nicht unter den normalen Seiten");
+    await page.getByTestId("nav-notes").click();
+    await page.getByTestId("notes-view").waitFor();
+    await page.getByTestId("report-row").first().click();
     await page.getByTestId("report-page").waitFor();
     assert.equal(await page.getByTestId("day-card").first().getByTestId("day-text").inputValue(), "Zuschnitt Korpus, Kanten angeleimt");
     assert.equal(await page.locator("[data-state=abgegeben]").getAttribute("aria-checked"), "true");

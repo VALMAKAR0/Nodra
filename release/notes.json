@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.0.11",
+    "date": "2026-12-14",
+    "notes": [
+      "Notizen und Berichtsheft stehen nur noch auf der Seite „Notizen“. Sie erscheinen nicht mehr unter den normalen Seiten in der Seitenleiste und nicht mehr in der Bibliothek (Startseite, Zuletzt geändert, Ordner, Filter); mit Stern markierte bleiben bei den Favoriten."
+    ]
+  },
+  {
     "version": "1.0.10",
     "date": "2026-12-14",
     "notes": [

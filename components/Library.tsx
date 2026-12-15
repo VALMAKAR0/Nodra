@@ -13,7 +13,7 @@ import { movePageToFolder, placeFolder, reorderPages, toggleFavorite } from "@/l
 import { endPoint } from "@/lib/dnd";
 import { formatWhen } from "@/lib/format";
 import { newNoteAndOpen, newPageAndOpen } from "@/lib/uiActions";
-import { pageTags, useFolders, usePages, useWorkspaces } from "@/lib/hooks";
+import { isOwnArea, pageTags, useFolders, usePages, useWorkspaces } from "@/lib/hooks";
 import { promptInstall, usePwa } from "@/lib/pwa";
 import { useUi } from "@/store/ui";
 import { usePhoneView } from "@/lib/phoneView";
@@ -25,7 +25,7 @@ import { KindIcon } from "@/components/kindIcon";
 import { thumbKind, usePageMenu } from "@/components/pageMenu";
 import { useFolderMenu } from "@/components/PageTree";
 
-type KindFilter = "all" | "text" | "drawing" | "freehand" | "mindmap" | "report";
+type KindFilter = "all" | "text" | "drawing" | "freehand" | "mindmap";
 type Sort = "updated" | "created" | "name" | "own";
 const KINDS: [KindFilter, string][] = [
   ["all", "Alle"],
@@ -33,7 +33,6 @@ const KINDS: [KindFilter, string][] = [
   ["drawing", "Zeichnungen"],
   ["freehand", "Freihand"],
   ["mindmap", "Mindmaps"],
-  ["report", "Berichtsheft"],
 ];
 const SORTS: [Sort, string][] = [
   ["updated", "Zuletzt geändert"],
@@ -249,7 +248,7 @@ export function Library() {
   const dismissInstall = useUi((s) => s.dismissInstall);
   const pwa = usePwa();
   const { active } = useWorkspaces();
-  const all = usePages() ?? [];
+  const all = (usePages() ?? []).filter((p) => !isOwnArea(p));
   const folders = useFolders() ?? [];
   const [kind, setKind] = usePref<KindFilter>("nodra-lib-kind", "all");
   const [sort, setSort] = usePref<Sort>("nodra-lib-sort", "updated");
@@ -267,7 +266,8 @@ export function Library() {
   const path: Folder[] = [];
   for (let f = cur; f && path.length < 20; f = parentOf(f) ? folders.find((x) => x.id === parentOf(f!)) ?? null : null) path.unshift(f);
 
-  const byKind = (p: Page) => kind === "all" || p.kind === kind;
+  // alter Filter „Berichtsheft“ gibt es hier nicht mehr
+  const byKind = (p: Page) => (kind as string) === "all" || (kind as string) === "report" || p.kind === kind;
   const tl = tag?.toLowerCase();
   const pages = sortPages(
     all.filter((p) => byKind(p) && (tl ? pageTags(p).some((t) => t.toLowerCase() === tl) : folderOf(p) === fid)),

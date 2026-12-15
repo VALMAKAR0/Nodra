@@ -109,6 +109,7 @@ export const roadmap: RoadmapStep[] = [
       i("Zeichner und Schreiben überarbeitet (erledigt, 1.0.8)", "Linie einzeln, Parallele unter Zeichnen, Lasso wie Freihand, Eigenschaften mit Vorschau; Tab nur für die Cursorzeile, Strg+B nur fett."),
       i("Zeichner: Mitten, Teilen, Mehrfach (erledigt, 1.0.9)", "Mittelpunkte sichtbar, Rechteck von der Mitte, Linien in n Stücke teilen, Mehrfachauswahl-Schalter, Fanghinweise nicht unter dem Finger."),
       i("Zeichner: Lupe mit Fangpunkten (erledigt, 1.0.10)", "Enden, Mitten und Kreismitten in der Lupe, Zahlenanzeige mit fester Breite."),
+      i("Notizen und Berichtsheft getrennt (erledigt, 1.0.11)", "Beides nur auf der Seite Notizen, nicht unter den normalen Seiten in Seitenleiste und Bibliothek."),
     ],
   },
   {

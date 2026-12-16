@@ -1,9 +1,18 @@
 {
-  "version": "1.0.22",
-  "build": 73,
+  "version": "1.0.23",
+  "build": 74,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.22/nodra-1.0.22.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.23/nodra-1.0.23.apk",
   "history": [
+    {
+      "version": "1.0.23",
+      "date": "2026-12-14",
+      "notes": [
+        "Markiermenü öffnet erst, wenn du loslässt bzw. kurz ruhig bist – nicht mehr mitten im Ziehen der Griffe (Android-App meldet das Loslassen direkt)",
+        "Nur der markierte Teil einer Überschrift wird zu Text oder anderer Ebene – der Rest bleibt Überschrift",
+        "Markiermenü ausgebaut (über „Mehr“): Code, Aufzählung, Nummerierung, Aufgabe, Zitat, Hinweiskasten, Schriftfarbe, Markerfarbe, Als Formel, Format löschen, In Seite suchen"
+      ]
+    },
     {
       "version": "1.0.22",
       "date": "2026-12-14",
@@ -136,18 +145,6 @@
         "Zeichnen: Rechteck von der Mitte aus ziehen – Knopf „Von Mitte“ bei Zeichnen: erster Punkt ist die Mitte, zweiter eine Ecke (auch mit getippten Maßen).",
         "Zeichnen: Linien in gleich lange Stücke teilen – Linie wählen, im Eigenschaften-Feld die Anzahl eintragen, „Teilen“. Auch mehrere gewählte Linien auf einmal; die Stücke bleiben getrennte Linien.",
         "Zeichnen: Schalter „Mehrfach“ bei Auswahl – Antippen fügt Objekte zur Auswahl hinzu oder nimmt sie wieder weg, ohne Umschalttaste."
-      ]
-    },
-    {
-      "version": "1.0.8",
-      "date": "2026-12-14",
-      "notes": [
-        "Schreiben: Tab und Umschalt+Tab wirken nur auf die Zeile mit dem Cursor – auch wenn sie per Umschalt+Enter im selben Absatz oder Listenpunkt steht (sie wird dafür ein eigener Absatz/Punkt).",
-        "Schreiben: Strg+B macht nur noch fett und schaltet die Seitenleiste nicht mehr um.",
-        "Zeichnen: Die Linie zieht jetzt je zwei Punkte eine einzelne Linie, danach neuer Startpunkt – nicht mehr verbunden weiter.",
-        "Zeichnen: „Parallele“ steht jetzt in der Gruppe Zeichnen.",
-        "Zeichnen: Das Lasso läuft wie ein Freihandstift: fließender Strich mit allen Zwischenpunkten, die Fläche wird beim Loslassen ausgewählt.",
-        "Zeichnen: Eigenschaften-Feld rechts überarbeitet – breiter, übersichtliche Zahlenfelder, Kopfzeile mit Breite/Höhe der Auswahl, feste Aktionsleiste unten. Beim Tippen einer Länge, eines Winkels oder Maßes zeigt das Blatt sofort die Vorschau (grün gestrichelt) und den Unterschied (+/−), das Wandernde bleibt orange."
       ]
     }
   ]

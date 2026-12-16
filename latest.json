@@ -1,9 +1,20 @@
 {
-  "version": "1.0.21",
-  "build": 72,
+  "version": "1.0.22",
+  "build": 73,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.21/nodra-1.0.21.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.22/nodra-1.0.22.apk",
   "history": [
+    {
+      "version": "1.0.22",
+      "date": "2026-12-14",
+      "notes": [
+        "Markieren: Das Menü öffnet sich jetzt zuverlässig, auch nach Halten zum Markieren, nach dem Ziehen der Griffe und beim Halten auf einer leeren Stelle (Einfügen, Alles auswählen). Es ist neu gestaltet: Formatieren oben, darunter Text / H1 / H2 / H3, um den markierten Text in eine Überschrift oder zurück in normalen Text zu wandeln, unten Kopieren, Schneiden, Einfügen, Alles, KI.",
+        "Markieren: Die eigene Lupe ist wieder entfernt, damit nicht zwei Lupen zugleich erscheinen. Das Menü verschwindet beim Ziehen der Griffe und kommt danach zurück.",
+        "Tabellen: Die Einstellung für Kopfzeile und Inhalt gilt jetzt auch für vorhandene Tabellen, in denen Zellen früher einzeln ausgerichtet wurden.",
+        "Tabellen: Aufzählungspunkte stehen in zentrierten und rechtsbündigen Zellen direkt vor dem Text, rund wie links.",
+        "Überschriften: Enter hinter einer Überschrift wechselt auch mit Bildschirmtastaturen zu normalem Text."
+      ]
+    },
     {
       "version": "1.0.21",
       "date": "2026-12-14",
@@ -137,15 +148,6 @@
         "Zeichnen: „Parallele“ steht jetzt in der Gruppe Zeichnen.",
         "Zeichnen: Das Lasso läuft wie ein Freihandstift: fließender Strich mit allen Zwischenpunkten, die Fläche wird beim Loslassen ausgewählt.",
         "Zeichnen: Eigenschaften-Feld rechts überarbeitet – breiter, übersichtliche Zahlenfelder, Kopfzeile mit Breite/Höhe der Auswahl, feste Aktionsleiste unten. Beim Tippen einer Länge, eines Winkels oder Maßes zeigt das Blatt sofort die Vorschau (grün gestrichelt) und den Unterschied (+/−), das Wandernde bleibt orange."
-      ]
-    },
-    {
-      "version": "1.0.7",
-      "date": "2026-12-14",
-      "notes": [
-        "Zeichnen: Verschieben vieler Objekte (ganze Möbel) hängt nicht mehr – beim Ziehen wird pro Bild nur einmal gerechnet, die Flächenberechnung hat eine Zeitgrenze und findet Teile schneller.",
-        "Zeichnen: Es entstehen keine winzigen Linienstücke („Punkte“ an Endpunkten) mehr, wenn ein Linienende fast, aber nicht ganz auf einer anderen Linie liegt. Vorhandene Punkte verschwinden beim nächsten Bearbeiten.",
-        "Schwächere Geräte: weniger Rechenarbeit beim Greifen und Ziehen, Aufräumen der Linien bricht nach 0,3 Sekunden ab statt zu blockieren."
       ]
     }
   ]

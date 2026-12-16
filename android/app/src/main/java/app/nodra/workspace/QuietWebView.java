@@ -27,7 +27,12 @@ public class QuietWebView extends CapacitorWebView {
         return super.startActionMode(callback, type);
     }
 
-    private static class Quiet extends ActionMode.Callback2 {
+    /** Meldet der Seite, dass das System seine Auswahlleiste neu aufbaut: nach Halten zum Markieren und nach dem Loslassen eines Griffs. */
+    private void signalSelection() {
+        post(() -> evaluateJavascript("window.dispatchEvent(new Event('nodraSelect'))", null));
+    }
+
+    private class Quiet extends ActionMode.Callback2 {
 
         private final ActionMode.Callback inner;
 
@@ -39,6 +44,7 @@ public class QuietWebView extends CapacitorWebView {
         public boolean onCreateActionMode(ActionMode mode, Menu menu) {
             boolean ok = inner.onCreateActionMode(mode, menu);
             menu.clear();
+            signalSelection();
             return ok;
         }
 
@@ -46,6 +52,7 @@ public class QuietWebView extends CapacitorWebView {
         public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
             boolean ok = inner.onPrepareActionMode(mode, menu);
             menu.clear();
+            signalSelection();
             return ok;
         }
 

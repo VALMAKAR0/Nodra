@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.23",
+    "date": "2026-12-14",
+    "notes": [
+      "Markiermenü öffnet erst, wenn du loslässt bzw. kurz ruhig bist – nicht mehr mitten im Ziehen der Griffe (Android-App meldet das Loslassen direkt)",
+      "Nur der markierte Teil einer Überschrift wird zu Text oder anderer Ebene – der Rest bleibt Überschrift",
+      "Markiermenü ausgebaut (über „Mehr“): Code, Aufzählung, Nummerierung, Aufgabe, Zitat, Hinweiskasten, Schriftfarbe, Markerfarbe, Als Formel, Format löschen, In Seite suchen"
+    ]
+  },
+  {
     "version": "1.0.22",
     "date": "2026-12-14",
     "notes": [

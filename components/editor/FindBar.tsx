@@ -16,7 +16,9 @@ export function FindBar() {
   const inp = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const on = () => {
+    const on = (e?: Event) => {
+      const q0 = (e as CustomEvent<{ q?: string }> | undefined)?.detail?.q;
+      if (q0) setQ(q0);
       setOpen(true);
       setTimeout(() => {
         inp.current?.focus();

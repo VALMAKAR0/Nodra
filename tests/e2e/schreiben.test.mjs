@@ -255,4 +255,31 @@ export const tests = {
     await page.waitForTimeout(250);
     assert.equal(await page.getByTestId("tags-row").getByText("#alp").count() >= 1, true);
   },
+  "Markiermenü am Tablet: öffnet erst in Ruhe, macht nur den markierten Teil einer Überschrift zu Text": async (page, base) => {
+    const ctx = await page.context().browser().newContext({ viewport: { width: 1000, height: 760 }, hasTouch: true, isMobile: true });
+    const q = await ctx.newPage();
+    try {
+      await open(q, base);
+      const h2 = q.locator(".ProseMirror h2").first();
+      await h2.click();
+      await q.keyboard.press("Home");
+      for (let i = 0; i < 3; i++) await q.keyboard.press("Shift+ArrowRight");
+      await q.waitForTimeout(400);
+      assert.equal(await q.getByTestId("sel-menu").count(), 0, "noch nicht offen, solange sich die Markierung gerade bewegt hat");
+      await q.getByTestId("sel-menu").waitFor({ timeout: 4000 });
+      await q.locator("[data-sel=p]").click();
+      await q.waitForTimeout(250);
+      const first = await q.locator(".ProseMirror h2").first().innerText();
+      assert.doesNotMatch(first, /^Sch/, "der Rest bleibt Überschrift: " + first);
+      assert.equal(await q.locator(".ProseMirror p", { hasText: /^Sch$/ }).count(), 1, "markierter Teil ist Text");
+      // erweitertes Menü: Farbe und Liste
+      await q.locator("[data-sel=more]").click();
+      await q.locator('[data-sel="color-#2563eb"]').click();
+      await q.locator("[data-sel=ul]").click();
+      await q.waitForTimeout(200);
+      assert.equal(await q.locator(".ProseMirror ul li", { hasText: /^Sch$/ }).count(), 1, "Liste um die Markierung");
+    } finally {
+      await ctx.close();
+    }
+  },
 };

@@ -491,6 +491,40 @@ export function isolateLine(ed: Editor, depth = 1): boolean {
   return true;
 }
 
+/**
+ * Markierten Text zu Text oder Überschrift machen. Ist nur ein Teil einer Zeile markiert, wird nur dieser Teil
+ * ein eigener Block; der Rest davor und dahinter behält seine Art (z. B. Überschrift).
+ */
+export function setSelectionLevel(ed: Editor, level: 0 | 1 | 2 | 3): void {
+  let { state } = ed;
+  if (state.selection.empty || state.selection.$from.parent !== state.selection.$to.parent || !state.selection.$from.parent.isTextblock) return setHeadingLine(ed, level);
+  isolateLine(ed);
+  state = ed.state;
+  const { from, to, $from } = state.selection;
+  const par = $from.parent;
+  const want = level === 0 ? state.schema.nodes.paragraph : state.schema.nodes.heading;
+  const attrs = level === 0 ? null : { level };
+  if (!want) return;
+  const already = par.type === want && (level === 0 || par.attrs.level === level);
+  if (already) return;
+  // Leerzeichen am Rand der Markierung gehören nicht zum neuen Block
+  const text = state.doc.textBetween(from, to, "\n");
+  const lead = text.length - text.trimStart().length;
+  const trail = text.length - text.trimEnd().length;
+  const a = from + lead;
+  const b = to - trail;
+  if (b <= a) return setHeadingLine(ed, level);
+  const tr = state.tr;
+  if (b < $from.end()) tr.split(b);
+  if (a > $from.start()) tr.split(a);
+  const na = tr.mapping.map(a, 1);
+  const nb = tr.mapping.map(b, -1);
+  tr.setBlockType(na, nb, want, attrs);
+  tr.setSelection(TextSelection.create(tr.doc, na, nb));
+  ed.view.dispatch(tr);
+  ed.commands.focus(null, { scrollIntoView: false });
+}
+
 export function setHeadingLine(ed: Editor, level: 0 | 1 | 2 | 3) {
   isolateLine(ed);
   const c = ed.chain().focus(null, { scrollIntoView: false });

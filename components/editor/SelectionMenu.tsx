@@ -1,186 +1,158 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { TextSelection } from "@tiptap/pm/state";
 import { createPortal } from "react-dom";
-import { Bold, ClipboardPaste, Copy, Heading2, Highlighter, Italic, Link as LinkIcon, Scissors, Sparkles, Strikethrough, Underline, type LucideIcon } from "lucide-react";
+import { Bold, ClipboardPaste, Copy, Highlighter, Italic, Link as LinkIcon, MousePointerClick, Scissors, Sparkles, Strikethrough, Underline, type LucideIcon } from "lucide-react";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 import { setHeadingLine } from "@/components/editor/textExtras";
 
-const LOUPE_W = 236;
-const LOUPE_H = 62;
+type Anchor = { x: number; top: number; bottom: number; caret: boolean };
 
-type Item = { id: string; icon: LucideIcon; label: string; act: () => void; on?: boolean };
-
-/** Senkrechtes Menü zum markierten Text: am Tablet nach dem Markieren, mit Maus per Rechtsklick */
+/** Menü zum markierten Text (Antippen und Halten, Markierung mit den Griffen) und zur Schreibmarke (Halten auf leerer Stelle) */
 export function SelectionMenu() {
   const editor = useEditorStore((s) => s.editor);
   const setDialog = useUi((s) => s.setDialog);
   const setPanel = useUi((s) => s.setPanel);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
-  // Lupe beim Ziehen der Markierungsgriffe: zeigt die Zeile vergrößert über dem Finger
-  const [loupe, setLoupe] = useState<{ x: number; y: number; n: number } | null>(null);
-  const loupeIn = useRef<HTMLDivElement>(null);
-  const loupeSrc = useRef<{ clone: HTMLElement; tx: number; ty: number } | null>(null);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     if (!editor) return;
-    const coarse = window.matchMedia?.("(pointer: coarse)").matches;
-    let t: ReturnType<typeof setTimeout> | null = null;
-    let down = false;
+    const coarse = !!window.matchMedia?.("(pointer: coarse)").matches;
     const dom = editor.view.dom as HTMLElement;
-    let lastTouch = 0;
-    let prev = { from: editor.state.selection.from, to: editor.state.selection.to, empty: editor.state.selection.empty };
-    let ticks = 0;
-    /** Zeile um die gezogene Stelle als vergrößerten Ausschnitt vorbereiten */
-    const aim = (at: number) => {
-      const c = editor.view.coordsAtPos(at);
-      let node: Node | null = null;
-      try {
-        node = editor.view.domAtPos(at).node;
-      } catch {
-        node = null;
-      }
-      const el = node ? (node.nodeType === 3 ? node.parentElement : (node as HTMLElement)) : null;
-      const blk = el?.closest("p,h1,h2,h3,li,td,th,blockquote,pre") as HTMLElement | null;
-      if (!blk) return setLoupe(null);
-      const r = blk.getBoundingClientRect();
-      const cs = getComputedStyle(blk);
-      const clone = blk.cloneNode(true) as HTMLElement;
-      clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
-      clone.querySelectorAll(".nodra-fold-btn,.ProseMirror-trailingBreak").forEach((n) => n.remove());
-      Object.assign(clone.style, {
-        position: "absolute", left: "0", top: "0", margin: "0", padding: "0", display: "block", border: "0", background: "none", boxShadow: "none",
-        width: r.width + "px", fontFamily: cs.fontFamily, fontSize: cs.fontSize, fontWeight: cs.fontWeight, lineHeight: cs.lineHeight,
-        letterSpacing: cs.letterSpacing, color: cs.color, textAlign: cs.textAlign, whiteSpace: cs.whiteSpace, wordBreak: cs.wordBreak, overflowWrap: cs.overflowWrap,
-      });
-      const S = 1.55;
-      loupeSrc.current = { clone, tx: LOUPE_W / 2 - (c.left - r.left) * S, ty: LOUPE_H / 2 - ((c.top + c.bottom) / 2 - r.top) * S };
-      setLoupe((o) => ({ x: c.left, y: c.top, n: (o?.n ?? 0) + 1 }));
-    };
+    let t: ReturnType<typeof setTimeout> | null = null;
+    let hold: ReturnType<typeof setTimeout> | null = null;
+    let holdAt: { x: number; y: number } | null = null;
+    // Nach langem Drücken darf auch an einer leeren Stelle ein Menü (Einfügen, Alles auswählen) erscheinen
+    let longUntil = 0;
+    let prev = { from: editor.state.selection.from, to: editor.state.selection.to };
+
     const show = () => {
-      setLoupe(null);
+      if (!editor.isFocused || useUi.getState().mode !== "schreiben") return setAnchor(null);
       const s = editor.state.selection;
-      // nur echte Textauswahl nach eigener Berührung, keine Blöcke und nichts, was Nodra selbst markiert
-      if (s.empty || !(s instanceof TextSelection) || !editor.state.doc.textBetween(s.from, s.to, " ").trim()) return setPos(null);
-      if (!editor.isFocused || Date.now() - lastTouch > 2500 || useUi.getState().mode !== "schreiben") return setPos(null);
-      const end = editor.view.coordsAtPos(s.to);
-      setPos({ x: end.right, y: end.bottom });
+      if (s instanceof TextSelection && !s.empty && editor.state.doc.textBetween(s.from, s.to, " ").trim()) {
+        const a = editor.view.coordsAtPos(s.from);
+        const b = editor.view.coordsAtPos(s.to);
+        setAnchor({ x: (Math.min(a.left, b.left) + Math.max(a.right, b.right)) / 2, top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom), caret: false });
+      } else if (s.empty && coarse && Date.now() < longUntil) {
+        const c = editor.view.coordsAtPos(s.from);
+        setAnchor({ x: c.left, top: c.top, bottom: c.bottom, caret: true });
+      } else setAnchor(null);
     };
-    const onSel = () => {
-      if (!coarse) return;
+    const settle = (ms: number) => {
       if (t) clearTimeout(t);
-      const sel = editor.state.selection;
-      const was = prev;
-      prev = { from: sel.from, to: sel.to, empty: sel.empty };
-      if (sel.empty) {
-        ticks = 0;
-        setLoupe(null);
-        return setPos(null);
+      t = setTimeout(show, ms);
+    };
+
+    // Die Markierung ändert sich (Wort halten, Griff ziehen, Tastatur): Menü weg, erst wenn Ruhe ist wieder zeigen
+    const onSel = () => {
+      const s = editor.state.selection;
+      const moved = s.from !== prev.from || s.to !== prev.to;
+      prev = { from: s.from, to: s.to };
+      if (!coarse) return;
+      if (moved) setAnchor(null);
+      if (t) clearTimeout(t);
+      if (!s.empty) settle(450);
+    };
+
+    // Halten mit Finger oder Stift. Android bricht die Berührung beim Markieren oft mit pointercancel ab, deshalb nichts von pointerup abhängig machen.
+    const pd = (e: PointerEvent) => {
+      setAnchor(null);
+      if (e.pointerType === "mouse") return;
+      holdAt = { x: e.clientX, y: e.clientY };
+      if (hold) clearTimeout(hold);
+      hold = setTimeout(() => {
+        longUntil = Date.now() + 1500;
+        settle(700);
+      }, 450);
+    };
+    const pm = (e: PointerEvent) => {
+      if (holdAt && Math.hypot(e.clientX - holdAt.x, e.clientY - holdAt.y) > 10 && hold) {
+        clearTimeout(hold);
+        hold = null;
       }
-      // Markierung wird mit einem der beiden Griffe verändert: Menü weg, Lupe an der bewegten Seite zeigen
-      if (!was.empty && sel instanceof TextSelection && (was.from !== sel.from || was.to !== sel.to)) {
-        ticks++;
-        lastTouch = Date.now();
-        setPos(null);
-        aim(was.from !== sel.from ? sel.from : sel.to);
-      } else ticks = 0;
-      if (!down) t = setTimeout(show, ticks ? 450 : 350);
     };
-    const pd = () => {
-      down = true;
-      lastTouch = Date.now();
-      setPos(null);
-    };
-    const pu = () => {
-      if (!down) return;
-      down = false;
-      lastTouch = Date.now();
-      if (coarse) onSel();
+    const pend = () => {
+      if (hold) clearTimeout(hold);
+      hold = null;
     };
     const ctx = (e: MouseEvent) => {
       const sel = editor.state.selection;
-      if (coarse || sel.empty || !(sel instanceof TextSelection)) return;
+      if (coarse) {
+        // langes Drücken meldet auf Android auch contextmenu
+        longUntil = Date.now() + 1500;
+        settle(600);
+        return;
+      }
+      if (sel.empty || !(sel instanceof TextSelection)) return;
       e.preventDefault();
-      setPos({ x: e.clientX, y: e.clientY });
+      setAnchor({ x: e.clientX, top: e.clientY, bottom: e.clientY, caret: false });
     };
-    const key = () => setPos(null);
+    const key = () => setAnchor(null);
+    const onBlur = () => setTimeout(() => !box.current?.contains(document.activeElement) && !box.current?.matches(":hover") && setAnchor(null), 200);
+
     editor.on("selectionUpdate", onSel);
-    editor.on("blur", () => setTimeout(() => !box.current?.matches(":hover") && !box.current?.contains(document.activeElement) && setPos(null), 150));
+    editor.on("blur", onBlur);
     dom.addEventListener("pointerdown", pd);
-    window.addEventListener("pointerup", pu);
+    dom.addEventListener("pointermove", pm);
+    window.addEventListener("pointerup", pend);
+    window.addEventListener("pointercancel", pend);
     dom.addEventListener("contextmenu", ctx);
     dom.addEventListener("keydown", key);
     return () => {
       if (t) clearTimeout(t);
-      setLoupe(null);
+      if (hold) clearTimeout(hold);
       editor.off("selectionUpdate", onSel);
+      editor.off("blur", onBlur);
       dom.removeEventListener("pointerdown", pd);
-      window.removeEventListener("pointerup", pu);
+      dom.removeEventListener("pointermove", pm);
+      window.removeEventListener("pointerup", pend);
+      window.removeEventListener("pointercancel", pend);
       dom.removeEventListener("contextmenu", ctx);
       dom.removeEventListener("keydown", key);
     };
   }, [editor]);
 
+  // Platz: bevorzugt über der Markierung, damit die Griffe darunter frei bleiben
   useLayoutEffect(() => {
-    const src = loupeSrc.current;
-    const host = loupeIn.current;
-    if (!loupe || !src || !host) return;
-    host.replaceChildren(src.clone);
-    host.style.transform = `translate(${src.tx}px, ${src.ty}px) scale(1.55)`;
-  }, [loupe]);
-
-  useLayoutEffect(() => {
-    if (!pos || !box.current) return setPlace(null);
+    if (!anchor || !box.current) return setPlace(null);
     const r = box.current.getBoundingClientRect();
-    const left = Math.min(window.innerWidth - r.width - 8, pos.x + 8);
-    const top = Math.max(8, Math.min(window.innerHeight - r.height - 8, pos.y + 6));
-    setPlace({ left, top });
-  }, [pos]);
+    const left = Math.max(8, Math.min(window.innerWidth - r.width - 8, anchor.x - r.width / 2));
+    const above = anchor.top - r.height - 12;
+    const top = above >= 8 ? above : Math.min(window.innerHeight - r.height - 8, anchor.bottom + 34);
+    setPlace({ left, top: Math.max(8, top) });
+  }, [anchor]);
+
+  // Fett, Überschrift usw. zeigen ihren Zustand, solange das Menü offen bleibt
+  useEffect(() => {
+    if (!anchor || !editor) return;
+    editor.on("transaction", redraw);
+    return () => void editor.off("transaction", redraw);
+  }, [anchor, editor]);
 
   useEffect(() => {
-    if (!pos) return;
+    if (!anchor) return;
     const away = (e: PointerEvent) => {
       if (box.current?.contains(e.target as Node)) return;
-      setPos(null);
+      setAnchor(null);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setPos(null);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAnchor(null);
+    const gone = () => setAnchor(null);
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", esc);
-    window.addEventListener("scroll", () => setPos(null), { capture: true, once: true });
+    window.addEventListener("scroll", gone, { capture: true, once: true });
     return () => {
       window.removeEventListener("pointerdown", away, true);
       window.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", gone, true);
     };
-  }, [pos]);
+  }, [anchor]);
 
-  const loupeEl =
-    loupe && typeof document !== "undefined"
-      ? createPortal(
-          <div
-            aria-hidden
-            data-testid="sel-loupe"
-            className="nodra-loupe pointer-events-none fixed z-[90] overflow-hidden rounded-2xl border border-white/20 shadow-[0_10px_34px_rgba(0,0,0,0.45)] backdrop-blur-xl"
-            style={{
-              width: LOUPE_W,
-              height: LOUPE_H,
-              left: Math.max(8, Math.min(window.innerWidth - LOUPE_W - 8, loupe.x - LOUPE_W / 2)),
-              top: Math.max(8, loupe.y - LOUPE_H - 26),
-              background: "color-mix(in srgb, var(--surface) 78%, transparent)",
-            }}
-          >
-            <div ref={loupeIn} className="absolute left-0 top-0 origin-top-left" />
-            <div className="absolute inset-y-2 left-1/2 w-[2px] -translate-x-1/2 rounded-full bg-accent" />
-            <div className="absolute inset-0 rounded-2xl" style={{ background: "linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0) 45%)" }} />
-          </div>,
-          document.body,
-        )
-      : null;
-
-  if (!pos || !editor) return loupeEl;
+  if (!anchor || !editor) return null;
   const run = () => editor.chain().focus(null, { scrollIntoView: false });
   const text = () => {
     const { from, to } = editor.state.selection;
@@ -188,67 +160,116 @@ export function SelectionMenu() {
   };
   const done = (f: () => void) => () => {
     f();
-    setPos(null);
+    setAnchor(null);
   };
-  const items: Item[] = [
+  const keep = (f: () => void) => () => f();
+  const level = editor.isActive("heading", { level: 1 }) ? 1 : editor.isActive("heading", { level: 2 }) ? 2 : editor.isActive("heading", { level: 3 }) ? 3 : 0;
+
+  const fmt: { id: string; icon: LucideIcon; label: string; act: () => void; on: boolean }[] = [
     { id: "bold", icon: Bold, label: "Fett", on: editor.isActive("bold"), act: () => run().toggleBold().run() },
     { id: "italic", icon: Italic, label: "Kursiv", on: editor.isActive("italic"), act: () => run().toggleItalic().run() },
     { id: "underline", icon: Underline, label: "Unterstrichen", on: editor.isActive("underline"), act: () => run().toggleUnderline().run() },
     { id: "strike", icon: Strikethrough, label: "Durchgestrichen", on: editor.isActive("strike"), act: () => run().toggleStrike().run() },
     { id: "mark", icon: Highlighter, label: "Markieren", on: editor.isActive("highlight"), act: () => run().toggleHighlight({ color: "#fde68a" }).run() },
-    { id: "h", icon: Heading2, label: "Als Überschrift", act: () => setHeadingLine(editor, 2) },
-    { id: "link", icon: LinkIcon, label: "Link", act: () => setDialog("link") },
-    { id: "copy", icon: Copy, label: "Kopieren", act: () => void navigator.clipboard?.writeText(text()) },
-    {
-      id: "cut",
-      icon: Scissors,
-      label: "Ausschneiden",
-      act: () => {
-        void navigator.clipboard?.writeText(text());
-        run().deleteSelection().run();
-      },
-    },
-    {
-      id: "paste",
-      icon: ClipboardPaste,
-      label: "Einfügen",
-      act: () =>
-        void navigator.clipboard
-          ?.readText()
-          .then((t) => t && run().insertContent(t).run())
-          .catch(() => {}),
-    },
-    { id: "ai", icon: Sparkles, label: "KI fragen", act: () => setPanel("ai") },
+    { id: "link", icon: LinkIcon, label: "Link", on: editor.isActive("link"), act: () => setDialog("link") },
   ];
-  return (
-    <>
-      {loupeEl}
-      {createPortal(
+  const styles: { id: string; label: string; lv: 0 | 1 | 2 | 3 }[] = [
+    { id: "p", label: "Text", lv: 0 },
+    { id: "h1", label: "Überschrift 1", lv: 1 },
+    { id: "h2", label: "Überschrift 2", lv: 2 },
+    { id: "h3", label: "Überschrift 3", lv: 3 },
+  ];
+  const paste = () =>
+    void navigator.clipboard
+      ?.readText()
+      .then((t) => t && run().insertContent(t).run())
+      .catch(() => {});
+  const acts: { id: string; icon: LucideIcon; label: string; act: () => void; keepOpen?: boolean }[] = anchor.caret
+    ? [
+        { id: "paste", icon: ClipboardPaste, label: "Einfügen", act: paste },
+        { id: "all", icon: MousePointerClick, label: "Alles auswählen", act: () => run().selectAll().run() },
+      ]
+    : [
+        { id: "copy", icon: Copy, label: "Kopieren", act: () => void navigator.clipboard?.writeText(text()) },
+        {
+          id: "cut",
+          icon: Scissors,
+          label: "Schneiden",
+          act: () => {
+            void navigator.clipboard?.writeText(text());
+            run().deleteSelection().run();
+          },
+        },
+        { id: "paste", icon: ClipboardPaste, label: "Einfügen", act: paste },
+        { id: "all", icon: MousePointerClick, label: "Alles", act: () => run().selectAll().run() },
+        { id: "ai", icon: Sparkles, label: "KI fragen", act: () => setPanel("ai") },
+      ];
+
+  const btn = "inline-flex h-10 min-w-10 flex-1 items-center justify-center rounded-xl transition-colors active:scale-95 [@media(pointer:coarse)]:h-11 ";
+  return createPortal(
     <div
       ref={box}
       role="menu"
-      aria-label="Markierter Text"
+      aria-label={anchor.caret ? "Schreibmarke" : "Markierter Text"}
       data-testid="sel-menu"
       style={{ left: place?.left ?? -9999, top: place?.top ?? -9999 }}
-      className="pop fixed z-[110] flex w-48 flex-col rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow)]"
+      className="pop fixed z-[110] w-[min(20.5rem,calc(100vw-1rem))] rounded-2xl border border-line bg-surface/92 p-1.5 shadow-[var(--shadow)] backdrop-blur-xl"
       onMouseDown={(e) => e.preventDefault()}
     >
-      {items.map((it, i) => (
-        <button
-          key={it.id}
-          type="button"
-          role="menuitem"
-          data-sel={it.id}
-          onClick={done(it.act)}
-          className={"flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm [@media(pointer:coarse)]:py-2.5 " + (it.on ? "text-accent" : "text-text") + " hover:bg-surface2 " + (i === 5 || i === 7 || i === 10 ? "mt-0.5 border-t border-line pt-2" : "")}
-        >
-          <it.icon size={15} className={it.on ? "text-accent" : "text-muted"} />
-          {it.label}
-        </button>
-      ))}
+      {!anchor.caret && (
+        <>
+          <div className="flex gap-0.5">
+            {fmt.map((it) => (
+              <button
+                key={it.id}
+                type="button"
+                role="menuitem"
+                aria-label={it.label}
+                aria-pressed={it.on}
+                title={it.label}
+                data-sel={it.id}
+                onClick={it.id === "link" ? done(it.act) : keep(it.act)}
+                className={btn + (it.on ? "bg-accent-soft text-accent" : "text-text hover:bg-surface2")}
+              >
+                <it.icon size={17} />
+              </button>
+            ))}
+          </div>
+          <div className="mt-1 flex gap-0.5 rounded-xl bg-surface2/70 p-0.5" role="group" aria-label="Absatzformat">
+            {styles.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={level === s.lv}
+                title={s.label}
+                data-sel={s.id}
+                onClick={keep(() => setHeadingLine(editor, s.lv))}
+                className={"h-9 flex-1 rounded-lg text-[13px] font-medium transition-colors [@media(pointer:coarse)]:h-10 " + (level === s.lv ? "bg-surface text-accent shadow-sm" : "text-muted hover:text-text")}
+              >
+                {s.lv === 0 ? "Text" : "H" + s.lv}
+              </button>
+            ))}
+          </div>
+          <div className="my-1 h-px bg-line/70" />
+        </>
+      )}
+      <div className="flex gap-0.5">
+        {acts.map((it) => (
+          <button
+            key={it.id}
+            type="button"
+            role="menuitem"
+            data-sel={it.id}
+            onClick={done(it.act)}
+            className="flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-text transition-colors hover:bg-surface2 active:scale-95 [@media(pointer:coarse)]:h-14"
+          >
+            <it.icon size={16} className="text-muted" />
+            <span className="max-w-full truncate text-[10.5px] leading-none text-muted">{it.label}</span>
+          </button>
+        ))}
+      </div>
     </div>,
     document.body,
-  )}
-    </>
   );
 }

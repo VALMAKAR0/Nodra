@@ -207,11 +207,13 @@ h3,
 .nodra-prose .tableWrapper[data-hrow="1"][data-ha="left"] tr:first-child > *:not([data-align]):not(.is-num) { text-align: left; }
 .nodra-prose .tableWrapper[data-hrow="1"][data-ha="center"] tr:first-child > *:not([data-align]):not(.is-num) { text-align: center; }
 .nodra-prose .tableWrapper[data-hrow="1"][data-ha="right"] tr:first-child > *:not([data-align]):not(.is-num) { text-align: right; }
-/* Aufzählungspunkt in zentrierten Zellen direkt vor dem Text, nicht am Zellenrand */
+/* Aufzählungspunkt in zentrierten und rechtsbündigen Zellen direkt vor dem Text (rund wie die Punkte links), nicht am Zellenrand */
 .nodra-prose :is(td, th)[data-align="center"] ul:not([data-type]),
-.nodra-prose .tableWrapper[data-ba="center"] :is(td, th):not([data-align]) ul:not([data-type]) { list-style: none; padding-left: 0; }
+.nodra-prose :is(td, th)[data-align="right"] ul:not([data-type]),
+.nodra-prose .tableWrapper:is([data-ba="center"], [data-ba="right"]) :is(td, th):not([data-align]) ul:not([data-type]) { list-style: none; padding-left: 0; }
 .nodra-prose :is(td, th)[data-align="center"] ul:not([data-type]) > li > p:first-child::before,
-.nodra-prose .tableWrapper[data-ba="center"] :is(td, th):not([data-align]) ul:not([data-type]) > li > p:first-child::before { content: "•"; margin-right: 0.55em; color: var(--muted); }
+.nodra-prose :is(td, th)[data-align="right"] ul:not([data-type]) > li > p:first-child::before,
+.nodra-prose .tableWrapper:is([data-ba="center"], [data-ba="right"]) :is(td, th):not([data-align]) ul:not([data-type]) > li > p:first-child::before { content: ""; display: inline-block; width: 0.34em; height: 0.34em; margin-right: 0.6em; border-radius: 50%; background: var(--muted); vertical-align: 0.18em; }
 
 .nodra-prose .tableWrapper[data-zebra="1"] tbody tr:nth-child(even) > td,
 .nodra-prose .tableWrapper[data-zebra="1"] tr:nth-child(even) > td { background: color-mix(in srgb, var(--surface-2) 55%, var(--page)); }
@@ -708,8 +710,3 @@ main [aria-busy="true"] { background: linear-gradient(100deg, transparent 30%, c
 .nodra-arrow-lr { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12h17M8 7 3.5 12 8 17M16 7l4.5 5-4.5 5'/%3E%3C/svg%3E"); }
 .nodra-arrow-dr { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 9h10M4.5 15h10M13 6.2l5.8 5.8-5.8 5.8'/%3E%3C/svg%3E"); }
 .nodra-arrow-cr { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 4.5v5.5a4 4 0 0 0 4 4h9.5M14 8.8l5 5.2-5 5.2'/%3E%3C/svg%3E"); }
-
-/* Lupe beim Ziehen der Markierungsgriffe */
-@keyframes nodra-loupe { from { opacity: 0; transform: translateY(6px) scale(0.94); } to { opacity: 1; transform: none; } }
-.nodra-loupe { animation: nodra-loupe 0.14s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .nodra-loupe { animation: none; } }

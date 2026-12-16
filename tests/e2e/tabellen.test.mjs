@@ -107,4 +107,25 @@ export const tests = {
     const aligned = await pm.locator("tr").last().locator("td, th").nth(2).getAttribute("data-align");
     assert.equal(aligned, "center", "neue Zeile ist wie die Spalte zentriert");
   },
+  "Tabelle: Kopf- und Inhaltsausrichtung gilt auch für Zellen, die schon einzeln ausgerichtet waren": async (page, base) => {
+    await neueSeite(page, base);
+    await page.keyboard.type("/tabelle");
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    const pm = page.locator(".ProseMirror").first();
+    // alte Art: Spalte 2 per Hand zentrieren
+    await zelle(page, 4).click();
+    await page.getByRole("button", { name: "Zentriert", exact: true }).click();
+    await page.waitForTimeout(150);
+    assert.equal(await pm.locator("td[data-align=center]").count() > 0, true);
+    await page.getByRole("button", { name: "Inhalt ausrichten" }).click();
+    await page.getByRole("menuitem", { name: "Linksbündig" }).click();
+    await page.getByRole("button", { name: "Kopfzeile ausrichten" }).click();
+    await page.getByRole("menuitem", { name: "Zentriert" }).click();
+    await page.waitForTimeout(200);
+    assert.equal(await pm.locator("td[data-align]").count(), 0, "Einzelwerte im Inhalt sind weg");
+    assert.equal(await pm.locator("tr:nth-child(2) td").nth(1).evaluate((e) => getComputedStyle(e).textAlign), "left");
+    assert.equal(await pm.locator("tr:first-child th").nth(1).evaluate((e) => getComputedStyle(e).textAlign), "center");
+  },
 };

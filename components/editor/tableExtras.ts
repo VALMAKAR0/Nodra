@@ -305,16 +305,19 @@ export function setZebra(editor: Editor, on: boolean) {
   editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, zebra: on }));
 }
 
-export function setHeadAlign(editor: Editor, a: Align | null) {
+/** Kopfzeile und Inhalt getrennt ausrichten. Einzelne Zellen, die früher per Hand ausgerichtet wurden, folgen dann ebenfalls der Einstellung. */
+function setRegionAlign(editor: Editor, region: "head" | "body", a: Align | null) {
   const c = tableCtx(editor.state);
   if (!c) return;
-  editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, headAlign: a }));
+  let headRow = c.map.height > 1;
+  for (let k = 0; k < c.map.width; k++) headRow = headRow && c.table.nodeAt(c.map.map[k]!)?.type.name === "tableHeader";
+  const tr = editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, [region === "head" ? "headAlign" : "bodyAlign"]: a });
+  const rect = region === "head" ? { top: 0, bottom: headRow ? 1 : 0, left: 0, right: c.map.width } : { top: headRow ? 1 : 0, bottom: c.map.height, left: 0, right: c.map.width };
+  if (rect.bottom > rect.top) for (const x of cellsIn(c, rect)) if (x.node.attrs.align) tr.setNodeMarkup(x.pos, undefined, { ...x.node.attrs, align: null });
+  editor.view.dispatch(tr);
 }
-export function setBodyAlign(editor: Editor, a: Align | null) {
-  const c = tableCtx(editor.state);
-  if (!c) return;
-  editor.view.dispatch(editor.state.tr.setNodeMarkup(c.pos, undefined, { ...c.table.attrs, bodyAlign: a }));
-}
+export const setHeadAlign = (editor: Editor, a: Align | null) => setRegionAlign(editor, "head", a);
+export const setBodyAlign = (editor: Editor, a: Align | null) => setRegionAlign(editor, "body", a);
 
 /** Eine Linienart ändern; ohne Angabe bleibt der Standard (null entfernt die Abweichung) */
 export function setLine(editor: Editor, kind: LineKind, patch: LineDef | null) {

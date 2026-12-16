@@ -117,6 +117,27 @@ export const LineBreaks = Extension.create({
       },
     ];
   },
+  // Bildschirmtastaturen schicken Enter oft am Tastaturkürzel vorbei: entsteht hinter einer Überschrift eine leere gleiche Überschrift, wird sie zu Text
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("headingEnter"),
+        appendTransaction(trs, oldState, newState) {
+          if (!trs.some((t) => t.docChanged) || !newState.selection.empty) return null;
+          if (newState.doc.nodeSize - oldState.doc.nodeSize !== 2) return null;
+          const { $from } = newState.selection;
+          const par = $from.parent;
+          if (par.type.name !== "heading" || par.content.size !== 0 || $from.depth < 1) return null;
+          const idx = $from.index($from.depth - 1);
+          if (idx === 0) return null;
+          const prev = $from.node($from.depth - 1).child(idx - 1);
+          if (prev.type.name !== "heading" || !prev.content.size) return null;
+          const para = newState.schema.nodes.paragraph;
+          return para ? newState.tr.setNodeMarkup($from.before(), para) : null;
+        },
+      }),
+    ];
+  },
   addKeyboardShortcuts() {
     return {
       Enter: ({ editor }) => {

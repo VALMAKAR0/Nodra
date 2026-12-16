@@ -76,6 +76,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Mehr Pfeile, schlanker Cursor (erledigt, 1.0.19):** In Docs: <-> ↔, L> ↳ und gestylte Linienpfeile; im Ausfüllen-Textfeld ein schmalerer Cursor und volle Textbreite.
 - **Formel-Kurzschreibweise, Sprung in der Leiste (erledigt, 1.0.20):** a/b wird ein Bruch, * ein Malpunkt, h"k" ein tiefes k; verdeckte Leistengruppen springen per Symbol am Rand.
 - **Editor-Feinschliff (erledigt, 1.0.21):** Tabellen mit Kopfspalte und einstellbaren Linien, Überschrift und Umschalt+Enter wie gewünscht, Lupe beim Markieren, Pfad mit Ordner oben.
+- **Markier-Menü und Tabellen-Nachbesserung (erledigt, 1.0.22):** Neues Menü mit Text/H1–H3, zuverlässiges Öffnen beim Markieren, Kopf-/Inhaltsausrichtung auch für vorhandene Tabellen, runde Punkte in Zellen.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.

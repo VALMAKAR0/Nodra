@@ -1,9 +1,18 @@
 {
-  "version": "1.0.24",
-  "build": 75,
+  "version": "1.0.25",
+  "build": 77,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.24/nodra-1.0.24.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.25/nodra-1.0.25.apk",
   "history": [
+    {
+      "version": "1.0.25",
+      "date": "2026-12-14",
+      "notes": [
+        "Neu: Side Notes – Text oder Überschriften-Teile werden grau, kursiv und kleiner, zum Beispiel „Stand 2026“ hinter einer Überschrift",
+        "Erstellen: Markieren und im Menü „Side Note“, Knopf in der Leiste, Strg+Umschalt+Y, ((Text)) tippen, /n Text /n oder Slash „Side Note“ (fügt „Stand“ mit Jahr ein)",
+        "Side Notes bleiben im Export (PDF, HTML, Markdown) als kleiner, grauer Text erhalten"
+      ]
+    },
     {
       "version": "1.0.24",
       "date": "2026-12-14",
@@ -136,14 +145,6 @@
       "date": "2026-12-14",
       "notes": [
         "Notizen und Berichtsheft stehen nur noch auf der Seite „Notizen“. Sie erscheinen nicht mehr unter den normalen Seiten in der Seitenleiste und nicht mehr in der Bibliothek (Startseite, Zuletzt geändert, Ordner, Filter); mit Stern markierte bleiben bei den Favoriten."
-      ]
-    },
-    {
-      "version": "1.0.10",
-      "date": "2026-12-14",
-      "notes": [
-        "Zeichnen: Die Lupe (Detailansicht beim Ziehen mit dem Finger) zeigt jetzt auch die Fangpunkte – Enden, Mitten, Kreismitten und Quadranten als kleine Zeichen –, damit man sieht, wo es einrastet.",
-        "Zeichnen: Die Zahlenanzeige am Rand hat eine feste Breite mit gleich breiten Ziffern und springt nicht mehr hin und her; der Fanghinweis steht fest links daneben."
       ]
     }
   ]

@@ -207,6 +207,39 @@ export const tests = {
     assert.equal(await pm.locator("h2", { hasText: "normal" }).count(), 0, "bleibt keine Überschrift");
     assert.equal(await pm.locator("p", { hasText: "normal" }).count(), 1);
   },
+  "Side Note: ((…)) und Slash machen grauen, kleinen Text, auch in Überschriften": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Neue Seite" }).first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.type("Seitentitel");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    await page.keyboard.type("## Holzarten ((Stand 2026))");
+    const pm = page.locator(".ProseMirror").first();
+    const sn = pm.locator("h2 [data-side]");
+    assert.equal(await sn.count(), 1, "Side Note in der Überschrift");
+    assert.equal((await sn.innerText()).trim(), "Stand 2026", "Klammern verschwinden");
+    const st = await sn.evaluate((el) => {
+      const c = getComputedStyle(el);
+      const h = getComputedStyle(el.parentElement);
+      return { italic: c.fontStyle, small: parseFloat(c.fontSize) < parseFloat(h.fontSize) * 0.9, color: c.color !== h.color };
+    });
+    assert.equal(st.italic, "italic");
+    assert.ok(st.small && st.color, "kleiner und grauer als die Überschrift");
+    // Markierter Text per Tastenkürzel
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Das ist wichtig und das hier nicht");
+    for (let i = 0; i < 14; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.keyboard.press("Control+Shift+y");
+    assert.equal(await pm.locator("p [data-side]").count(), 1, "Markierung wird Side Note");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/side");
+    await page.waitForTimeout(250);
+    await page.keyboard.press("Enter");
+    assert.ok((await pm.locator("p [data-side]").allInnerTexts()).some((t) => /Stand \d{4}/.test(t)), "Slash fügt Stand-Jahr ein");
+  },
   "Kopfzeile: Pfad mit Ordner, Suche und Gliederung stehen in der Tab-Zeile": async (page, base) => {
     await open(page, base);
     await page.evaluate(async () => {

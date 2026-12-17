@@ -1,4 +1,4 @@
-import { Extension, InputRule, Node, mergeAttributes, type Editor } from "@tiptap/core";
+import { Extension, InputRule, Mark, Node, markInputRule, mergeAttributes, type Editor } from "@tiptap/core";
 import { OrderedList } from "@tiptap/extension-list";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -435,16 +435,39 @@ export const Arrows = Extension.create({
   },
 });
 
-// ——— Kürzel im Text: /b Fett /b, /i, /u, /s, /m (markiert), /c (Code) ———
+// ——— Side Note: grau, kursiv, kleiner (auch in Überschriften), nur eine Formatierung ———
 
-const MARK_OF: Record<string, string> = { b: "bold", i: "italic", u: "underline", s: "strike", m: "highlight", c: "code" };
+export const SideNote = Mark.create({
+  name: "sideNote",
+  parseHTML() {
+    return [{ tag: "span[data-side]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", mergeAttributes(HTMLAttributes, { "data-side": "" }), 0];
+  },
+  addInputRules() {
+    // ((Stand 2026)) wird zur Side Note, die Klammern verschwinden
+    return [markInputRule({ find: /(?:^|\s)\(\(([^()]+)\)\)$/, type: this.type })];
+  },
+});
+
+/** „Stand 2026“ als Side Note an der Schreibmarke, bei Markierung wird diese zur Side Note */
+export function insertSideNote(ed: Editor): boolean {
+  if (!ed.state.selection.empty) return ed.chain().focus().toggleMark("sideNote").run();
+  const year = new Date().getFullYear();
+  return ed.chain().focus().setMark("sideNote").insertContent(`Stand ${year}`).unsetMark("sideNote").run();
+}
+
+// ——— Kürzel im Text: /b Fett /b, /i, /u, /s, /m (markiert), /c (Code), /n (Side Note) ———
+
+const MARK_OF: Record<string, string> = { b: "bold", i: "italic", u: "underline", s: "strike", m: "highlight", c: "code", n: "sideNote" };
 
 export const MarkerShortcuts = Extension.create({
   name: "markerShortcuts",
   addInputRules() {
     return [
       new InputRule({
-        find: /(?:^|\s)(\/([biusmc]) (.+?) ?\/\2) $/,
+        find: /(?:^|\s)(\/([biusmcn]) (.+?) ?\/\2) $/,
         handler: ({ state, range, match }) => {
           const full = match[1]!;
           const k = match[2]!;
@@ -546,6 +569,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "underline", label: "Unterstrichen", def: "Mod-u", run: (ed) => ed.chain().focus().toggleUnderline().run() },
   { id: "strike", label: "Durchgestrichen", def: "Mod-Shift-s", run: (ed) => ed.chain().focus().toggleStrike().run() },
   { id: "mark", label: "Markieren (gelb)", def: "F2", run: (ed) => ed.chain().focus().toggleHighlight({ color: "#fde68a" }).run() },
+  { id: "side", label: "Side Note (grau, klein, kursiv)", def: "Mod-Shift-y", run: (ed) => ed.chain().focus().toggleMark("sideNote").run() },
   { id: "code", label: "Code im Text", def: "Mod-e", run: (ed) => ed.chain().focus().toggleCode().run() },
   { id: "bullet", label: "Aufzählung", def: "F9", run: (ed) => ed.chain().focus().toggleBulletList().run() },
   { id: "ordered", label: "Nummerierte Liste", def: "Mod-Shift-7", run: (ed) => ed.chain().focus().toggleOrderedList().run() },

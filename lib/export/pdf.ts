@@ -28,6 +28,7 @@ async function runs(ns: TNode[], c: Ctx): Promise<C[]> {
       if (m.italic) r.italics = true;
       const deco = [m.underline || m.link ? "underline" : null, m.strike ? "lineThrough" : null].filter(Boolean);
       if (deco.length) r.decoration = deco.length > 1 ? deco : deco[0];
+      if (m.sideNote) Object.assign(r, { italics: true, color: "#8a8a96", fontSize: 9 });
       if (m.code) Object.assign(r, { background: "#ececf2", color: "#7a1d4a" });
       if (m.highlight) r.background = (typeof m.highlight === "object" && (m.highlight.color as string)) || "#fef08a";
       if (typeof m.textStyle === "object" && m.textStyle.color) r.color = String(m.textStyle.color);

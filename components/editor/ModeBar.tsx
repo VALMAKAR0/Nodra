@@ -9,7 +9,7 @@ import {
   Underline, Undo2, PanelsTopLeft, Waypoints, Hand, Mic,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { AlignCenter, AlignLeft, AlignRight, CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, Maximize2, PencilRuler, Rows3, Trash2, WandSparkles, WrapText } from "lucide-react";
+import { ALargeSmall, AlignCenter, AlignLeft, AlignRight, CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, Maximize2, PencilRuler, Rows3, Trash2, WandSparkles, WrapText } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import { PanelLeft, PanelTop } from "lucide-react";
 import { TableLinesPanel } from "@/components/editor/TableLines";
@@ -144,6 +144,7 @@ function Schreiben() {
             strike: e.isActive("strike"),
             code: e.isActive("code"),
             highlight: e.isActive("highlight"),
+            side: e.isActive("sideNote"),
             color: (e.getAttributes("textStyle").color as string | undefined) ?? "",
             bullet: e.isActive("bulletList"),
             ordered: e.isActive("orderedList"),
@@ -294,6 +295,7 @@ function Schreiben() {
         <Btn icon={Strikethrough} label="Durchgestrichen" disabled={off} active={st?.strike} onClick={() => run()?.toggleStrike().run()} />
         <Menu label="Hervorhebung" keepFocus width={230} items={highlightItems} className={menuCls(st?.highlight)} trigger={<Highlighter size={17} />} />
         <Menu label="Textfarbe" keepFocus width={200} items={colorItems} className={menuCls(!!st?.color)} trigger={<Palette size={17} />} />
+        <Btn icon={ALargeSmall} label="Side Note: grau, klein, kursiv" disabled={off} active={st?.side} onClick={() => run()?.toggleMark("sideNote").run()} />
         <Btn icon={Code} label="Code im Text" disabled={off} active={st?.code} onClick={() => run()?.toggleCode().run()} />
       </Group>
       <Group label="Listen">

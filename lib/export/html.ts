@@ -23,6 +23,7 @@ function marks(n: TNode): string {
   if (m.italic) s = `<em>${s}</em>`;
   if (m.underline) s = `<u>${s}</u>`;
   if (m.strike) s = `<s>${s}</s>`;
+  if (m.sideNote) s = `<small style="color:#8a8a96;font-style:italic">${s}</small>`;
   if (m.highlight) {
     const c = typeof m.highlight === "object" ? (m.highlight.color as string | undefined) : undefined;
     s = `<mark${c ? ` style="background:${e(c)}"` : ""}>${s}</mark>`;

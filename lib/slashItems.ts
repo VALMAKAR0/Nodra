@@ -1,6 +1,6 @@
 import {
   Heading1, Heading2, Heading3, Info, ImageIcon as Image, ListChecks, List, ListCollapse, ListOrdered, Minus, Network, Paperclip, PenLine,
-  Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, FileSymlink, CalendarDays, Clock, ClipboardList, TextCursorInput, type LucideIcon,
+  ALargeSmall, Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, FileSymlink, CalendarDays, Clock, ClipboardList, TextCursorInput, type LucideIcon,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { applyType, type TypeId } from "@/lib/blocks";
@@ -13,6 +13,7 @@ import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 import { isPhoneNow } from "@/lib/phoneView";
 import { TABLE_TEMPLATES, insertTemplate } from "@/components/editor/tableExtras";
+import { insertSideNote } from "@/components/editor/textExtras";
 import { dailyContent, loadSnippets, materialTable, snippetContent } from "@/lib/snippets";
 
 export type SlashItem = {
@@ -54,6 +55,7 @@ export const slashItems: SlashItem[] = [
   text("todo", "Checkliste", "Aufgaben zum Abhaken", "checkliste todo aufgaben abhaken checkbox", ListChecks, "Listen"),
   text("quote", "Zitat", "Eingerückter Zitatblock", "zitat quote blockquote", Quote, "Einfügen"),
   text("code", "Codeblock", "Code in fester Schrift", "code codeblock programm", SquareCode, "Einfügen"),
+  { id: "sidenote", title: "Side Note", hint: "Grau, klein, kursiv, zum Beispiel „Stand 2026“", keywords: "side note sidenote nebenbei stand klein grau kursiv hinweis fussnote", icon: ALargeSmall, group: "Text", run: (e) => void insertSideNote(e) },
   {
     id: "hr", title: "Trennlinie", hint: "Waagrechte Linie", keywords: "trennlinie linie strich divider hr", icon: Minus, group: "Einfügen",
     run: (e) => e.chain().focus().setHorizontalRule().run(),

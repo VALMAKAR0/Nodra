@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { TextSelection } from "@tiptap/pm/state";
 import { createPortal } from "react-dom";
-import { Bold, ChevronDown, ClipboardPaste, Code, Copy, Eraser, Highlighter, Info, Italic, Link as LinkIcon, List, ListChecks, ListOrdered, MousePointerClick, Quote, Scissors, Search, Sigma, Sparkles, Strikethrough, Underline, type LucideIcon } from "lucide-react";
+import { ALargeSmall, Bold, ChevronDown, ClipboardPaste, Code, Copy, Eraser, Highlighter, Info, Italic, Link as LinkIcon, List, ListChecks, ListOrdered, MousePointerClick, Quote, Scissors, Search, Sigma, Sparkles, Strikethrough, Underline, type LucideIcon } from "lucide-react";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 import { setSelectionLevel } from "@/components/editor/textExtras";
@@ -210,6 +210,7 @@ export function SelectionMenu() {
     { id: "underline", icon: Underline, label: "Unterstrichen", on: editor.isActive("underline"), act: () => run().toggleUnderline().run() },
     { id: "strike", icon: Strikethrough, label: "Durchgestrichen", on: editor.isActive("strike"), act: () => run().toggleStrike().run() },
     { id: "mark", icon: Highlighter, label: "Markieren", on: editor.isActive("highlight"), act: () => run().toggleHighlight({ color: "#fde68a" }).run() },
+    { id: "side", icon: ALargeSmall, label: "Side Note", on: editor.isActive("sideNote"), act: () => run().toggleMark("sideNote").run() },
     { id: "code", icon: Code, label: "Code", on: editor.isActive("code"), act: () => run().toggleCode().run() },
     { id: "link", icon: LinkIcon, label: "Link", on: editor.isActive("link"), act: () => setDialog("link") },
   ];

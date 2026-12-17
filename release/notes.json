@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.25",
+    "date": "2026-12-14",
+    "notes": [
+      "Neu: Side Notes – Text oder Überschriften-Teile werden grau, kursiv und kleiner, zum Beispiel „Stand 2026“ hinter einer Überschrift",
+      "Erstellen: Markieren und im Menü „Side Note“, Knopf in der Leiste, Strg+Umschalt+Y, ((Text)) tippen, /n Text /n oder Slash „Side Note“ (fügt „Stand“ mit Jahr ein)",
+      "Side Notes bleiben im Export (PDF, HTML, Markdown) als kleiner, grauer Text erhalten"
+    ]
+  },
+  {
     "version": "1.0.24",
     "date": "2026-12-14",
     "notes": [

@@ -20,6 +20,7 @@ function inline(ns: TNode[], c: Ctx): string {
         if (m.italic) core = `*${core}*`;
         if (m.strike) core = `~~${core}~~`;
         if (m.highlight) core = `==${core}==`;
+        if (m.sideNote) core = `<sub>${core}</sub>`;
         if (m.underline) core = `<u>${core}</u>`;
         if (typeof m.link === "object" && m.link.href) core = `[${core}](${String(m.link.href)})`;
       }

@@ -123,6 +123,7 @@ export const roadmap: RoadmapStep[] = [
       i("Markier-Menü und Tabellen-Nachbesserung (erledigt, 1.0.22)", "Neues Menü mit Text/H1–H3, zuverlässiges Öffnen beim Markieren, Kopf-/Inhaltsausrichtung auch für vorhandene Tabellen, runde Punkte in Zellen."),
       i("Markier-Menü: ruhiger und mächtiger (erledigt, 1.0.23)", "Menü erst nach dem Loslassen, Teilmarkierung einer Überschrift zu Text, ausgebautes Markier-Menü (Block, Farben, Formel, Suchen)."),
       i("Freihand-Vollbild-Editor (erledigt, 1.0.24)", "Doppeltipp öffnet die Freihand-Fläche im Vollbild mit allen Stiften, Radierer, Formen, Text und wählbarem Papier."),
+      i("Side Notes (erledigt, 1.0.25)", "Side Notes: grauer, kursiver, kleinerer Text als leise Randbemerkung, auch in Überschriften (Menü, Leiste, ((…)), /n, Slash)."),
     ],
   },
   {

@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.28",
+    "date": "2026-12-17",
+    "notes": [
+      "Neu: Word-Dateien (.docx) importieren – Überschriften, Listen (auch verschachtelt), Tabellen, Fett/Kursiv/Unterstrichen/Durchgestrichen, Markierung, Farbe, Links und Bilder kommen mit. So kommen Dokumente aus Google Docs rüber: in Docs Datei → Herunterladen → Microsoft Word (.docx), dann in Nodra importieren",
+      "Neu: auch „Webseite (.html, gezippt)“ aus Google Docs lässt sich als ZIP importieren, Bilder inklusive",
+      "Neu: Export als Word-Datei (.docx) – Überschriften, Listen, Tabellen, Formatierung, Links, Bilder, Side Notes; Zeichnungen, Freihand und Mindmaps stecken als Bild drin. Google Docs und Word öffnen die Datei direkt",
+      "Neu: Knopf „Teilen / in Drive“ im Export-Dialog – in der Android-App erscheint das Teilen-Fenster mit Google Drive, im Browser wird die Datei heruntergeladen",
+      "Die Dateiauswahl beim Import kennt jetzt .docx und .zip; im Dialog steht der Weg aus Google Docs als kurzer Hinweis. Die direkte Drive-Anbindung (ohne Umweg über Dateien), Widgets und Benachrichtigungen stehen auf der Roadmap"
+    ]
+  },
+  {
     "version": "1.0.27",
     "date": "2026-12-14",
     "notes": [

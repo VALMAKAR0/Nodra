@@ -82,6 +82,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Side Notes (erledigt, 1.0.25):** Side Notes: grauer, kursiver, kleinerer Text als leise Randbemerkung, auch in Überschriften (Menü, Leiste, ((…)), /n, Slash).
 - **Sonnenlicht, Entzerr-Qualität, Linien-Fix (erledigt, 1.0.26):** Sonnenlicht-Ansicht für draußen, schärferes Entzerren mit höherer Bildauflösung, Linien verbinden sich nach dem Verschieben wieder.
 - **Profil, Login-Upgrade, Einleitung, Textfeld (erledigt, 1.0.27):** Eigenes Profil mit Avatar und Anmeldung, Einleitung beim ersten Öffnen, ruhigeres Textfeld im Ausfüllen.
+- **Google-Drive-Dateiweg (erledigt, 1.0.28):** Word (.docx) und Google-ZIP importieren, Seiten als Word exportieren, Teilen direkt nach Drive.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.
@@ -110,6 +111,9 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Eigene Kürzel:** Tasten und Stift-Aktionen frei belegen.
 - **Eigene Schrift und Farbwelt:** Schriftart per Datei, Farbwelt selbst bauen.
 - **Startseite mit Widgets:** Zuletzt benutzt, Favoriten, Aufgaben, Zeichnen-Schnellstart.
+- **Android-Widgets:** Startbildschirm-Widgets: heutige Notiz, Aufgaben und Schnellstart für neue Seite oder Zeichnung.
+- **Benachrichtigungen:** Erinnerungen an Aufgaben und Berichtsheft auch außerhalb der App, einzeln einstellbar.
+- **Direkte Google-Drive-Anbindung:** Seiten ohne Umweg über Dateien aus Drive holen und dorthin sichern (braucht Google-Anmeldung per OAuth).
 - **Smart-Ordner:** Gespeicherte Suchen, Tag-Hierarchie, Wissens-Graph.
 - **Zeichnen: Zeitraffer und Wiedergabe:** Die Zeichnung Schritt für Schritt abspielen.
 

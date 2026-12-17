@@ -47,7 +47,7 @@ export function CommandPalette() {
     { label: "Neue Seite", icon: FilePlus2, run: () => create() },
     { label: "Neuer Ordner", icon: FolderPlus, run: () => setDialog("folder", "new:root") },
     { label: "Tags verwalten", icon: Hash, run: () => setDialog("tags") },
-    { label: "Importieren (Text, Markdown, HTML)", icon: FileUp, run: () => setDialog("import") },
+    { label: "Importieren (Text, Markdown, HTML, Word, ZIP)", icon: FileUp, run: () => setDialog("import") },
     ...(useUi.getState().view === "editor" && useUi.getState().pageId ? [{ label: "Seite exportieren", icon: Download, run: () => setDialog("export", useUi.getState().pageId) }] : []),
     ...(useUi.getState().view === "editor" && useUi.getState().pageId
       ? [

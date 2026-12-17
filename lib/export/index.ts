@@ -7,12 +7,16 @@ import type { PdfOpts } from "./pdf";
 import { resolveFormulas } from "./tableFormulas";
 import { pageTree } from "./tree";
 
-export async function exportPage(page: Page, format: "pdf" | "md" | "txt" | "html", opts: PdfOpts & { scale?: boolean }): Promise<{ blob: Blob; ext: string }> {
+export async function exportPage(page: Page, format: "pdf" | "md" | "txt" | "html" | "docx", opts: PdfOpts & { scale?: boolean }): Promise<{ blob: Blob; ext: string }> {
   const tree = resolveFormulas(await pageTree(page));
   const titles = new Map((await db.pages.toArray()).map((p) => [p.id, p.title]));
   const c: Ctx = { titleOf: (id?: string) => (id ? (titles.get(id) ?? "") : ""), title: page.title || "Ohne Titel", heads: collectHeads(tree) };
   const tags = page.tags ?? [];
   if (format === "html") return { blob: new Blob([await toHtml(tree, c, tags)], { type: "text/html;charset=utf-8" }), ext: "html" };
+  if (format === "docx") {
+    const { toDocx } = await import("./docx");
+    return { blob: await toDocx(tree, c, tags), ext: "docx" };
+  }
   if (format === "md") return { blob: new Blob([await toMarkdown(tree, c, tags)], { type: "text/markdown;charset=utf-8" }), ext: "md" };
   if (format === "txt") return { blob: new Blob([toText(tree, c)], { type: "text/plain;charset=utf-8" }), ext: "txt" };
   // Zeichnungsseite: wie im Zeichner als Vektor in echter Blattgröße

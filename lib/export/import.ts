@@ -9,9 +9,9 @@ import { db } from "@/lib/db";
 import { saveDoc } from "@/lib/docStore";
 import { indexOf } from "@/lib/indexer";
 
-// Import von Text, Markdown und HTML als neue Seiten
+// Import von Text, Markdown, HTML, Word (.docx, auch aus Google Docs) und Google-Webseiten (.zip) als neue Seiten
 
-export const IMPORT_TYPES = ".md,.markdown,.txt,.text,.html,.htm,text/plain,text/markdown,text/html";
+export const IMPORT_TYPES = ".md,.markdown,.txt,.text,.html,.htm,.docx,.zip,text/plain,text/markdown,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip";
 export type ImportResult = { id: string; title: string; warnings: string[] };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -232,8 +232,18 @@ export async function importText(text: string, name: string, kind: "md" | "html"
 
 export async function importFile(file: File, workspaceId: string, folderId: string | null): Promise<ImportResult> {
   const n = file.name.toLowerCase();
-  const kind = /\.(md|markdown)$/.test(n) || file.type === "text/markdown" ? "md" : /\.html?$/.test(n) || file.type === "text/html" ? "html" : /\.(txt|text)$/.test(n) || file.type === "text/plain" ? "txt" : null;
-  if (!kind) throw new Error(`„${file.name}“: nur Text, Markdown oder HTML.`);
   if (file.size > 20 * 1024 * 1024) throw new Error(`„${file.name}“ ist zu groß (höchstens 20 MB).`);
+  // Word und Google-Webseite (zip): erst in HTML umwandeln, dann wie jede HTML-Datei
+  if (/\.docx$/.test(n) || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+    const { docxToHtml } = await import("./docxImport");
+    return importText(docxToHtml(new Uint8Array(await file.arrayBuffer())), file.name, "html", workspaceId, folderId);
+  }
+  if (/\.zip$/.test(n) || file.type === "application/zip") {
+    const { zipToHtml } = await import("./docxImport");
+    const z = zipToHtml(new Uint8Array(await file.arrayBuffer()));
+    return importText(z.html, z.name + ".html", "html", workspaceId, folderId);
+  }
+  const kind = /\.(md|markdown)$/.test(n) || file.type === "text/markdown" ? "md" : /\.html?$/.test(n) || file.type === "text/html" ? "html" : /\.(txt|text)$/.test(n) || file.type === "text/plain" ? "txt" : null;
+  if (!kind) throw new Error(`„${file.name}“: nur Text, Markdown, HTML, Word (.docx) oder ZIP aus Google Docs.`);
   return importText(await file.text(), file.name, kind, workspaceId, folderId);
 }

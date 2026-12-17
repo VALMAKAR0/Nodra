@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Download, FileText, Link2, Loader2, Upload, Users } from "lucide-react";
 import { useUi } from "@/store/ui";
 import { usePage, useWorkspaces } from "@/lib/hooks";
-import { saveFile } from "@/lib/saveFile";
+import { saveFile, shareFile } from "@/lib/saveFile";
 import { safeName } from "@/lib/draw/export";
 import { exportPage } from "@/lib/export";
 import { IMPORT_TYPES, importFile, type ImportResult } from "@/lib/export/import";
@@ -13,9 +13,10 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
 
-type Format = "pdf" | "md" | "txt" | "html";
+type Format = "pdf" | "docx" | "md" | "txt" | "html";
 const formats: { id: Format; label: string; hint: string }[] = [
   { id: "pdf", label: "PDF", hint: "Zum Drucken und Weitergeben" },
+  { id: "docx", label: "Word (.docx)", hint: "Für Word und Google Docs / Drive" },
   { id: "md", label: "Markdown", hint: "Für Obsidian, GitHub und andere Notiz-Apps" },
   { id: "txt", label: "Text", hint: "Nur der reine Text" },
   { id: "html", label: "HTML", hint: "Als Webseite, mit Bildern und Zeichnungen" },
@@ -45,7 +46,7 @@ export function ExportDialog() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const drawing = page?.kind === "drawing";
 
-  const run = async () => {
+  const run = async (share = false) => {
     if (!page) return;
     setBusy(true);
     setMsg(null);
@@ -54,8 +55,14 @@ export function ExportDialog() {
     } catch {}
     try {
       const { blob, ext } = await exportPage(page, format, opts);
-      const r = await saveFile(blob, `${safeName(page.title || "Seite")}.${ext}`);
-      setMsg({ ok: true, text: r ? `Gespeichert: ${r.where}` : "Fertig." });
+      const name = `${safeName(page.title || "Seite")}.${ext}`;
+      if (share) {
+        await shareFile(blob, name);
+        setMsg({ ok: true, text: "Geteilt. Im Auswahlfenster „Drive“ wählen, dann liegt die Datei in Google Drive." });
+      } else {
+        const r = await saveFile(blob, name);
+        setMsg({ ok: true, text: r ? `Gespeichert: ${r.where}` : "Fertig." });
+      }
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : "Export fehlgeschlagen." });
     } finally {
@@ -70,6 +77,9 @@ export function ExportDialog() {
       footer={
         <>
           <button type="button" className={ghostBtn} onClick={() => setDialog(null)}>{msg?.ok ? "Fertig" : "Abbrechen"}</button>
+          <button type="button" data-testid="export-share" disabled={busy || !page} className={ghostBtn + " disabled:opacity-60"} onClick={() => void run(true)}>
+            Teilen / in Drive
+          </button>
           <button type="button" data-testid="export-run" disabled={busy || !page} className={primaryBtn + " disabled:opacity-60"} onClick={() => void run()}>
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             {busy ? "Exportiert …" : "Exportieren"}
@@ -111,6 +121,7 @@ export function ExportDialog() {
           ))}
         </fieldset>
       )}
+      {format === "docx" && <p className="mt-4 text-xs text-muted">Überschriften, Listen, Tabellen, Formatierung und Bilder bleiben erhalten; Zeichnungen, Freihand und Mindmaps stecken als Bild drin. Google Docs öffnet die Datei direkt (Drive → Hochladen → „Mit Google Docs öffnen“).</p>}
       {format === "md" && <p className="mt-4 text-xs text-muted">Bilder, Zeichnungen, Freihand und Mindmaps stecken als Bild in der Datei. Formeln als $…$, Seitenlinks als [[Titel]].</p>}
       {msg && (
         <p role="status" data-testid="export-msg" className={"mt-4 rounded-md px-3 py-2 text-sm " + (msg.ok ? "bg-accent-soft text-text" : "bg-danger/10 text-danger")}>
@@ -174,8 +185,11 @@ export function ImportDialog() {
       >
         {busy ? <Loader2 size={26} className="animate-spin text-accent" /> : <Upload size={26} className="text-accent" />}
         <span className="text-sm font-medium">{busy ? "Wird importiert …" : "Dateien hierher ziehen oder auswählen"}</span>
-        <span className="text-xs text-muted">Text, Markdown und HTML. Jede Datei wird eine Seite{folderId ? " in diesem Ordner" : ""}.</span>
+        <span className="text-xs text-muted">Text, Markdown, HTML, Word (.docx) und ZIP aus Google Docs. Jede Datei wird eine Seite{folderId ? " in diesem Ordner" : ""}.</span>
       </button>
+      <p className="mt-3 text-xs text-muted" data-testid="import-drive-hint">
+        Aus Google Docs: Datei → Herunterladen → Microsoft Word (.docx) und hier auswählen. In der App zeigt die Dateiauswahl Google Drive direkt.
+      </p>
       <input ref={input} type="file" multiple accept={IMPORT_TYPES} hidden data-testid="import-input" onChange={(e) => void run([...(e.target.files ?? [])]).then(() => (e.target.value = ""))} />
       {done.length > 0 && (
         <ul className="mt-4 divide-y divide-line rounded-lg border border-line" data-testid="import-done">

@@ -17,6 +17,18 @@ async function drawStroke(page, x0, y0, x1, y1) {
   await page.mouse.up();
 }
 
+/** wartet, bis die Zahl stimmt (React übernimmt die Daten erst einen Moment nach dem Schließen) */
+async function expectCount(page, sel, test, msg) {
+  const t0 = Date.now();
+  let n = await page.locator(sel).count();
+  while (!test(n) && Date.now() - t0 < 4000) {
+    await page.waitForTimeout(100);
+    n = await page.locator(sel).count();
+  }
+  assert.ok(test(n), msg + " (gefunden: " + n + ")");
+  return n;
+}
+
 export const tests = {
   "Freihand-Vollbild: Doppelklick öffnet, Stift und Radierer funktionieren, Übernehmen speichert in der Fläche": async (page, base) => {
     await prep(page, base);
@@ -43,9 +55,8 @@ export const tests = {
     await page.waitForFunction(() => document.querySelectorAll("[data-testid=free-ann-layer]").length === 1, null, { timeout: 4000 }).catch(async () => {
       throw new Error("Ebenen sichtbar: " + (await page.getByTestId("free-ann-layer").count()) + ", Flächen: " + (await page.getByTestId("free-surface").count()));
     });
-    const layer = () => page.locator("[data-testid=free-ann-layer] path").count();
-    const nA = await layer();
-    assert.ok(nA >= 2, "Striche in der Ebene");
+    const LAYER = "[data-testid=free-ann-layer] path";
+    const nA = await expectCount(page, LAYER, (n) => n >= 2, "Striche in der Ebene");
     const vb = await page.locator("[data-testid=free-surface]").first().getAttribute("viewBox");
     assert.ok(Number(vb.split(" ")[3]) > 420, "Höhe gewachsen: " + vb);
     // erneut öffnen: Striche sind da und bleiben bearbeitbar (Radierer löscht)
@@ -58,10 +69,10 @@ export const tests = {
     // erster Strich verlief von (80|80) nach (300|160) auf dem Blatt: Mitte antippen
     await page.mouse.click(sh2.x + (190 / sheet.width) * sh2.width, sh2.y + (120 / sheet.width) * sh2.width);
     await page.waitForTimeout(150);
-    assert.equal(await page.locator("[data-testid=ann-svg] path").count(), n0 - 1, "Löschen nimmt den Strich weg");
+    await expectCount(page, "[data-testid=ann-svg] path", (n) => n === n0 - 1, "Löschen nimmt den Strich weg");
     await page.getByTestId("ann-save").click();
     await page.getByTestId("free-full").waitFor({ state: "detached" });
-    assert.equal(await layer(), nA - 1);
+    await expectCount(page, LAYER, (n) => n === nA - 1, "Löschen wirkt auch in der Fläche");
   },
   "Freihand-Vollbild: Doppeltipp mit dem Finger öffnet, Vorhandenes wird übernommen": async (page, base) => {
     const ctx = await page.context().browser().newContext({ hasTouch: true, isMobile: true, viewport: { width: 820, height: 1100 } });
@@ -90,7 +101,7 @@ export const tests = {
       assert.ok((await t.locator("[data-testid=ann-svg] path").count()) >= 1, "der Strich aus der Fläche ist im Vollbild da");
       await t.getByTestId("ann-save").click();
       await t.getByTestId("free-full").waitFor({ state: "detached" });
-      assert.equal(await t.locator("[data-testid=free-ann-layer] path").count() >= 1, true, "Strich liegt jetzt in der Ebene");
+      await expectCount(t, "[data-testid=free-ann-layer] path", (n) => n >= 1, "Strich liegt jetzt in der Ebene");
       assert.equal(await t.locator("[data-testid=free-surface] [data-item]").count(), 0, "keine Einzelstriche mehr daneben");
     } finally {
       await ctx.close();
@@ -114,6 +125,6 @@ export const tests = {
     await page.mouse.up();
     await page.getByTestId("ann-save").click();
     await page.getByTestId("free-full").waitFor({ state: "detached" });
-    assert.equal(await page.locator("[data-testid=free-ann-layer] rect").count() + (await page.locator("[data-testid=free-ann-layer] path").count()) >= 1, true, "Rechteck liegt in der Ebene");
+    await expectCount(page, "[data-testid=free-ann-layer] rect, [data-testid=free-ann-layer] path", (n) => n >= 1, "Rechteck liegt in der Ebene");
   },
 };

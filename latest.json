@@ -1,9 +1,21 @@
 {
-  "version": "1.0.28",
-  "build": 80,
+  "version": "1.0.29",
+  "build": 81,
   "date": "2026-12-17",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.28/nodra-1.0.28.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.29/nodra-1.0.29.apk",
   "history": [
+    {
+      "version": "1.0.29",
+      "date": "2026-12-17",
+      "notes": [
+        "Zeichner: Wird ein Rechteck (oder ein Bogen) verschoben, wachsen Linien, die an der alten Ecke geteilt waren, wieder zusammen. Vorher blieb dort eine Kreuzung stehen, obwohl nichts mehr angrenzte",
+        "Neu: Profil mit Banner – ein Bild aus der Galerie hinter dem Profil, das nach unten weich ausblendet. Der Ausschnitt lässt sich nach oben oder unten schieben; ohne Bild gibt es einen Farbverlauf in deiner Avatar-Farbe",
+        "Neu: Profilbild aus der Galerie (Kamera-Symbol am Avatar). Es erscheint auch in der Seitenleiste, dort schimmert das Banner leise durch. Bilder werden vorher verkleinert und bleiben auf diesem Gerät",
+        "Profil überarbeitet: größerer Avatar, Überblick mit Symbolen, Konto und Sync als eigene Karte mit Vorteilen vor der Anmeldung und einer klaren Statusanzeige danach",
+        "Einleitung persönlicher: Sie begrüßt dich je nach Tageszeit mit Namen und fragt gleich am Anfang, wie sie dich nennen darf",
+        "Einleitung mit Vorführungen: kleine animierte Vorschauen zeigen Schreiben (Schrägstrich-Menü, Liste, Side Note), Freihand (Stift, Einkreisen, Marker), Zeichnen (Linien, Maße, Schraffur, Schriftfeld), den Sync zwischen Geräten und die drei Looks. Bei „weniger Bewegung“ stehen sie als fertiges Bild"
+      ]
+    },
     {
       "version": "1.0.28",
       "date": "2026-12-17",
@@ -136,15 +148,6 @@
       "notes": [
         "Bilder: Halten auf ein Bild (oder Rechtsklick) öffnet ein Menü mit „Bild kopieren“ (mit Drehung und Zuschnitt, ohne das Ausgefüllte), „Kopieren mit Ausgefülltem“, „Ausschneiden“ und „Bild darunter einfügen“.",
         "Bilder: Wird ein Bild mit Ausgefülltem kopiert, ausgeschnitten und eingefügt, bleibt das Ausgefüllte bearbeitbar – Striche und Texte lassen sich weiter verschieben, radieren und ändern, sie sind nicht ins Bild eingerechnet. Das gilt auch für Strg+C, Strg+X und Strg+V auf einem gewählten Bild. In anderen Apps landet das Bild als normales Bild (bei „mit Ausgefülltem“ eingerechnet)."
-      ]
-    },
-    {
-      "version": "1.0.14",
-      "date": "2026-12-14",
-      "notes": [
-        "Ausfüllen: Mehr Stiftarten – Kugelschreiber, Pinsel (druckempfindlich, läuft spitz aus), Kalligrafie (flache Feder), Bleistift und Kreide (körnig).",
-        "Ausfüllen: Der Druck des Stifts wirkt nur noch beim Pinsel. Der Kugelschreiber bleibt gleichmäßig dick, damit der Strich nicht dick beginnt und sich danach verändert; der Druckstoß beim Aufsetzen wird auch beim Pinsel ignoriert. Strichlinien bleiben beim freien Zeichnen gestrichelt.",
-        "Ausfüllen: Die Schriftauswahl beim Text ist eine aufklappbare Liste mit Vorschau jeder Schrift statt der einfachen Auswahl."
       ]
     }
   ]

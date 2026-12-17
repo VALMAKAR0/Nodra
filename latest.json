@@ -1,9 +1,18 @@
 {
-  "version": "1.0.25",
-  "build": 77,
+  "version": "1.0.26",
+  "build": 78,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.25/nodra-1.0.25.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.26/nodra-1.0.26.apk",
   "history": [
+    {
+      "version": "1.0.26",
+      "date": "2026-12-14",
+      "notes": [
+        "Neu: Sonnenlicht-Ansicht für den Dunkelmodus – hellere Flächen, deutlich hellere Linien und weiße Schrift, damit draußen nichts verschwimmt. Schnellschalter oben (Sonnen-Symbol) und in Einstellungen → Erscheinung → Helligkeit (Normal, Heller, Sonnenlicht). Die Zeichnung bleibt unverändert",
+        "Entzerren: deutlich schärfer – Fotos werden mit höherer Auflösung geladen (bis 4096 px statt 2600), eingefügte Bilder bleiben bis 3000 px groß (vorher 1920), das Entzerren rechnet bikubisch bzw. mit Mehrfach-Abtastung und schärft leicht nach, gespeichert wird mit höherer JPEG-Qualität",
+        "Zeichner: Wird eine Linie verschoben, an der andere Linien an einer Kreuzung geteilt waren, wachsen die Stücke wieder zusammen – keine Kreuzung ohne angrenzende Linie mehr"
+      ]
+    },
     {
       "version": "1.0.25",
       "date": "2026-12-14",
@@ -138,13 +147,6 @@
         "Ausfüllen: Textfelder einstellbar – Größe, Fett, Kursiv, Unterstrichen, Schrift, Ausrichtung, Hinterlegung, Rahmen und Zeilenabstand in Hundertstel-Schritten; „Für alle Textfelder“ überträgt den Stil. Textfelder rasten nur an einer Hilfslinie am linken Rand anderer Textfelder ein, nicht aneinander.",
         "Ausfüllen: Schalter „Nur Stift“ – der Finger bewegt und zoomt dann das Blatt, gezeichnet wird mit dem Stift (wird beim ersten Stift automatisch angeboten, Handballen werden ignoriert). Feineres Malen: dichtere Punkte, druckabhängige Strichbreite, dünnere Stärken, Strichart gestrichelt/gepunktet, Füllung für Rechteck und Kreis.",
         "Ausfüllen: Zeilen, die mit „- “ beginnen, werden zur Aufzählung mit Punkt und Einzug (Umschalt+Enter setzt die Liste fort). Das Menü ist im dunklen Design wieder lesbar (Schrift auf der Akzentfarbe war weiß auf hellgrau), und die Ansicht springt beim Wechsel zwischen Text und Auswählen nicht mehr weg."
-      ]
-    },
-    {
-      "version": "1.0.11",
-      "date": "2026-12-14",
-      "notes": [
-        "Notizen und Berichtsheft stehen nur noch auf der Seite „Notizen“. Sie erscheinen nicht mehr unter den normalen Seiten in der Seitenleiste und nicht mehr in der Bibliothek (Startseite, Zuletzt geändert, Ordner, Filter); mit Stern markierte bleiben bei den Favoriten."
       ]
     }
   ]

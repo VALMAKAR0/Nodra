@@ -8,6 +8,7 @@ import { quietSelection } from "@/components/editor/beside";
 import { FindBar } from "@/components/editor/FindBar";
 import { SelectionMenu } from "@/components/editor/SelectionMenu";
 import { ImageHost } from "@/components/editor/ImageHost";
+import { FreeFullHost } from "@/components/free/full";
 import { sheetCss, sheetDefault, sheetOf } from "@/lib/sheetStyle";
 import { addTag, removeTag, renamePage, setAutoTitle } from "@/lib/actions";
 import type { Folder, Page } from "@/lib/db";
@@ -444,6 +445,7 @@ export function EditorView() {
       {page.kind === "text" && <FindBar />}
       {page.kind === "text" && <SelectionMenu />}
       {page.kind === "text" && <ImageHost />}
+      <FreeFullHost />
       {page.kind === "text" && <KeyboardBar />}
       <div ref={scroller} className="scroll-thin min-h-0 flex-1 overflow-y-auto" onPointerDown={clearNodeSelection}>
         <article

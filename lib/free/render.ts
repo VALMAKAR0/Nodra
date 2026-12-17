@@ -1,4 +1,5 @@
 import { getStroke } from "perfect-freehand";
+import { annSvgInner } from "@/lib/annot";
 import { FREE_W, type FreeBg, type FreeDoc, type FreeItem, type Shape, type Stroke } from "./types";
 
 // Umriss eines Strichs als SVG-Pfad (perfect-freehand), Marker breit und flach
@@ -81,8 +82,11 @@ export function bgSvg(bg: FreeBg, h: number, line = "#d9d9e3"): string {
 }
 
 /** Ganze Fläche als SVG (Vorschau in der Bibliothek, Export) */
+/** Ausfüll-Ebene des Vollbild-Editors, auf Breite 800 umgerechnet */
+export const annLayerSvg = (d: FreeDoc): string => (d.a?.length ? `<g transform="scale(0.8)">${annSvgInner({ v: 1, items: d.a })}</g>` : "");
+
 export function freeSvg(d: FreeDoc, opts?: { bg?: string; grid?: boolean }): string {
-  const body = d.items.map(itemSvg).join("");
+  const body = annLayerSvg(d) + d.items.map(itemSvg).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${FREE_W} ${d.h}" width="${FREE_W}" height="${d.h}"><rect width="${FREE_W}" height="${d.h}" fill="${opts?.bg ?? "#fff"}"/>${opts?.grid === false ? "" : bgSvg(d.bg, d.h)}${body}</svg>`;
 }
 

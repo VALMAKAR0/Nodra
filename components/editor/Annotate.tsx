@@ -12,6 +12,9 @@ import {
   ANN_W, FONTS, LH, PEN_KINDS, textGeom, textWidth, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
   type Ann, type AnnItem, type AnnLine, type AnnText, type Dash, type FontKey, type PenKind, type Pt,
 } from "@/lib/annot";
+import { bgSvg } from "@/lib/free/render";
+import { FREE_K } from "@/lib/free/toAnn";
+import type { FreeBg, FreeDoc } from "@/lib/free/types";
 import { useEditorStore } from "@/store/editor";
 
 export type Edit = { pos: number; att: string; ann: string | null };
@@ -70,14 +73,15 @@ const HOLD_MOVE = 2.5;
 const HOLD_MIN_PX = 28;
 
 /** Bild ausfüllen: Stift, Marker, Formen, Haken, Text; Auswählen, Drehen und Ändern; Zoomen und Bewegen außerhalb des Blatts */
-export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
+export function Annotate({ e, onClose, free }: { e: Edit; onClose: () => void; /** Papier-Modus: Freihand-Fläche statt Bild */ free?: { doc: FreeDoc; onSave: (d: FreeDoc) => void } }) {
   const editor = useEditorStore((s) => s.editor);
   const [url, setUrl] = useState<string | null>(null);
-  const [size, setSize] = useState<[number, number]>([1000, 750]);
+  const [size, setSize] = useState<[number, number]>(free ? [ANN_W, free.doc.h * FREE_K] : [1000, 750]);
+  const [fbg, setFbg] = useState<FreeBg>(free?.doc.bg ?? "kariert");
   const [hist, setHist] = useState<{ stack: AnnItem[][]; i: number }>(() => ({ stack: [parseAnn(e.ann)?.items ?? []], i: 0 }));
   const items = hist.stack[hist.i]!;
   const [draft, setDraft] = useState<AnnItem[] | null>(null);
-  const [tool, setTool] = useState<Tool>("select");
+  const [tool, setTool] = useState<Tool>(free ? "pen" : "select");
   const [color, setColor] = useState(COLORS[0]!);
   const [w, setW] = useState(3);
   const [mw, setMw] = useState(22);
@@ -138,13 +142,13 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   /** Antippen neben dem Blatt (ohne Ziehen) wählt ab */
   const panTap = useRef(false);
 
-  useEffect(() => watchAttachmentUrl(e.att, setUrl), [e.att]);
+  useEffect(() => (free ? undefined : watchAttachmentUrl(e.att, setUrl)), [e.att, free]);
   useEffect(() => {
-    if (!url) return;
+    if (!url || free) return;
     const im = new Image();
     im.onload = () => setSize([im.naturalWidth, im.naturalHeight]);
     im.src = url;
-  }, [url]);
+  }, [url, free]);
   useEffect(() => {
     const el = vpRef.current;
     if (!el) return;
@@ -156,18 +160,28 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
 
   const ratio = size[0] / size[1];
   const H = ANN_W / ratio;
-  const fitW = Math.max(120, Math.min(vp[0] - 24, (vp[1] - 24) * ratio));
+  // Freihand-Blatt: an der Breite ausgerichtet, nach unten verschiebbar; Bild: ganz im Fenster
+  const fitW = free ? Math.max(120, Math.min(vp[0] - 24, 1100)) : Math.max(120, Math.min(vp[0] - 24, (vp[1] - 24) * ratio));
   const fitH = fitW / ratio;
   const baseL = (vp[0] - fitW) / 2;
-  const baseT = (vp[1] - fitH) / 2;
+  const baseT = free && fitH > vp[1] - 24 ? 12 : (vp[1] - fitH) / 2;
   const unit = (fitW * view.s) / ANN_W; // Bildschirm-Pixel je Einheit
   unitRef.current = unit;
   const work = draft ?? items;
 
   const commit = useCallback((next: AnnItem[]) => {
+    if (free) {
+      // Blatt wächst mit, wenn nahe am unteren Rand gezeichnet wird
+      let m = 0;
+      for (const it of next) {
+        const b = itemBox(it);
+        m = Math.max(m, b.y + b.h);
+      }
+      setSize(([w0, h0]) => (m > h0 - 40 ? [w0, Math.ceil((m + 250) / 100) * 100] : [w0, h0]));
+    }
     setHist((h) => ({ stack: [...h.stack.slice(0, h.i + 1), next].slice(-60), i: Math.min(h.i + 1, 59) }));
     setDraft(null);
-  }, []);
+  }, [free]);
   const undo = () => {
     setTyping(null);
     setGuide(null);
@@ -208,7 +222,12 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
     return clampView({ s, tx: px - cx * s - baseL, ty: py - cy * s - baseT });
   };
   const zoomBy = (f: number) => setView((v) => zoomAt(v, v.s * f, vp[0] / 2, vp[1] / 2));
-  const fit = () => setView({ s: 1, tx: 0, ty: 0 });
+  const fit = () => {
+    if (free && fitH > vp[1] - 24) {
+      const k = (vp[1] - 24) / fitH;
+      setView({ s: k, tx: (fitW - fitW * k) / 2, ty: 0 });
+    } else setView({ s: 1, tx: 0, ty: 0 });
+  };
 
   // Auswahl, Rahmen und Griffe
   const selItem = sel !== null ? work[sel] : undefined;
@@ -982,6 +1001,11 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
       const ent = textOf(typing);
       finalItems = typing.i0 >= 0 ? items.map((it, i) => (i === typing.i0 ? ent : it)) : [...items, ent];
     }
+    if (free) {
+      free.onSave({ v: 1, h: Math.round(size[1] / FREE_K), bg: fbg, items: [], ...(finalItems.length ? { a: finalItems } : {}) });
+      onClose();
+      return;
+    }
     if (editor) {
       const node = editor.state.doc.nodeAt(e.pos);
       if (node?.type.name === "image" && node.attrs.att === e.att) {
@@ -1047,7 +1071,7 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
   const sep = <span className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Bild ausfüllen" data-testid="img-annotate" className="fixed inset-0 z-[96] flex flex-col bg-bg pt-[var(--top-gap)]">
+    <div role="dialog" aria-modal="true" aria-label={free ? "Freihand-Fläche" : "Bild ausfüllen"} data-testid={free ? "free-full" : "img-annotate"} className="fixed inset-0 z-[96] flex flex-col bg-bg pt-[var(--top-gap)]">
       <div className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-2 pt-2">
         <button type="button" aria-label="Rückgängig" disabled={hist.i === 0} onClick={undo} className={btn + " w-10 [@media(pointer:coarse)]:w-11"}>
           <Undo2 size={17} />
@@ -1080,6 +1104,19 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
         >
           <PenTool size={16} /> <span className="hidden md:inline">Nur Stift</span>
         </button>
+        {free && (
+          <>
+            <span className="mx-1 h-6 w-px bg-line" />
+            {(["leer", "kariert", "liniert", "punkte"] as FreeBg[]).map((b) => (
+              <button key={b} type="button" aria-pressed={fbg === b} data-testid={`ann-bg-${b}`} onClick={() => setFbg(b)} className={btn + " px-2.5 text-xs capitalize " + (fbg === b ? "bg-accent-soft text-accent" : "")}>
+                {b}
+              </button>
+            ))}
+            <button type="button" data-testid="ann-grow" onClick={() => setSize(([w0, h0]) => [w0, h0 + 500])} className={btn + " px-2.5 text-xs"}>
+              Blatt verlängern
+            </button>
+          </>
+        )}
         <span className="flex-1" />
         <button type="button" onClick={onClose} className="h-10 rounded-lg px-3 text-sm text-muted hover:bg-surface2 [@media(pointer:coarse)]:h-11">
           Abbrechen
@@ -1320,8 +1357,10 @@ export function Annotate({ e, onClose }: { e: Edit; onClose: () => void }) {
           className="absolute shadow-[0_2px_18px_rgba(0,0,0,.35)]"
           style={{ left: baseL, top: baseT, width: fitW, height: fitH, transformOrigin: "0 0", transform: `translate(${view.tx}px, ${view.ty}px) scale(${view.s})` }}
         >
+          {free && <div className="pointer-events-none absolute inset-0 bg-white" />}
           {url && <img src={url} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none" />}
           <svg data-testid="ann-svg" viewBox={`0 0 ${ANN_W} ${H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+            {free && <g data-testid="ann-paper" transform={`scale(${FREE_K})`} dangerouslySetInnerHTML={{ __html: bgSvg(fbg, H / FREE_K) }} />}
             <g dangerouslySetInnerHTML={{ __html: annSvgInner(shown) }} />
             <g dangerouslySetInnerHTML={{ __html: liveSvg }} />
             {guide && (

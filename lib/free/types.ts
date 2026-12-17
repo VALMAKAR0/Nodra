@@ -1,3 +1,5 @@
+import type { AnnItem } from "@/lib/annot";
+
 // Freihand-Fläche: Striche und einfache Formen in logischen Einheiten (Breite 800)
 export const FREE_W = 800;
 
@@ -9,14 +11,15 @@ export type Stroke = { id: string; t: "stroke"; tool: "pen" | "marker"; color: s
 export type Shape = { id: string; t: "line" | "arrow" | "rect" | "ellipse"; color: string; size: number; a: [number, number]; b: [number, number] };
 export type FreeItem = Stroke | Shape;
 
-export type FreeDoc = { v: 1; h: number; bg: FreeBg; items: FreeItem[] };
+/** a: Ebene aus dem Vollbild-Editor (Breite 1000), liegt unter den Strichen */
+export type FreeDoc = { v: 1; h: number; bg: FreeBg; items: FreeItem[]; a?: AnnItem[] };
 
 export const newFree = (h = 420, bg: FreeBg = "kariert"): FreeDoc => ({ v: 1, h, bg, items: [] });
 
 export function parseFree(s: string | null | undefined): FreeDoc {
   try {
     const d = JSON.parse(String(s ?? "")) as Partial<FreeDoc>;
-    if (d && Array.isArray(d.items)) return { v: 1, h: Math.max(160, Number(d.h) || 420), bg: (d.bg as FreeBg) ?? "kariert", items: d.items as FreeItem[] };
+    if (d && Array.isArray(d.items)) return { v: 1, h: Math.max(160, Number(d.h) || 420), bg: (d.bg as FreeBg) ?? "kariert", items: d.items as FreeItem[], ...(Array.isArray(d.a) && d.a.length ? { a: d.a } : {}) };
   } catch {}
   return newFree();
 }

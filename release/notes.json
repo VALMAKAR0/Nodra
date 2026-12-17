@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.24",
+    "date": "2026-12-14",
+    "notes": [
+      "Freihand-Flächen öffnen im Vollbild: Doppeltipp (Finger, Stift) oder Doppelklick, außerdem der Button „Vollbild“ an der Fläche und auf Freihand-Seiten",
+      "Im Vollbild gibt es alle Stifte aus der Bildbearbeitung: Kugelschreiber, Pinsel, Kalligrafie, Bleistift, Kreide, Marker, Radierer, Formen, Pfeile, Haken, Text, Auswählen und Drehen",
+      "Papier wählbar (leer, kariert, liniert, Punkte), das Blatt wächst beim Zeichnen am unteren Rand mit oder per „Blatt verlängern“",
+      "Bisherige Striche der Fläche werden beim Öffnen übernommen und bleiben danach bearbeitbar"
+    ]
+  },
+  {
     "version": "1.0.23",
     "date": "2026-12-14",
     "notes": [

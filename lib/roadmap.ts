@@ -122,6 +122,7 @@ export const roadmap: RoadmapStep[] = [
       i("Editor-Feinschliff (erledigt, 1.0.21)", "Tabellen mit Kopfspalte und einstellbaren Linien, Überschrift und Umschalt+Enter wie gewünscht, Lupe beim Markieren, Pfad mit Ordner oben."),
       i("Markier-Menü und Tabellen-Nachbesserung (erledigt, 1.0.22)", "Neues Menü mit Text/H1–H3, zuverlässiges Öffnen beim Markieren, Kopf-/Inhaltsausrichtung auch für vorhandene Tabellen, runde Punkte in Zellen."),
       i("Markier-Menü: ruhiger und mächtiger (erledigt, 1.0.23)", "Menü erst nach dem Loslassen, Teilmarkierung einer Überschrift zu Text, ausgebautes Markier-Menü (Block, Farben, Formel, Suchen)."),
+      i("Freihand-Vollbild-Editor (erledigt, 1.0.24)", "Doppeltipp öffnet die Freihand-Fläche im Vollbild mit allen Stiften, Radierer, Formen, Text und wählbarem Papier."),
     ],
   },
   {

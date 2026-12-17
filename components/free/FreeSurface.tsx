@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { useFree } from "@/components/free/store";
-import { bgSvg, strokePath, shapeSvg } from "@/lib/free/render";
+import { annLayerSvg, bgSvg, strokePath, shapeSvg } from "@/lib/free/render";
 import { FREE_W, fid, itemBox, itemPoints, moveItem, type FreeDoc, type FreeItem, type Shape, type Stroke } from "@/lib/free/types";
 
 /** Zwischenablage für Freihand-Striche (zwischen Flächen) */
@@ -309,6 +309,7 @@ export function FreeSurface({ id, doc, onChange, editable, className }: { id: st
   // beim Radieren zeigt cur schon den Stand ohne die getroffenen Striche, curRef bleibt bis zum Loslassen
   const shown = cur;
   const bg = useMemo(() => bgSvg(shown.bg, shown.h), [shown.bg, shown.h]);
+  const annSvg = useMemo(() => annLayerSvg({ v: 1, h: 0, bg: "leer", items: [], a: shown.a }), [shown.a]);
   const touchAction = editable && finger ? "none" : "pan-y";
   const box = selBox && drag ? ([selBox[0] + drag[0], selBox[1] + drag[1], selBox[2] + drag[0], selBox[3] + drag[1]] as Box) : selBox;
 
@@ -327,6 +328,7 @@ export function FreeSurface({ id, doc, onChange, editable, className }: { id: st
         onPointerCancel={onUp}
       >
         <g dangerouslySetInnerHTML={{ __html: bg }} />
+        {shown.a?.length ? <g data-testid="free-ann-layer" dangerouslySetInnerHTML={{ __html: annSvg }} /> : null}
         {shown.items.map((it) => {
           const moving = drag && sel.includes(it.id);
           const tr = moving ? `translate(${drag[0]} ${drag[1]})` : undefined;

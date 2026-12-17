@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
-import { PenLine, Trash2 } from "lucide-react";
+import { Maximize2, PenLine, Trash2 } from "lucide-react";
 import { FreeSurface } from "@/components/free/FreeSurface";
+import { openFreeFull } from "@/components/free/full";
 import { newFree, parseFree, type FreeDoc } from "@/lib/free/types";
 import { eid } from "@/lib/draw/types";
 import { useUi } from "@/store/ui";
@@ -29,26 +30,42 @@ function FreeBlockView({ node, editor, getPos }: NodeViewProps) {
     },
     [editor, getPos],
   );
+  const full = () => openFreeFull(doc, onChange);
+  // Doppeltipp (Finger oder Stift) und Doppelklick öffnen das Vollbild, solange nicht direkt gezeichnet wird
+  const lastTap = useRef(0);
+  const onUp = (e: React.PointerEvent) => {
+    if (editable || e.pointerType === "mouse") return;
+    const t = Date.now();
+    if (t - lastTap.current < 350) {
+      lastTap.current = 0;
+      full();
+    } else lastTap.current = t;
+  };
   const remove = () => {
     const pos = typeof getPos === "function" ? getPos() : undefined;
     if (typeof pos !== "number") return;
     editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
   };
   return (
-    <NodeViewWrapper className="nodra-free my-3" data-free-id={id} contentEditable={false}>
+    <NodeViewWrapper className="nodra-free my-3" data-free-id={id} contentEditable={false} onPointerUp={onUp} onDoubleClick={() => !editable && full()}>
       <div className={"overflow-hidden rounded-lg border " + (editable ? "border-accent/60 shadow-[0_0_0_3px_var(--color-accent-soft)]" : "border-line")}>
         <FreeSurface id={id} doc={doc} onChange={onChange} editable={editable} />
       </div>
-      {!editable && (
-        <div className="mt-1.5 flex gap-1.5">
+      <div className="mt-1.5 flex gap-1.5">
+        <button type="button" data-testid="free-full-open" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-10" onClick={full}>
+          <Maximize2 size={14} /> Vollbild
+        </button>
+        {!editable && (
+          <>
           <button type="button" data-testid="free-edit" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-10" onClick={() => useUi.setState({ mode: "freihand", ribbonOpen: true })}>
             <PenLine size={14} /> Zeichnen
           </button>
           <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs text-muted hover:bg-surface2 hover:text-danger [@media(pointer:coarse)]:h-10" onClick={remove}>
             <Trash2 size={14} /> Entfernen
           </button>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </NodeViewWrapper>
   );
 }

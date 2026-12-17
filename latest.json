@@ -1,9 +1,19 @@
 {
-  "version": "1.0.29",
-  "build": 81,
+  "version": "1.0.30",
+  "build": 82,
   "date": "2026-12-17",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.29/nodra-1.0.29.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.30/nodra-1.0.30.apk",
   "history": [
+    {
+      "version": "1.0.30",
+      "date": "2026-12-17",
+      "notes": [
+        "Neu: Unterbrechung mit einem Handgriff – eine Linie oder ein Rechteck wählen, im Panel nur eingeben, wie groß es auf dem Blatt sein soll (mm). Die Lücke kommt automatisch in die Mitte, alle Kanten und Mittellinien des Teils werden mitgekürzt, Maße zeigen weiter die echte Länge",
+        "Neu: Feld – alle Blätter einer Zeichnung liegen nebeneinander auf einer Fläche. Ein Tipp auf ein anderes Blatt macht es zum aktiven Blatt, dort kannst du sofort zeichnen; die anderen Blätter bleiben zum Nachschauen von Maßen sichtbar. Unten rechts: „Feld“ schaltet es ein und aus, „Alle“ holt alle Blätter in die Ansicht",
+        "Neu: Die Aufgabe liegt mit auf dem Feld – der Aufgabentext als Notizblatt und jedes Foto als eigenes Blatt. Ein Tipp darauf öffnet die Aufgabe",
+        "Neu: Zur Aufgabe lassen sich weitere Notizblätter anlegen (Maße, Hinweise, Teilaufgaben), jedes erscheint als Blatt auf dem Feld"
+      ]
+    },
     {
       "version": "1.0.29",
       "date": "2026-12-17",
@@ -140,14 +150,6 @@
         "Ausfüllen: Das Textfeld bricht beim Bearbeiten nicht mehr um und sitzt genau dort, wo der Text im Ergebnis steht (vorher war die Vorschau schmaler und verschoben).",
         "Ausfüllen: Ziehen auf dem Blatt bewegt es nur noch, auch mit dem Textwerkzeug – ein Textfeld entsteht erst beim Antippen, nicht beim Ziehen. Ebenso bewegt Ziehen auf leerer Fläche mit „Auswählen“ das Blatt.",
         "Ausfüllen: Die Textgröße lässt sich als Zahl antippen und eintippen; die Knöpfe daneben gehen immer genau einen Schritt, beim Halten wiederholen sie schnell. Das gilt auch für Haken und Kreuze und den Zeilenabstand."
-      ]
-    },
-    {
-      "version": "1.0.15",
-      "date": "2026-12-14",
-      "notes": [
-        "Bilder: Halten auf ein Bild (oder Rechtsklick) öffnet ein Menü mit „Bild kopieren“ (mit Drehung und Zuschnitt, ohne das Ausgefüllte), „Kopieren mit Ausgefülltem“, „Ausschneiden“ und „Bild darunter einfügen“.",
-        "Bilder: Wird ein Bild mit Ausgefülltem kopiert, ausgeschnitten und eingefügt, bleibt das Ausgefüllte bearbeitbar – Striche und Texte lassen sich weiter verschieben, radieren und ändern, sie sind nicht ins Bild eingerechnet. Das gilt auch für Strg+C, Strg+X und Strg+V auf einem gewählten Bild. In anderen Apps landet das Bild als normales Bild (bei „mit Ausgefülltem“ eingerechnet)."
       ]
     }
   ]

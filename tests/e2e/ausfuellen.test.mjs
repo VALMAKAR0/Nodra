@@ -603,4 +603,49 @@ export const tests = {
     await b.click();
     assert.equal(await b.getAttribute("aria-pressed"), "false");
   },
+
+  "Ausfüllen: Text springt beim Übernehmen nicht, Eingabe hat nur einen Rahmen": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openAnnotate(page);
+    // Schwarzer Text auf hellem Blatt: obere und untere Kante der dunklen Pixel im Ausschnitt
+    const ink = async (clip) => {
+      const buf = await page.screenshot({ clip });
+      return page.evaluate(async (b64) => {
+        const img = await createImageBitmap(await (await fetch("data:image/png;base64," + b64)).blob());
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let y0 = 1e9, y1 = -1, x0 = 1e9;
+        for (let y = 0; y < c.height; y++)
+          for (let x = 0; x < c.width; x++) {
+            const i = (y * c.width + x) * 4;
+            if (d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 110 && Math.abs(d[i + 2] - d[i]) < 40) {
+              y0 = Math.min(y0, y);
+              y1 = Math.max(y1, y);
+              x0 = Math.min(x0, x);
+            }
+          }
+        return { y0, y1, x0, scale: img.width };
+      }, buf.toString("base64"));
+    };
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Vergrößern" }).click();
+    await page.locator("[data-ann-tool=text]").click();
+    await page.mouse.click(500, 420);
+    await page.getByTestId("ann-text").fill("glue gun");
+    await page.waitForTimeout(300);
+    const clip = { x: 440, y: 360, width: 360, height: 160 };
+    // eine einzige Rahmenlinie: der Browser-Umriss des Felds ist aus
+    assert.equal(await page.getByTestId("ann-text").evaluate((el) => getComputedStyle(el).outlineStyle), "none", "kein zweiter Rahmen");
+    const a = await ink(clip);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    const b = await ink(clip);
+    assert.ok(a.y1 > 0 && b.y1 > 0, "Text gefunden");
+    assert.ok(Math.abs(a.y0 - b.y0) <= 2 && Math.abs(a.y1 - b.y1) <= 2, `Text springt senkrecht: ${a.y0}-${a.y1} gegen ${b.y0}-${b.y1}`);
+    assert.ok(Math.abs(a.x0 - b.x0) <= 2, "Text springt seitlich");
+  },
 };

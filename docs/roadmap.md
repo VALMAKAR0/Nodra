@@ -81,6 +81,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Freihand-Vollbild-Editor (erledigt, 1.0.24):** Doppeltipp öffnet die Freihand-Fläche im Vollbild mit allen Stiften, Radierer, Formen, Text und wählbarem Papier.
 - **Side Notes (erledigt, 1.0.25):** Side Notes: grauer, kursiver, kleinerer Text als leise Randbemerkung, auch in Überschriften (Menü, Leiste, ((…)), /n, Slash).
 - **Sonnenlicht, Entzerr-Qualität, Linien-Fix (erledigt, 1.0.26):** Sonnenlicht-Ansicht für draußen, schärferes Entzerren mit höherer Bildauflösung, Linien verbinden sich nach dem Verschieben wieder.
+- **Profil, Login-Upgrade, Einleitung, Textfeld (erledigt, 1.0.27):** Eigenes Profil mit Avatar und Anmeldung, Einleitung beim ersten Öffnen, ruhigeres Textfeld im Ausfüllen.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.

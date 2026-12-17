@@ -176,6 +176,13 @@ h3,
 .nodra-prose li > p { margin: 0; }
 .nodra-prose li + li { margin-top: 0.25rem; }
 .nodra-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+/* Einleitung beim ersten Öffnen */
+@keyframes nodra-intro-in { from { opacity: 0; transform: translateX(var(--dx, 24px)); } to { opacity: 1; transform: none; } }
+@keyframes nodra-intro-ring { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.55); } }
+.intro-ring { animation: nodra-intro-ring 2.4s ease-out infinite; }
+[data-motion="aus"] .intro-ring { animation: none; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .intro-ring { animation: none; opacity: 0; } }
+
 /* Side Note: leise Randbemerkung, auch in Überschriften */
 .nodra-prose [data-side] { color: var(--muted); font-style: italic; font-size: 0.78em; font-weight: 400; letter-spacing: 0; opacity: 0.95; }
 .nodra-prose [data-side] a, .nodra-prose [data-side] code { font-size: inherit; }

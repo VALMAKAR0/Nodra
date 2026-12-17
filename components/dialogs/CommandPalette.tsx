@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, CalendarDays, Download, FilePlus2, FileUp, FolderPlus, Hash, ListTree, Maximize2, Search, Settings, Sparkles, StickyNote, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, CalendarDays, Download, FilePlus2, FileUp, FolderPlus, Hash, HelpCircle, ListTree, Maximize2, Search, Settings, Sparkles, StickyNote, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
 import { searchPages } from "@/components/views/SearchView";
@@ -58,6 +58,8 @@ export function CommandPalette() {
     { label: "Volltextsuche", icon: Search, run: () => { setDialog(null); setView("search"); } },
     { label: "KI fragen (Zusammenfassen, Lernkarten, Quiz …)", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
     { label: "Einstellungen", icon: Settings, run: () => setDialog("settings") },
+    { label: "Profil und Anmeldung", icon: UserRound, run: () => setDialog("profile") },
+    { label: "Einführung ansehen", icon: HelpCircle, run: () => (setDialog(null), window.dispatchEvent(new Event("nodra-intro"))) },
     { label: "Papierkorb", icon: Trash2, run: () => { setDialog(null); setView("trash"); } },
     { label: "Archiv", icon: Archive, run: () => { setDialog(null); setView("archive"); } },
   ];

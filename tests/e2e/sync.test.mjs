@@ -1,4 +1,11 @@
-import { assert, open, openSettings } from "./helpers.mjs";
+import { assert, open } from "./helpers.mjs";
+
+/** Profil öffnen (dort liegt der Login) */
+async function openProfile(page) {
+  await page.getByTestId("profile-open").click();
+  await page.getByTestId("profile").waitFor();
+  await page.waitForTimeout(300);
+}
 import { install, newFake } from "./fakeSupabase.mjs";
 
 const MAIL = "markus@example.org";
@@ -12,7 +19,7 @@ async function device(page, f) {
 
 async function signIn(p, base, pass, expectStep) {
   await open(p, base);
-  await openSettings(p, "Daten & Sync");
+  await openProfile(p);
   await p.getByTestId("sync-email").fill(MAIL);
   await p.getByTestId("sync-send").click();
   await p.getByTestId("sync-code").fill("123456");
@@ -42,7 +49,7 @@ export const tests = {
     await a.keyboard.type("Zuerst D3 verleimen.");
     await a.waitForTimeout(900);
 
-    await openSettings(a, "Daten & Sync");
+    await openProfile(a);
     await a.getByTestId("sync-email").fill(MAIL);
     await a.getByTestId("sync-send").click();
     assert.match(await a.getByTestId("sync-spam-hint").innerText(), /Spam-Ordner/, "Hinweis auf den Spam-Ordner");
@@ -168,7 +175,7 @@ export const tests = {
 
     // Alles in der Cloud löschen
     await a.getByTestId("sync-wipe").waitFor({ state: "attached" }).catch(() => {});
-    await openSettings(a, "Daten & Sync");
+    await openProfile(a);
     await a.getByRole("button", { name: /Alles in der Cloud löschen/ }).click();
     await a.getByTestId("sync-wipe").click();
     await a.locator("[data-step=email]").waitFor({ timeout: 10000 });
@@ -188,7 +195,7 @@ export const tests = {
     await a.keyboard.type("Skizzen");
     await a.keyboard.press("Enter");
     await a.waitForTimeout(500);
-    await openSettings(a, "Daten & Sync");
+    await openProfile(a);
     await a.getByTestId("sync-email").fill(MAIL);
     await a.getByTestId("sync-send").click();
     await a.getByTestId("sync-code").fill("123456");

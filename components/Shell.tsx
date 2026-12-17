@@ -1,7 +1,7 @@
 "use client";
 
 import { TagsDialog } from "@/components/dialogs/TagsDialog";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { prefetchExport } from "@/lib/export";
 import { Capacitor } from "@capacitor/core";
 import { useUi } from "@/store/ui";
@@ -28,6 +28,8 @@ import { initErrorLog } from "@/lib/errorLog";
 import { markSeen, seenVersion } from "@/lib/whatsNew";
 import { APP_VERSION } from "@/lib/version";
 import { WhatsNewDialog } from "@/components/dialogs/WhatsNew";
+import { ProfileDialog } from "@/components/dialogs/ProfileDialog";
+import { Intro, introDue } from "@/components/Intro";
 import { FeedbackDialog } from "@/components/dialogs/Feedback";
 import { ensureSeed, purgeTrash, trashDays, requestPersistentStorage } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
@@ -55,6 +57,21 @@ export function Shell() {
   const { view, dialog, theme, setTheme, setDialog, setSidebarCollapsed, setSpellcheck } = useUi();
   const { active } = useWorkspaces();
   const mainRef = useRef<HTMLElement>(null);
+  const [intro, setIntro] = useState(false);
+  // Einleitung: beim ersten Öffnen (nach dem Ladebildschirm) und auf Wunsch aus dem Profil
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (introDue()) {
+      const wait = () => (document.getElementById("nodra-splash") && !document.getElementById("nodra-splash")!.classList.contains("is-done") ? (timer = setTimeout(wait, 400)) : (timer = setTimeout(() => setIntro(true), 500)));
+      wait();
+    }
+    const again = () => setIntro(true);
+    window.addEventListener("nodra-intro", again);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("nodra-intro", again);
+    };
+  }, []);
   usePwaSetup();
   usePageIndexSync();
   const panel = useUi((s) => s.panel);
@@ -276,6 +293,7 @@ export function Shell() {
       {dialog === "settings" && <SettingsDialog />}
       {dialog === "update" && <UpdateDialog />}
       {dialog === "whatsnew" && <WhatsNewDialog />}
+      {dialog === "profile" && <ProfileDialog />}
       {dialog === "feedback" && <FeedbackDialog />}
       {dialog === "export" && <ExportDialog />}
       {dialog === "import" && <ImportDialog />}
@@ -292,6 +310,7 @@ export function Shell() {
       {dialog === "tags" && <TagsDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}
       <FeaturePopoverHost />
+      {intro && <Intro onClose={() => setIntro(false)} />}
     </div>
   );
 }

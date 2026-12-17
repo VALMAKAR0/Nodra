@@ -125,6 +125,7 @@ export const roadmap: RoadmapStep[] = [
       i("Freihand-Vollbild-Editor (erledigt, 1.0.24)", "Doppeltipp öffnet die Freihand-Fläche im Vollbild mit allen Stiften, Radierer, Formen, Text und wählbarem Papier."),
       i("Side Notes (erledigt, 1.0.25)", "Side Notes: grauer, kursiver, kleinerer Text als leise Randbemerkung, auch in Überschriften (Menü, Leiste, ((…)), /n, Slash)."),
       i("Sonnenlicht, Entzerr-Qualität, Linien-Fix (erledigt, 1.0.26)", "Sonnenlicht-Ansicht für draußen, schärferes Entzerren mit höherer Bildauflösung, Linien verbinden sich nach dem Verschieben wieder."),
+      i("Profil, Login-Upgrade, Einleitung, Textfeld (erledigt, 1.0.27)", "Eigenes Profil mit Avatar und Anmeldung, Einleitung beim ersten Öffnen, ruhigeres Textfeld im Ausfüllen."),
     ],
   },
   {

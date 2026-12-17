@@ -287,6 +287,28 @@ export function textWidth(s: string, h: number, bold?: boolean, italic?: boolean
 }
 
 export const LH = 1.25;
+/**
+ * Versatz (in Einheiten), um den die Schrift im Eingabefeld (CSS-Zeilenbox) nach unten rutscht, verglichen mit dem fertigen SVG-Text
+ * (Grundlinie „hanging“). Mit diesem Ausgleich springt der Text beim Schreiben und beim Übernehmen nicht.
+ */
+export function inputShift(h: number, lh: number, bold?: boolean, italic?: boolean, ff?: FontKey): number {
+  try {
+    meas ??= document.createElement("canvas").getContext("2d");
+    if (!meas) return 0;
+    meas.font = fontStr(h, bold, italic, ff);
+    const m = meas.measureText("Hg");
+    const A = m.fontBoundingBoxAscent;
+    const D = m.fontBoundingBoxDescent;
+    const hang = m.hangingBaseline;
+    if (!(A > 0) || !(D >= 0) || typeof hang !== "number") return 0;
+    // CSS: Grundlinie = halber Zeilenabstand über/unter der Schrifthöhe + Aufstieg
+    const css = (h * lh - (A + D)) / 2 + A;
+    // SVG hanging: Grundlinie liegt hangingBaseline unter der Oberkante
+    return hang - css;
+  } catch {
+    return 0;
+  }
+}
 /** Zeilenabstand in Einheiten */
 const lineStep = (it: AnnText) => it.h * (it.lh ?? LH);
 /** Zeile mit „- “ am Anfang ist ein Listenpunkt: Punkt vorn, der Text rückt ein. Bei zentriertem oder rechtsbündigem Text steht der Punkt direkt vor dem Text. */
@@ -309,7 +331,8 @@ export function textGeom(it: AnnText) {
       return q.ind + textWidth(q.text, it.h, it.b, it.i, it.ff);
     }),
   );
-  const h = (lines.length - 1) * lineStep(it) + it.h * LH;
+  // Höhe: Schrifthöhe samt Unterlängen, ohne Leerraum unter der letzten Zeile (der Rahmen sitzt so mittig um die Schrift)
+  const h = (lines.length - 1) * lineStep(it) + it.h * 1.08;
   const pad = it.bg || it.bd ? it.h * 0.3 : 0;
   return { lines, w, h, pad };
 }

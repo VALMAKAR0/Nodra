@@ -86,7 +86,7 @@ const Check1 = ({ ok, children }: { ok: boolean; children: React.ReactNode }) =>
 );
 
 /** Cloud-Sync einrichten und verwalten (Einstellungen → Daten & Sync) */
-export function SyncCard() {
+export function SyncCard({ hideHead = false }: { hideHead?: boolean } = {}) {
   const s = useSync();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
@@ -200,7 +200,7 @@ export function SyncCard() {
 
   return (
     <div className="s-card space-y-3" data-testid="sync-card" data-phase={s.phase} data-step={step}>
-      {head}
+      {!hideHead && head}
       <Stepper at={stepNo(step)} />
 
       {step === "email" && (

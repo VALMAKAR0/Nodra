@@ -4,7 +4,6 @@ import { Select as Pick } from "@/components/ui/Select";
 import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
 import { loadSnippets, saveSnippets, type Snippet } from "@/lib/snippets";
 import { loadQuickTime, saveQuickTime } from "@/lib/quickNote";
-import { SyncCard } from "@/components/sync/SyncCard";
 import { comboLabel, comboOf, KEY_ACTIONS, keyOf, loadKeys, saveKeys } from "@/components/editor/textExtras";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -725,7 +724,11 @@ function DatenTab() {
         <span className="text-sm text-muted">Immer an</span>
       </Row>
       <BackupRows />
-      <SyncCard />
+      <Row title="Konto und Sync" desc="Anmelden, Geräte abgleichen und dein Profil findest du jetzt im eigenen Profil.">
+        <button type="button" data-testid="settings-profile" className={ghostBtn + " !py-1.5 text-xs"} onClick={() => useUi.getState().setDialog("profile")}>
+          Profil öffnen
+        </button>
+      </Row>
     </>
   );
 }

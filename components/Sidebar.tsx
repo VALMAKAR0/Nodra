@@ -18,6 +18,9 @@ import { todayIso } from "@/lib/report";
 import { PageTree } from "@/components/PageTree";
 import { TREE_SORTS, type TreeSort } from "@/lib/order";
 import { useEffect, useState } from "react";
+import { Avatar } from "@/components/ui/Avatar";
+import { useProfile } from "@/lib/profile";
+import { useSync } from "@/lib/sync/engine";
 
 function useTreeSort(): [TreeSort, (s: TreeSort) => void] {
   const [v, setV] = useState<TreeSort>("own");
@@ -240,7 +243,8 @@ export function Sidebar() {
           </div>
         </nav>
 
-        <div className="flex gap-1 border-t border-line p-2 pb-1">
+        <ProfileRow />
+        <div className="flex gap-1 p-2 pb-1 pt-0">
           <button type="button" onClick={() => setPanel("ai")} className={navBtn + " flex-1"}>
             <Sparkles size={17} className="text-accent" /> KI
           </button>
@@ -261,5 +265,32 @@ export function Sidebar() {
         </button>
       </aside>
     </>
+  );
+}
+
+/** Profil unten in der Seitenleiste: Avatar, Name und Stand des Kontos. Antippen öffnet das Profil. */
+function ProfileRow() {
+  const profile = useProfile();
+  const email = useSync((s) => s.email);
+  const phase = useSync((s) => s.phase);
+  const setDialog = useUi((s) => s.setDialog);
+  const signedIn = phase !== "off";
+  const name = profile.name.trim() || (email ? email.split("@")[0] : "") || "Profil";
+  const sub = !signedIn ? "Anmelden und synchronisieren" : phase === "syncing" ? "Gleicht ab …" : phase === "offline" ? "Offline" : phase === "error" || phase === "locked" || phase === "login" ? "Braucht dich" : "Synchron";
+  return (
+    <div className="border-t border-line p-2 pb-1">
+      <button
+        type="button"
+        data-testid="profile-open"
+        onClick={() => setDialog("profile")}
+        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface2"
+      >
+        <Avatar name={profile.name} email={email} color={profile.color} size={34} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{name}</span>
+          <span className={"block truncate text-xs " + (phase === "error" || phase === "locked" || phase === "login" || phase === "offline" ? "text-danger" : "text-muted")}>{sub}</span>
+        </span>
+      </button>
+    </div>
   );
 }

@@ -9,7 +9,7 @@ import { arrowAt } from "@/lib/arrows";
 import { useBack } from "@/lib/back";
 import { watchAttachmentUrl } from "@/lib/attachments";
 import {
-  ANN_W, FONTS, LH, PEN_KINDS, textGeom, textWidth, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
+  ANN_W, FONTS, LH, PEN_KINDS, inputShift, textGeom, textWidth, annSvgInner, cleanVia, eraseAt, fitLine, hitItem, insertVia, isMarker, itemBox, itemSvg, lineMid, moveItem, moveVia, normBox, parseAnn, recolor, rotOf, rotateItem, scaleItem, snapAngle, straighten, unrotate,
   type Ann, type AnnItem, type AnnLine, type AnnText, type Dash, type FontKey, type PenKind, type Pt,
 } from "@/lib/annot";
 import { bgSvg } from "@/lib/free/render";
@@ -334,8 +334,8 @@ export function Annotate({ e, onClose, free }: { e: Edit; onClose: () => void; /
   const taInner =
     typing && typingHandles
       ? {
-          // der erste Zeilenabstand sitzt in der Zeile, daher nach oben ausgleichen
-          marginTop: `${-((typing.lh - LH) / 2) * typing.h}px`,
+          // Schrift im Feld sitzt genau dort, wo der fertige Text steht (kein Springen beim Übernehmen)
+          marginTop: `${inputShift(typing.h, typing.lh, typing.b, typing.i, typing.ff)}px`,
           ...(typing.rot ? { transform: `rotate(${typing.rot}deg)`, transformOrigin: `${typingHandles.c[0] - typing.x}px ${typingHandles.c[1] - typing.y}px` } : {}),
         }
       : null;
@@ -1478,9 +1478,7 @@ export function Annotate({ e, onClose, free }: { e: Edit; onClose: () => void; /
                 caretColor: "transparent",
                 color: typing.c,
                 background: typing.bg ?? "transparent",
-                // Rahmen mit Luft um den Text, immer gleich dünn auf dem Bildschirm
-                outline: `${1.5 / unit}px solid #2563eb`,
-                outlineOffset: `${6 / unit}px`,
+                outline: "none",
                 fontWeight: typing.b ? 700 : 400,
                 fontStyle: typing.i ? "italic" : "normal",
                 textDecoration: typing.u ? "underline" : "none",
@@ -1495,7 +1493,6 @@ export function Annotate({ e, onClose, free }: { e: Edit; onClose: () => void; /
             />
               <div aria-hidden="true" data-testid="ann-caret-box" className="pointer-events-none absolute left-0 top-0" style={{ width: 0, height: 0, ...taInner }}>
                 <span data-testid="ann-caret" className="ann-caret absolute block" style={{ left: caretPos.x - 0.75 / unit, top: caretPos.y, width: 1.5 / unit, height: caretPos.h, background: "#2563eb" }} />
-                <span className="absolute block rounded-full" style={{ left: caretPos.x - 2.2 / unit, top: caretPos.y - 4 / unit, width: 4.4 / unit, height: 4.4 / unit, background: "#2563eb" }} />
               </div>
             </div>
           )}

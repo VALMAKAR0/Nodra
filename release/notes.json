@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.27",
+    "date": "2026-12-14",
+    "notes": [
+      "Neu: eigenes Profil – Avatar mit Initialen und Wunschfarbe, Anzeigename, Überblick (Seiten, Ordner, Anhänge) und Konto und Sync an einem Ort. Zu finden unten in der Seitenleiste, am Wolken-Symbol oben und in der Befehlspalette (Profil und Anmeldung)",
+      "Anmeldung überarbeitet: Vorteile vor dem Login (alle Geräte, Ende-zu-Ende verschlüsselt, ohne Passwort), dann die bekannten Schritte E-Mail, Code, Passphrase, Schlüssel. In den Einstellungen steht nur noch ein Verweis aufs Profil",
+      "Neu: Einleitung beim ersten Öffnen in fünf Schritten (Willkommen, Schreiben, Freihand und Zeichnen, Profil mit Name und Farbe, Aussehen inklusive Sonnenlicht). Erneut ansehen: Profil → Einführung ansehen oder die Adresse mit ?intro öffnen",
+      "Ausfüllen: Textfeld überarbeitet – der Text springt beim Schreiben und beim Übernehmen nicht mehr, es gibt nur noch einen Rahmen, der Cursor ist schlichter und der Rahmen sitzt mittig um die Schrift"
+    ]
+  },
+  {
     "version": "1.0.26",
     "date": "2026-12-14",
     "notes": [

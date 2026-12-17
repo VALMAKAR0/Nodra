@@ -1,6 +1,6 @@
 import { cross, dist, dot, lineLine, norm, polar, sub } from "./geom";
 import { filletNeighbours } from "./ops";
-import { eid, type DrawingDoc, type LineEnt, type P } from "./types";
+import { eid, type DrawingDoc, type Ent, type LineEnt, type P } from "./types";
 
 // Topologie der Kanten: Ecken wiederherstellen, Linien verbinden und an Abzweigen teilen
 const TOL = 0.01;
@@ -94,6 +94,17 @@ export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): Dra
     const b = before.get(e.id);
     if (e.t === "line" && b && b.t === "line" && b !== e) spots.push(b.a, b.b);
   }
+  // Rechtecke (Polylinien) und Bögen, die verschoben, geändert oder gelöscht wurden: alte und neue Eckpunkte prüfen,
+  // damit Linien, die an der alten Ecke geteilt waren, wieder zusammenwachsen
+  const corners = (e: Ent): P[] => (e.t === "poly" ? e.pts : e.t === "arc" ? [polar(e.c, e.r, e.a0), polar(e.c, e.r, e.a1)] : []);
+  for (const e of next.ents) {
+    const b = before.get(e.id);
+    if ((e.t === "poly" || e.t === "arc") && b !== e) {
+      spots.push(...corners(e));
+      if (b) spots.push(...corners(b));
+    }
+  }
+  for (const e of prev.ents) if ((e.t === "poly" || e.t === "arc") && !nextIds.has(e.id)) spots.push(...corners(e));
   if (o.cross) {
     const lines = next.ents.filter((e): e is LineEnt => e.t === "line" && !EXEMPT.has(e.lt));
     for (const c of lines) {

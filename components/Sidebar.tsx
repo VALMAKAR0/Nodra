@@ -278,14 +278,22 @@ function ProfileRow() {
   const name = profile.name.trim() || (email ? email.split("@")[0] : "") || "Profil";
   const sub = !signedIn ? "Anmelden und synchronisieren" : phase === "syncing" ? "Gleicht ab …" : phase === "offline" ? "Offline" : phase === "error" || phase === "locked" || phase === "login" ? "Braucht dich" : "Synchron";
   return (
-    <div className="border-t border-line p-2 pb-1">
+    <div className="relative border-t border-line p-2 pb-1">
+      {profile.banner && (
+        // Banner aus dem Profil schimmert leise durch und blendet nach oben aus
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-30"
+          style={{ backgroundImage: `url(${profile.banner})`, backgroundSize: "cover", backgroundPosition: `50% ${profile.bannerY}%`, maskImage: "linear-gradient(to top, #000 10%, transparent 95%)", WebkitMaskImage: "linear-gradient(to top, #000 10%, transparent 95%)" }}
+        />
+      )}
       <button
         type="button"
         data-testid="profile-open"
         onClick={() => setDialog("profile")}
-        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface2"
+        className="relative flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface2/70"
       >
-        <Avatar name={profile.name} email={email} color={profile.color} size={34} />
+        <Avatar name={profile.name} email={email} color={profile.color} src={profile.avatar} size={34} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{name}</span>
           <span className={"block truncate text-xs " + (phase === "error" || phase === "locked" || phase === "login" || phase === "offline" ? "text-danger" : "text-muted")}>{sub}</span>

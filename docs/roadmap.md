@@ -83,6 +83,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Sonnenlicht, Entzerr-Qualität, Linien-Fix (erledigt, 1.0.26):** Sonnenlicht-Ansicht für draußen, schärferes Entzerren mit höherer Bildauflösung, Linien verbinden sich nach dem Verschieben wieder.
 - **Profil, Login-Upgrade, Einleitung, Textfeld (erledigt, 1.0.27):** Eigenes Profil mit Avatar und Anmeldung, Einleitung beim ersten Öffnen, ruhigeres Textfeld im Ausfüllen.
 - **Google-Drive-Dateiweg (erledigt, 1.0.28):** Word (.docx) und Google-ZIP importieren, Seiten als Word exportieren, Teilen direkt nach Drive.
+- **Profil mit Banner, Einleitung mit Vorführungen (erledigt, 1.0.29):** Profilbild und Banner aus der Galerie, persönlichere Einleitung mit animierten Vorschauen, Linien-Fix nach dem Verschieben von Rechtecken.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.

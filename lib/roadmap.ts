@@ -127,6 +127,7 @@ export const roadmap: RoadmapStep[] = [
       i("Sonnenlicht, Entzerr-Qualität, Linien-Fix (erledigt, 1.0.26)", "Sonnenlicht-Ansicht für draußen, schärferes Entzerren mit höherer Bildauflösung, Linien verbinden sich nach dem Verschieben wieder."),
       i("Profil, Login-Upgrade, Einleitung, Textfeld (erledigt, 1.0.27)", "Eigenes Profil mit Avatar und Anmeldung, Einleitung beim ersten Öffnen, ruhigeres Textfeld im Ausfüllen."),
       i("Google-Drive-Dateiweg (erledigt, 1.0.28)", "Word (.docx) und Google-ZIP importieren, Seiten als Word exportieren, Teilen direkt nach Drive."),
+      i("Profil mit Banner, Einleitung mit Vorführungen (erledigt, 1.0.29)", "Profilbild und Banner aus der Galerie, persönlichere Einleitung mit animierten Vorschauen, Linien-Fix nach dem Verschieben von Rechtecken."),
     ],
   },
   {

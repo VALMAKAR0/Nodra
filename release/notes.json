@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.29",
+    "date": "2026-12-17",
+    "notes": [
+      "Zeichner: Wird ein Rechteck (oder ein Bogen) verschoben, wachsen Linien, die an der alten Ecke geteilt waren, wieder zusammen. Vorher blieb dort eine Kreuzung stehen, obwohl nichts mehr angrenzte",
+      "Neu: Profil mit Banner – ein Bild aus der Galerie hinter dem Profil, das nach unten weich ausblendet. Der Ausschnitt lässt sich nach oben oder unten schieben; ohne Bild gibt es einen Farbverlauf in deiner Avatar-Farbe",
+      "Neu: Profilbild aus der Galerie (Kamera-Symbol am Avatar). Es erscheint auch in der Seitenleiste, dort schimmert das Banner leise durch. Bilder werden vorher verkleinert und bleiben auf diesem Gerät",
+      "Profil überarbeitet: größerer Avatar, Überblick mit Symbolen, Konto und Sync als eigene Karte mit Vorteilen vor der Anmeldung und einer klaren Statusanzeige danach",
+      "Einleitung persönlicher: Sie begrüßt dich je nach Tageszeit mit Namen und fragt gleich am Anfang, wie sie dich nennen darf",
+      "Einleitung mit Vorführungen: kleine animierte Vorschauen zeigen Schreiben (Schrägstrich-Menü, Liste, Side Note), Freihand (Stift, Einkreisen, Marker), Zeichnen (Linien, Maße, Schraffur, Schriftfeld), den Sync zwischen Geräten und die drei Looks. Bei „weniger Bewegung“ stehen sie als fertiges Bild"
+    ]
+  },
+  {
     "version": "1.0.28",
     "date": "2026-12-17",
     "notes": [

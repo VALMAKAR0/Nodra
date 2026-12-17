@@ -153,16 +153,22 @@ export function SyncCard({ hideHead = false }: { hideHead?: boolean } = {}) {
   if (active && step !== "recovery") {
     const label = s.phase === "syncing" ? "Gleicht ab …" : s.phase === "offline" ? "Offline" : s.phase === "error" ? "Fehler" : "Synchron";
     return (
-      <div className="s-card space-y-3" data-testid="sync-card" data-phase={s.phase}>
-        {head}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-bg px-3 py-2 text-sm">
-          <span className="inline-flex items-center gap-1.5 font-medium" data-testid="sync-status">
-            {s.phase === "syncing" ? <Loader2 size={15} className="animate-spin" /> : s.phase === "offline" || s.phase === "error" ? <CloudOff size={15} /> : <Check size={15} className="text-accent" />}
-            {label}
+      <div className={(hideHead ? "" : "s-card ") + "space-y-3.5"} data-testid="sync-card" data-phase={s.phase}>
+        {!hideHead && head}
+        <div className="flex items-center gap-3.5 rounded-xl border border-line p-3.5" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%)" }}>
+          <span className={"inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full " + (s.phase === "offline" || s.phase === "error" ? "bg-danger/10 text-danger" : "bg-accent-soft text-accent")}>
+            {s.phase === "syncing" ? <Loader2 size={20} className="animate-spin" /> : s.phase === "offline" || s.phase === "error" ? <CloudOff size={20} /> : <Check size={20} />}
           </span>
-          <span className="text-muted">{s.email}</span>
-          <span className="text-muted">Zuletzt {when(s.last)}</span>
-          {s.pending > 0 && <span className="text-muted">{s.pending} offen</span>}
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold" data-testid="sync-status">
+              {label}
+            </p>
+            <p className="truncate text-muted">{s.email}</p>
+            <p className="text-xs text-muted">
+              Zuletzt {when(s.last)}
+              {s.pending > 0 ? ` · ${s.pending} offen` : ""}
+            </p>
+          </div>
         </div>
         {s.phase === "syncing" && <Progress label={s.step ?? "Gleicht ab"} done={s.done} total={s.total} />}
         {s.error && <p className="text-sm text-danger">{s.error}</p>}
@@ -199,7 +205,7 @@ export function SyncCard({ hideHead = false }: { hideHead?: boolean } = {}) {
   }
 
   return (
-    <div className="s-card space-y-3" data-testid="sync-card" data-phase={s.phase} data-step={step}>
+    <div className={(hideHead ? "" : "s-card ") + "space-y-3"} data-testid="sync-card" data-phase={s.phase} data-step={step}>
       {!hideHead && head}
       <Stepper at={stepNo(step)} />
 

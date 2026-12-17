@@ -7,7 +7,9 @@ export type Glass = "aus" | "dezent" | "mittel" | "stark";
 export type Motion = "aus" | "dezent" | "lebendig";
 /** Hintergrund von Startseite und Bibliothek: ruhig (flach), Leuchten oder Netz aus Knoten. Dokumente bleiben immer ruhig und fast schwarz. */
 export type Backdrop = "ruhig" | "leuchten" | "netz";
-export type Look = { theme: Theme; accent: Accent; hue: number; radius: Radius; labels: boolean; glass: Glass; motion: Motion; bg: Backdrop; /** Stand der Voreinstellungen */ v?: number };
+/** Helligkeit der dunklen Oberfläche: normal, heller (hellere Flächen, klarere Linien) oder Sonnenlicht (für draußen) */
+export type Lift = "normal" | "heller" | "sonne";
+export type Look = { lift: Lift; theme: Theme; accent: Accent; hue: number; radius: Radius; labels: boolean; glass: Glass; motion: Motion; bg: Backdrop; /** Stand der Voreinstellungen */ v?: number };
 
 /** Farbwelten: Name, Seite (dunkel), Fläche (dunkel), Akzent (dunkel), Zweitakzent (dunkel) für die Vorschau */
 export const THEMES: [Theme, string, string, string, string, string][] = [
@@ -49,6 +51,11 @@ export const MOTIONS: [Motion, string][] = [
   ["dezent", "Dezent"],
   ["lebendig", "Lebendig"],
 ];
+export const LIFTS: [Lift, string][] = [
+  ["normal", "Normal"],
+  ["heller", "Heller"],
+  ["sonne", "Sonnenlicht"],
+];
 export const BACKDROPS: [Backdrop, string][] = [
   ["ruhig", "Ruhig"],
   ["leuchten", "Leuchten"],
@@ -56,7 +63,7 @@ export const BACKDROPS: [Backdrop, string][] = [
 ];
 
 const KEY = "nodra-look";
-export const LOOK_DEFAULT: Look = { theme: "graphit", accent: "theme", hue: 215, radius: "standard", labels: false, glass: "mittel", motion: "lebendig", bg: "netz", v: 2 };
+export const LOOK_DEFAULT: Look = { lift: "normal", theme: "graphit", accent: "theme", hue: 215, radius: "standard", labels: false, glass: "mittel", motion: "lebendig", bg: "netz", v: 2 };
 
 /** alte Oberflächen (bis 0.13.3) auf die neuen Farbwelten abbilden */
 const OLD_SURFACE: Record<string, Theme> = { nacht: "graphit", standard: "graphit", kuehl: "ozean", warm: "sand", graphit: "graphit", aubergine: "aubergine", tanne: "wald", kontrast: "kontrast" };
@@ -71,6 +78,7 @@ export function loadLook(): Look {
     if (!raw.theme && (raw.accent as string) === "violett") l.accent = "theme";
     if (!(l.hue >= 0 && l.hue <= 360)) l.hue = LOOK_DEFAULT.hue;
     if (!BACKDROPS.some(([k]) => k === l.bg)) l.bg = "ruhig";
+    if (!LIFTS.some(([k]) => k === l.lift)) l.lift = "normal";
     // einmalig: wer noch den früheren Standard „Dezent“ hat, bekommt die neue, lebendigere Voreinstellung
     if ((raw.v ?? 1) < 2) {
       if (l.motion === "dezent") l.motion = "lebendig";
@@ -94,6 +102,7 @@ export function applyLook(l: Look) {
   d.glass = l.glass;
   d.motion = l.motion;
   d.bg = l.bg;
+  d.lift = l.lift;
   if (l.accent === "frei") {
     const h = Math.round(l.hue);
     const h2 = (h + 150) % 360;

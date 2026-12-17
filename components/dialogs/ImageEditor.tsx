@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEve
 import { Crop, FlipHorizontal2, FlipVertical2, LoaderCircle, RotateCcw, RotateCw, Scan, SlidersHorizontal, WandSparkles, X } from "lucide-react";
 import { db, type Attachment } from "@/lib/db";
 import {
-  applyAdjust, autoAdjust, baseDims, defaultEdit, defaultQuad, fullCrop, geometry, inscribed, isConvex, isIdentity, loadCanvas, makeCanvas,
+  HQ_SIDE, applyAdjust, autoAdjust, baseDims, defaultEdit, defaultQuad, fullCrop, geometry, inscribed, isConvex, isIdentity, loadCanvas, makeCanvas,
   noAdjust, render, toBlob, type Adjust, type Crop as CropT, type ImageEdit, type Quad,
 } from "@/lib/imageEdit";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
@@ -324,9 +324,9 @@ export function ImageEditor() {
       let blob: Blob = orig;
       let mime = att.mime;
       if (!identity) {
-        const out = render(await loadCanvas(orig, 2600), ed, 2400);
+        const out = render(await loadCanvas(orig, HQ_SIDE), ed, HQ_SIDE);
         mime = att.mime === "image/png" && out.width * out.height <= 1_500_000 ? "image/png" : "image/jpeg";
-        blob = await toBlob(out, mime, 0.9);
+        blob = await toBlob(out, mime, 0.94);
       }
       const t = Date.now();
       const id = crypto.randomUUID();

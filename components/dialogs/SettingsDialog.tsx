@@ -15,7 +15,7 @@ import { useUi, type SettingsTab, type Theme } from "@/store/ui";
 import { FONTS, LINES, SIZES, TYPO_DEFAULT, WIDTHS, loadTypo, saveTypo, type Typo } from "@/lib/typography";
 import { db } from "@/lib/db";
 import { CleanupPanel } from "@/components/dialogs/Cleanup";
-import { ACCENTS, BACKDROPS, GLASSES, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Look, type Motion, type Radius } from "@/lib/appearance";
+import { ACCENTS, BACKDROPS, GLASSES, LIFTS, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Lift, type Look, type Motion, type Radius } from "@/lib/appearance";
 import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
 import { ghostBtn, iconBtn, primaryBtn } from "@/components/ui/styles";
@@ -341,6 +341,13 @@ function LookRows() {
         </Row>
       )}
       <Head>Oberfläche</Head>
+      <Row title="Helligkeit im Dunkelmodus" desc="Heller hebt Flächen und Linien an. Sonnenlicht ist für draußen gedacht: deutlich hellere Flächen, kräftige Linien und weiße Schrift, damit nichts verschwimmt. Im hellen Modus ohne Wirkung. Die Zeichnung bleibt, wie sie ist.">
+        <Pick value={l.lift} data-testid="lift" onChange={(e) => put({ lift: e.target.value as Lift })}>
+          {LIFTS.map(([k, t]) => (
+            <option key={k} value={k}>{t}</option>
+          ))}
+        </Pick>
+      </Row>
       <Row title="Hintergrund" desc="Gilt für Startseite, Bibliothek und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben immer fast schwarz.">
         <Pick value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
           {BACKDROPS.map(([k, t]) => (

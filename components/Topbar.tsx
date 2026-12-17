@@ -2,7 +2,8 @@
 
 import { SyncChip } from "@/components/sync/SyncChip";
 import { useEffect, useState } from "react";
-import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun } from "lucide-react";
+import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun, SunMedium } from "lucide-react";
+import { loadLook, saveLook, type Lift } from "@/lib/appearance";
 import { useFolders, usePage } from "@/lib/hooks";
 import type { Folder } from "@/lib/db";
 import { useUi } from "@/store/ui";
@@ -89,11 +90,11 @@ export function Topbar() {
       <button
         type="button"
         onClick={() => setDialog("palette")}
-        className="hidden h-9 w-64 items-center gap-2 rounded-md border border-line bg-bg px-3 text-sm text-muted hover:border-accent md:flex"
+        className="hidden h-9 w-64 min-w-0 shrink items-center gap-2 rounded-md border border-line bg-bg px-3 text-sm text-muted hover:border-accent md:flex"
       >
         <Search size={15} />
-        <span className="flex-1 text-left">Suchen oder Befehl</span>
-        <kbd className="rounded border border-line px-1.5 text-[11px]">Strg K</kbd>
+        <span className="min-w-0 flex-1 truncate whitespace-nowrap text-left">Suchen oder Befehl</span>
+        <kbd className="hidden rounded border border-line px-1.5 text-[11px] xl:inline">Strg K</kbd>
       </button>
       <button type="button" aria-label="Suchen oder Befehl" onClick={() => setDialog("palette")} className={iconBtn + " md:hidden"}>
         <Search size={19} />
@@ -121,6 +122,7 @@ export function Topbar() {
       {view === "editor" && page && (
         <Menu label="Seitenmenü" className={iconBtn} trigger={<MoreHorizontal size={20} />} items={menuFor(page, "editor")} align="right" />
       )}
+      {dark && <LiftButton />}
       <button
         type="button"
         aria-label={dark ? "Helles Design" : "Dunkles Design"}
@@ -131,5 +133,30 @@ export function Topbar() {
         {dark ? <Sun size={19} /> : <Moon size={19} />}
       </button>
     </header>
+  );
+}
+
+/** Schnellschalter für draußen: Dunkelmodus im Sonnenlicht-Look und zurück */
+function LiftButton() {
+  const [lift, setLift] = useState<Lift>("normal");
+  useEffect(() => {
+    const r = () => setLift(loadLook().lift);
+    r();
+    window.addEventListener("nodra-look", r);
+    return () => window.removeEventListener("nodra-look", r);
+  }, []);
+  const on = lift !== "normal";
+  return (
+    <button
+      type="button"
+      aria-label="Sonnenlicht-Ansicht"
+      aria-pressed={on}
+      title={on ? "Sonnenlicht-Ansicht aus" : "Sonnenlicht-Ansicht: hellere Flächen und Linien für draußen"}
+      data-testid="lift-toggle"
+      onClick={() => saveLook({ ...loadLook(), lift: on ? "normal" : "sonne" })}
+      className={iconBtn + " hidden sm:inline-flex" + (on ? " !bg-accent-soft !text-accent" : "")}
+    >
+      <SunMedium size={19} />
+    </button>
   );
 }

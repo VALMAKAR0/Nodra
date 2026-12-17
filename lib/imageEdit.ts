@@ -43,7 +43,7 @@ export async function loadCanvas(blob: Blob, maxSide: number) {
   return c;
 }
 
-export const toBlob = (c: HTMLCanvasElement, mime: string, q = 0.9) =>
+export const toBlob = (c: HTMLCanvasElement, mime: string, q = 0.94) =>
   new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Bild konnte nicht erzeugt werden."))), mime, q));
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -67,7 +67,7 @@ export function warpSize(q: Quad, w: number, h: number): [number, number] {
   const p = q.map(([x, y]) => [x * w, y * h] as Pt);
   const ow = (dist(p[0]!, p[1]!) + dist(p[3]!, p[2]!)) / 2;
   const oh = (dist(p[0]!, p[3]!) + dist(p[1]!, p[2]!)) / 2;
-  const s = Math.min(1, 2400 / Math.max(ow, oh));
+  const s = Math.min(1, HQ_SIDE / Math.max(ow, oh));
   return [Math.max(1, Math.round(ow * s)), Math.max(1, Math.round(oh * s))];
 }
 
@@ -108,47 +108,126 @@ function homography(dst: Pt[], src: Pt[]) {
   return solve(a, b);
 }
 
+/** Obergrenze für Ausgabe und Quelle: große Fotos behalten ihre Schärfe, schwache Geräte bleiben darunter */
+export const HQ_SIDE = (() => {
+  try {
+    const m = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    return m && m < 3 ? 3000 : 4096;
+  } catch {
+    return 4096;
+  }
+})();
+
+/** Catmull-Rom-Gewichte für den Abstand t (0 bis 1) zwischen den beiden mittleren Stützpunkten */
+function cubic(t: number, w: Float64Array) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  w[0] = (-t3 + 2 * t2 - t) / 2;
+  w[1] = (3 * t3 - 5 * t2 + 2) / 2;
+  w[2] = (-3 * t3 + 4 * t2 + t) / 2;
+  w[3] = (t3 - t2) / 2;
+}
+
+/** Leichtes Nachschärfen (Unscharf maskieren, 3×3), gleicht die Weichheit des Entzerrens aus */
+function sharpen(d: Uint8ClampedArray, w: number, h: number, amount: number) {
+  const src = new Uint8ClampedArray(d);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const k = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const i = k + c;
+        const blur = (src[i - 4]! + src[i + 4]! + src[i - w * 4]! + src[i + w * 4]! + src[i]! * 4) / 8;
+        d[i] = src[i]! + amount * (src[i]! - blur);
+      }
+    }
+  }
+}
+
+/**
+ * Perspektive entzerren. Wird das Blatt verkleinert, mitteln mehrere Teilproben je Pixel (kein Flimmern, saubere Kanten),
+ * sonst tastet ein bikubischer Filter ab (schärfer als bilinear). Danach leicht nachgeschärft.
+ */
 export function warp(src: HTMLCanvasElement, q: Quad) {
   const [ow, oh] = warpSize(q, src.width, src.height);
   const sd = ctxOf(src).getImageData(0, 0, src.width, src.height);
   const out = makeCanvas(ow, oh);
   const octx = ctxOf(out);
   const od = octx.createImageData(ow, oh);
+  const P = q.map(([x, y]) => [x * src.width, y * src.height] as Pt);
   const h = homography(
     [[0, 0], [ow, 0], [ow, oh], [0, oh]],
-    q.map(([x, y]) => [x * src.width, y * src.height] as Pt),
+    P,
   );
   const [h0, h1, h2, h3, h4, h5, h6, h7] = h as [number, number, number, number, number, number, number, number];
   const sw = src.width;
   const sh = src.height;
   const s = sd.data;
   const o = od.data;
+  // Quellpixel je Ausgabepixel (größte Seite)
+  const scale = Math.max((dist(P[0]!, P[1]!) + dist(P[3]!, P[2]!)) / 2 / ow, (dist(P[0]!, P[3]!) + dist(P[1]!, P[2]!)) / 2 / oh);
+  const n = scale > 1.25 ? Math.min(4, Math.ceil(scale)) : 1;
+  const bicubic = n === 1;
+  const wx = new Float64Array(4);
+  const wy = new Float64Array(4);
+  const clampX = (x: number) => (x < 0 ? 0 : x > sw - 1 ? sw - 1 : x);
+  const clampY = (y: number) => (y < 0 ? 0 : y > sh - 1 ? sh - 1 : y);
+  const inv = 1 / (n * n);
   for (let y = 0; y < oh; y++) {
     for (let x = 0; x < ow; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      const d = h6 * px + h7 * py + 1;
-      let u = (h0 * px + h1 * py + h2) / d - 0.5;
-      let v = (h3 * px + h4 * py + h5) / d - 0.5;
-      u = Math.min(sw - 1.001, Math.max(0, u));
-      v = Math.min(sh - 1.001, Math.max(0, v));
-      const x0 = u | 0;
-      const y0 = v | 0;
-      const fx = u - x0;
-      const fy = v - y0;
-      const i00 = (y0 * sw + x0) * 4;
-      const i10 = i00 + 4;
-      const i01 = i00 + sw * 4;
-      const i11 = i01 + 4;
       const k = (y * ow + x) * 4;
-      for (let c = 0; c < 3; c++) {
-        const top = s[i00 + c]! * (1 - fx) + s[i10 + c]! * fx;
-        const bot = s[i01 + c]! * (1 - fx) + s[i11 + c]! * fx;
-        o[k + c] = top * (1 - fy) + bot * fy;
+      let r = 0;
+      let g = 0;
+      let bl = 0;
+      for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+          const px = x + (i + 0.5) / n;
+          const py = y + (j + 0.5) / n;
+          const d = h6 * px + h7 * py + 1;
+          const u = (h0 * px + h1 * py + h2) / d - 0.5;
+          const v = (h3 * px + h4 * py + h5) / d - 0.5;
+          if (bicubic) {
+            const u0 = Math.floor(u);
+            const v0 = Math.floor(v);
+            cubic(u - u0, wx);
+            cubic(v - v0, wy);
+            for (let m = 0; m < 4; m++) {
+              const yy = clampY(v0 - 1 + m) * sw;
+              for (let c = 0; c < 4; c++) {
+                const wgt = wx[c]! * wy[m]!;
+                const idx = (yy + clampX(u0 - 1 + c)) * 4;
+                r += s[idx]! * wgt;
+                g += s[idx + 1]! * wgt;
+                bl += s[idx + 2]! * wgt;
+              }
+            }
+          } else {
+            const uu = Math.min(sw - 1.001, Math.max(0, u));
+            const vv = Math.min(sh - 1.001, Math.max(0, v));
+            const x0 = uu | 0;
+            const y0 = vv | 0;
+            const fx = uu - x0;
+            const fy = vv - y0;
+            const i00 = (y0 * sw + x0) * 4;
+            const i10 = i00 + 4;
+            const i01 = i00 + sw * 4;
+            const i11 = i01 + 4;
+            const w00 = (1 - fx) * (1 - fy);
+            const w10 = fx * (1 - fy);
+            const w01 = (1 - fx) * fy;
+            const w11 = fx * fy;
+            r += s[i00]! * w00 + s[i10]! * w10 + s[i01]! * w01 + s[i11]! * w11;
+            g += s[i00 + 1]! * w00 + s[i10 + 1]! * w10 + s[i01 + 1]! * w01 + s[i11 + 1]! * w11;
+            bl += s[i00 + 2]! * w00 + s[i10 + 2]! * w10 + s[i01 + 2]! * w01 + s[i11 + 2]! * w11;
+          }
+        }
       }
+      o[k] = r * inv;
+      o[k + 1] = g * inv;
+      o[k + 2] = bl * inv;
       o[k + 3] = 255;
     }
   }
+  sharpen(o, ow, oh, n > 1 ? 0.55 : 0.35);
   octx.putImageData(od, 0, 0);
   return out;
 }

@@ -22,6 +22,32 @@ export const tests = {
     await page.waitForTimeout(900);
     assert.equal(await dark(), true);
   },
+  "Sonnenlicht-Ansicht: Auswahl und Schnellschalter machen Flächen und Linien heller": async (page, base) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await open(page, base);
+    await openSettings(page, /Erscheinung/);
+    await page.getByText("Dunkel", { exact: true }).click();
+    await page.waitForTimeout(900);
+    const line = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--line").trim());
+    const lum = (c) => {
+      const n = parseInt(c.replace("#", ""), 16);
+      return ((n >> 16) & 255) + ((n >> 8) & 255) + (n & 255);
+    };
+    const l0 = lum(await line());
+    await page.getByTestId("lift").click();
+    await page.getByRole("option", { name: "Sonnenlicht" }).click();
+    await page.waitForTimeout(700);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.lift), "sonne");
+    assert.ok(lum(await line()) > l0 + 150, "Linien deutlich heller");
+    await page.getByTestId("lift").click();
+    await page.getByRole("option", { name: "Normal" }).click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.lift), "normal");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("lift-toggle").click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.lift), "sonne", "Schnellschalter oben");
+  },
   "Umschalter und Schalter reagieren": async (page, base) => {
     await open(page, base);
     await openSettings(page, /Erscheinung/);

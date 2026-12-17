@@ -2,7 +2,7 @@ import * as Y from "yjs";
 import { db, type Attachment } from "@/lib/db";
 
 export const MAX_FILE = 25 * 1024 * 1024;
-const MAX_SIDE = 1920;
+const MAX_SIDE = 3000;
 
 export const formatBytes = (n: number) =>
   n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
@@ -23,7 +23,7 @@ async function shrinkImage(file: File): Promise<{ blob: Blob; mime: string }> {
     canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
     bmp.close();
     const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, mime, 0.85));
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, mime, 0.9));
     return blob && blob.size < file.size ? { blob, mime } : keep;
   } catch {
     return keep;

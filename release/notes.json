@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.26",
+    "date": "2026-12-14",
+    "notes": [
+      "Neu: Sonnenlicht-Ansicht für den Dunkelmodus – hellere Flächen, deutlich hellere Linien und weiße Schrift, damit draußen nichts verschwimmt. Schnellschalter oben (Sonnen-Symbol) und in Einstellungen → Erscheinung → Helligkeit (Normal, Heller, Sonnenlicht). Die Zeichnung bleibt unverändert",
+      "Entzerren: deutlich schärfer – Fotos werden mit höherer Auflösung geladen (bis 4096 px statt 2600), eingefügte Bilder bleiben bis 3000 px groß (vorher 1920), das Entzerren rechnet bikubisch bzw. mit Mehrfach-Abtastung und schärft leicht nach, gespeichert wird mit höherer JPEG-Qualität",
+      "Zeichner: Wird eine Linie verschoben, an der andere Linien an einer Kreuzung geteilt waren, wachsen die Stücke wieder zusammen – keine Kreuzung ohne angrenzende Linie mehr"
+    ]
+  },
+  {
     "version": "1.0.25",
     "date": "2026-12-14",
     "notes": [

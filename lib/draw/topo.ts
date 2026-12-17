@@ -109,6 +109,15 @@ export function normalizeLines(prev: DrawingDoc, next: DrawingDoc, o: Opts): Dra
       if (e.t !== "line" || nextIds.has(e.id)) continue;
       for (const l of lines) for (const q of [l.a, l.b]) if (passes(e, q)) spots.push(q);
     }
+    // bewegte Linie: Stücke, die an ihrer alten Lage geteilt waren und nun nirgends mehr anstoßen, wieder verbinden
+    for (const c of next.ents) {
+      const old = before.get(c.id);
+      if (c.t !== "line" || !old || old.t !== "line" || old === c || EXEMPT.has(old.lt)) continue;
+      for (const l of lines) {
+        if (l.id === c.id) continue;
+        for (const q of [l.a, l.b]) if (passes(old, q) && !passes(c, q) && !near(c.a, q) && !near(c.b, q)) spots.push(q);
+      }
+    }
   }
   if (!spots.length) return next;
   let ents = next.ents.slice();

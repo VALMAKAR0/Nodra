@@ -160,6 +160,67 @@ export const tests = {
     assert.equal(await count(page), 4, "vier Linien, nicht wieder zu einer verbunden");
     assert.match(await page.getByTestId("props").innerText(), /4 Objekte/, "alle Stücke sind danach gewählt");
   },
+  "Unterbrechung im Panel: nur Größe auf dem Blatt eingeben, die Lücke entsteht von selbst": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [600, 300]);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 450, bb.y + 300);
+    const field = page.getByTestId("gap-line-mm");
+    const now = parseFloat(((await field.getAttribute("placeholder")) ?? "").replace("jetzt", "").replace(",", "."));
+    assert.ok(now > 20, "Länge auf dem Blatt wird angezeigt: " + now);
+    await field.fill("1000");
+    await page.getByTestId("gap-line-go").click();
+    assert.match(await page.getByTestId("gap-line").innerText(), /schon nur/, "zu groß wird erklärt");
+    await field.fill(String(Math.round(now / 2)));
+    await page.getByTestId("gap-line-go").click();
+    await page.waitForTimeout(250);
+    assert.equal(await count(page), 2, "zwei Stücke mit Lücke dazwischen");
+    // Das linke Stück anwählen: es ist kürzer als die ursprüngliche Linie
+    await page.mouse.click(bb.x + 320, bb.y + 300);
+    const t = await page.getByTestId("props").innerText();
+    assert.match(t, /Linie/);
+  },
+  "Feld: alle Blätter und die Aufgabe liegen nebeneinander, Antippen wechselt das Blatt": async (page, base) => {
+    const bb = await setup(page, base);
+    // Aufgabe mit Text und einem zusätzlichen Notizblatt
+    await page.getByRole("button", { name: "Aufgabe", exact: true }).click();
+    await page.getByTestId("task-text").fill("Korpus M 1:5 zeichnen");
+    await page.getByTestId("task-text").blur();
+    await page.getByTestId("task-add-note").click();
+    await page.getByTestId("task-note-text").fill("Plattenstärke 19 mm");
+    await page.getByRole("button", { name: "Aufgabe schließen" }).click();
+    const n0 = await page.locator("button[data-sheet]").count();
+    await page.getByTestId("add-sheet").click();
+    await page.getByRole("button", { name: /Los geht/ }).click();
+    await page.waitForTimeout(300);
+    const nTabs = await page.locator("button[data-sheet]").count();
+    assert.equal(nTabs, n0 + 1, "ein Blatt mehr: " + (await page.locator("button[data-sheet]").allInnerTexts()).join(","));
+    assert.equal(await page.locator("[data-testid=field-sheets] [data-field=sheet]").count(), nTabs, "alle Zeichenblätter stehen auf dem Feld");
+    assert.equal(await page.locator("[data-testid=field-sheets] [data-field=note]").count(), 2, "zwei Notizblätter der Aufgabe");
+    assert.match((await page.locator("[data-testid=field-sheets] [data-field=note]").first().textContent()) ?? "", /Korpus/);
+    await page.getByTestId("field-fit").click();
+    await page.waitForTimeout(200);
+    // Blatt 1 ist nicht aktiv: Antippen macht es aktiv
+    assert.equal(await page.locator(`button[data-sheet="${nTabs - 1}"]`).getAttribute("aria-current"), "true");
+    const first = await page.locator("[data-testid=field-sheets] [data-field=sheet]").first().locator("rect").first().boundingBox();
+    await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
+    await page.waitForTimeout(250);
+    assert.equal(await page.locator('button[data-sheet="0"]').getAttribute("aria-current"), "true", "Blatt 1 ist jetzt aktiv");
+    // zeichnen auf dem neu gewählten Blatt
+    await page.keyboard.press("l");
+    const r0 = await page.locator("[data-testid=field-active]").boundingBox();
+    await page.mouse.click(r0.x + r0.width * 0.3, r0.y + r0.height * 0.4);
+    await page.mouse.click(r0.x + r0.width * 0.6, r0.y + r0.height * 0.4);
+    await page.keyboard.press("Escape");
+    // Antippen eines Aufgabenblatts öffnet die Aufgabe
+    const note = await page.locator("[data-testid=field-sheets] [data-field=note]").first().locator("rect").first().boundingBox();
+    await page.mouse.click(note.x + note.width / 2, note.y + note.height / 2);
+    await page.getByTestId("task-panel").waitFor({ timeout: 4000 });
+    await page.getByRole("button", { name: "Aufgabe schließen" }).click();
+    // Feld lässt sich ausschalten
+    await page.getByTestId("field-toggle").click();
+    assert.equal(await page.locator("[data-testid=field-sheets]").count(), 0, "ohne Feld nur das aktive Blatt");
+  },
   "Mehrfach-Schalter: Antippen fügt zur Auswahl hinzu": async (page, base) => {
     const bb = await setup(page, base);
     await line(page, bb, [300, 300], [400, 300]);

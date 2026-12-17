@@ -223,7 +223,7 @@ export type DrawingDoc = {
 
 /** host: Blatt, auf dem diese Zeichnung mit eigenem Maßstab steht (fehlt bei normalen Blättern) */
 export type SheetDoc = DrawingDoc & { id: string; name: string; host?: string };
-export type Task = { text: string; images: string[] };
+export type Task = { text: string; images: string[]; /** weitere Notizblätter zur Aufgabe */ notes?: string[] };
 
 export type Book = { v: 2; sheets: SheetDoc[]; task?: Task };
 
@@ -232,7 +232,8 @@ const normTask = (t: unknown): Task | undefined => {
   const o = t as Partial<Task>;
   const text = typeof o.text === "string" ? o.text : "";
   const images = Array.isArray(o.images) ? o.images.filter((x): x is string => typeof x === "string") : [];
-  return text || images.length ? { text, images } : undefined;
+  const notes = Array.isArray(o.notes) ? o.notes.filter((x): x is string => typeof x === "string") : [];
+  return text || images.length || notes.some((n) => n.trim()) ? { text, images, ...(notes.length ? { notes } : {}) } : undefined;
 };
 
 export const FORMATS: Record<Format, [number, number]> = {

@@ -15,7 +15,7 @@ import {
   Lock,
   LockOpen,
 } from "lucide-react";
-import { PanelLeft, PanelRight, PanelTop } from "lucide-react";
+import { LayoutGrid, PanelLeft, PanelRight, PanelTop } from "lucide-react";
 import { Menu } from "@/components/ui/Menu";
 import { useBack } from "@/lib/back";
 import { EdgesView, MaterialView, PdfButton, PlatesView, sections as listSections, useCtx, type Ctx as ListCtx } from "@/components/draw/ListViews";
@@ -1965,6 +1965,22 @@ function Props() {
       )}
       {(one?.t === "line" || one?.t === "circle" || one?.t === "arc" || one?.t === "poly") && <GeoFields key={one.id} e={one} />}
       {ents.some((e) => e.t === "line") && <DivideLines lines={ents.filter((e): e is Extract<Ent, { t: "line" }> => e.t === "line")} />}
+      {ents.length === 1 && ents[0]!.t === "line" && (() => {
+        const l = ents[0] as Extract<Ent, { t: "line" }>;
+        const L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]);
+        return L > 1e-6 ? <AutoGap id={l.id} origin={l.a} dir={norm(sub(l.b, l.a))} length={L} label="Unterbrechung" testid="gap-line" /> : null;
+      })()}
+      {ents.length === 1 && ents[0]!.t === "poly" && (() => {
+        const pl = ents[0] as Extract<Ent, { t: "poly" }>;
+        const ri = pl.closed ? rectInfo(pl.pts) : null;
+        if (!ri) return null;
+        return (
+          <>
+            <AutoGap id={pl.id} origin={pl.pts[0]!} dir={norm(sub(pl.pts[1]!, pl.pts[0]!))} length={ri.w} label="Unterbrechung in der Breite" testid="gap-w" />
+            <AutoGap id={pl.id} origin={pl.pts[1]!} dir={norm(sub(pl.pts[2]!, pl.pts[1]!))} length={ri.h} label="Unterbrechung in der Höhe" testid="gap-h" />
+          </>
+        );
+      })()}
       <PartTools ents={ents} />
       <Placement ents={ents} />
       {one?.t === "dim" && <DimDrive key={one.id} e={one} />}
@@ -2176,6 +2192,47 @@ function Props() {
       </>
       )}
     </MovablePanel>
+  );
+}
+
+/** Unterbrechung mit einem Handgriff: nur eingeben, wie groß es auf dem Blatt sein soll, die Lücke kommt von selbst in die Mitte */
+function AutoGap({ id, origin, dir, length, label, testid }: { id: string; origin: P; dir: P; length: number; label: string; testid: string }) {
+  const sc = useDraw((s) => s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
+  const [v, setV] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const onSheet = length * sc;
+  const num = parseNum(v);
+  const go = () => {
+    if (num === null) return setErr("Gib eine Zahl in mm ein.");
+    const r = useDraw.getState().autoGap(id, origin, dir, length, num);
+    setErr(r);
+    if (!r) setV("");
+  };
+  return (
+    <div className="mb-2 space-y-1" data-testid={testid}>
+      <div className="flex items-end gap-2">
+        <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-[11px] font-medium text-muted">
+          {label}: Größe auf dem Blatt (mm)
+          <input
+            aria-label={`${label}, Größe auf dem Blatt in Millimetern`}
+            data-testid={testid + "-mm"}
+            inputMode="decimal"
+            className={inputCls + " w-full text-right font-mono"}
+            value={v}
+            placeholder={`jetzt ${fmtNum(onSheet, 1)}`}
+            onChange={(e) => (setV(e.target.value), setErr(null))}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") go();
+            }}
+          />
+        </label>
+        <button type="button" data-testid={testid + "-go"} disabled={num === null} className={chipCls(false) + " shrink-0 disabled:opacity-40"} onClick={go}>
+          <Unlink size={14} /> Unterbrechen
+        </button>
+      </div>
+      {err && <p role="alert" className="text-[11px] text-danger">{err}</p>}
+    </div>
   );
 }
 
@@ -2716,6 +2773,8 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
 function StatusBar({ viewOnly }: { viewOnly?: boolean }) {
   const cursor = useDraw((s) => s.cursor);
   const z = useDraw((s) => s.view.z);
+  const field = useDraw((s) => s.field);
+  const setField = useDraw((s) => s.setField);
   const notice = useDraw((s) => s.notice);
   const info = useDraw((s) => s.noticeInfo);
   const f = (n: number) => fmtNum(n, 1);
@@ -2730,6 +2789,18 @@ function StatusBar({ viewOnly }: { viewOnly?: boolean }) {
       )}
       <span data-testid="coords" className="hidden shrink-0 sm:inline">{cursor ? `X ${f(cursor[0])} · Y ${f(cursor[1])}` : ""}</span>
       <span className="hidden shrink-0 md:inline">{Math.round((z / 3.7795) * 100)} %</span>
+      {!viewOnly && (
+        <>
+          <button type="button" aria-label="Alle Blätter auf einem Feld" aria-pressed={field} data-testid="field-toggle" title="Alle Blätter und die Aufgabe nebeneinander auf einem Feld" className={"inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 font-sans hover:bg-surface2 hover:text-text " + (field ? "text-accent" : "")} onClick={() => setField(!field)}>
+            <LayoutGrid size={13} /> <span className="hidden sm:inline">Feld</span>
+          </button>
+          {field && (
+            <button type="button" aria-label="Alle Blätter einpassen" data-testid="field-fit" className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 font-sans hover:bg-surface2 hover:text-text" onClick={() => window.dispatchEvent(new Event("nodra-draw-fit-field"))}>
+              <Maximize size={13} /> <span className="hidden md:inline">Alle</span>
+            </button>
+          )}
+        </>
+      )}
       <button type="button" aria-label="Blatt einpassen" className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 font-sans hover:bg-surface2 hover:text-text" onClick={() => window.dispatchEvent(new Event("nodra-draw-fit"))}>
         <Maximize size={13} /> <span className="hidden sm:inline">Einpassen</span>
       </button>
@@ -3527,6 +3598,12 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
   const [tourNew] = useState(() => !tourDone("zeichnen"));
   const [full, setFull] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
+  // Antippen eines Aufgabenblatts auf dem Feld öffnet die Aufgabe
+  useEffect(() => {
+    const open = () => setTaskOpen(true);
+    window.addEventListener("nodra-draw-task", open);
+    return () => window.removeEventListener("nodra-draw-task", open);
+  }, []);
   const [phoneList, setPhoneList] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const s = useDrawUi();

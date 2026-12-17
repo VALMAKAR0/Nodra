@@ -84,6 +84,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Profil, Login-Upgrade, Einleitung, Textfeld (erledigt, 1.0.27):** Eigenes Profil mit Avatar und Anmeldung, Einleitung beim ersten Öffnen, ruhigeres Textfeld im Ausfüllen.
 - **Google-Drive-Dateiweg (erledigt, 1.0.28):** Word (.docx) und Google-ZIP importieren, Seiten als Word exportieren, Teilen direkt nach Drive.
 - **Profil mit Banner, Einleitung mit Vorführungen (erledigt, 1.0.29):** Profilbild und Banner aus der Galerie, persönlichere Einleitung mit animierten Vorschauen, Linien-Fix nach dem Verschieben von Rechtecken.
+- **Unterbrechung im Panel, Feld mit allen Blättern (erledigt, 1.0.30):** Unterbrechung per Größe auf dem Blatt, alle Blätter und die Aufgabe (Notizblätter, Fotos) nebeneinander auf einem Feld.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.

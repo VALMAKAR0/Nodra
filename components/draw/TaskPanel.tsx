@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList, Expand, ImagePlus, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ClipboardList, Expand, ImagePlus, NotebookPen, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { ZoomImage } from "@/components/ui/ZoomImage";
 import { addAttachment, watchAttachmentUrl } from "@/lib/attachments";
 import { useDraw } from "@/components/draw/store";
@@ -80,6 +80,13 @@ export function TaskPanel({ onClose, viewOnly }: { onClose: () => void; viewOnly
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const images = task?.images ?? [];
+  // weitere Notizblätter: bleiben im Fenster stehen, auch wenn sie gerade leer sind
+  const [notes, setNotes] = useState<string[]>(() => task?.notes ?? []);
+  const saveNotes = (n: string[]) => {
+    setNotes(n);
+    const cur = useDraw.getState().task;
+    setTask({ text: cur?.text ?? text, images: cur?.images ?? [], notes: n.length ? n : undefined });
+  };
   useBack(true, () => {
     onClose();
     return true;
@@ -87,8 +94,8 @@ export function TaskPanel({ onClose, viewOnly }: { onClose: () => void; viewOnly
 
   const saveText = (v: string) => {
     clearTimeout(timer.current);
-    const imgs = useDraw.getState().task?.images ?? [];
-    setTask({ text: v, images: imgs });
+    const cur = useDraw.getState().task;
+    setTask({ ...cur, text: v, images: cur?.images ?? [] });
   };
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -103,7 +110,7 @@ export function TaskPanel({ onClose, viewOnly }: { onClose: () => void; viewOnly
       }
     }
     const cur = useDraw.getState().task;
-    if (ids.length) setTask({ text: cur?.text ?? text, images: [...(cur?.images ?? []), ...ids] });
+    if (ids.length) setTask({ ...cur, text: cur?.text ?? text, images: [...(cur?.images ?? []), ...ids] });
   };
 
   // Breite der Spalte: ziehen am linken Rand, bleibt gespeichert
@@ -169,20 +176,51 @@ export function TaskPanel({ onClose, viewOnly }: { onClose: () => void; viewOnly
           placeholder={viewOnly ? "Keine Aufgabe eingetragen." : "Aufgabentext, zum Beispiel: Zeichne den Korpus M 1:5 in Vorderansicht und Schnitt A–A …"}
           className="w-full resize-y rounded-lg border border-line bg-bg p-2.5 text-sm leading-relaxed text-text outline-none placeholder:text-muted focus:border-accent"
         />
+        {notes.map((n, i) => (
+          <div key={i} className="space-y-1" data-testid="task-note">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+              <NotebookPen size={13} /> <span className="flex-1">Notizblatt {i + 2}</span>
+              {!viewOnly && (
+                <button type="button" aria-label={`Notizblatt ${i + 2} entfernen`} onClick={() => saveNotes(notes.filter((_, j) => j !== i))} className="rounded p-1 hover:bg-surface2 hover:text-danger">
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </div>
+            <textarea
+              data-testid="task-note-text"
+              value={n}
+              readOnly={viewOnly}
+              rows={5}
+              onChange={(e) => saveNotes(notes.map((x, j) => (j === i ? e.target.value : x)))}
+              placeholder="Notizen zur Aufgabe, zum Beispiel Maße, Hinweise oder Teilaufgaben …"
+              className="w-full resize-y rounded-lg border border-line bg-bg p-2.5 text-sm leading-relaxed text-text outline-none placeholder:text-muted focus:border-accent"
+            />
+          </div>
+        ))}
+        {!viewOnly && (
+          <button
+            type="button"
+            data-testid="task-add-note"
+            onClick={() => saveNotes([...notes, ""])}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line py-2.5 text-sm text-muted hover:border-accent hover:text-accent"
+          >
+            <NotebookPen size={16} /> Notizblatt hinzufügen
+          </button>
+        )}
         {images.map((id) => (
           <Thumb
             key={id}
             id={id}
             viewOnly={viewOnly}
             onOpen={() => setView(id)}
-            onRemove={() => setTask({ text, images: images.filter((x) => x !== id) })}
+            onRemove={() => setTask({ ...useDraw.getState().task, text, images: images.filter((x) => x !== id) })}
             onEdit={() => {
               useEditorStore.getState().setImageEdit({
                 pos: -1,
                 att: id,
                 onDone: (nid) => {
                   const cur = useDraw.getState().task;
-                  setTask({ text: cur?.text ?? text, images: (cur?.images ?? images).map((x) => (x === id ? nid : x)) });
+                  setTask({ ...cur, text: cur?.text ?? text, images: (cur?.images ?? images).map((x) => (x === id ? nid : x)) });
                 },
               });
               useUi.getState().setDialog("imageEdit");

@@ -177,6 +177,9 @@ export type DrawState = {
   multi: boolean;
   /** alle Zeichnungen eines Blatts gleich stark zeigen (sonst sind die nicht aktiven blass) */
   showAll: boolean;
+  /** alle Blätter und Aufgabenblätter nebeneinander auf einem Feld */
+  field: boolean;
+  setField: (v: boolean) => void;
 };
 
 const initialOpts = (): Opts => ({
@@ -228,7 +231,8 @@ export type ToolState = Pick<DrawState, "doc" | "tool" | "pts" | "picks" | "phas
 type Actions = {
   load: (book: Book) => void;
   book: () => Book;
-  switchSheet: (i: number) => void;
+  /** Blatt wechseln; mit `off` (Lage des neuen Blatts auf dem Feld, relativ zum alten) bleibt die Ansicht stehen */
+  switchSheet: (i: number, off?: P) => void;
   addSheet: (dup?: boolean) => void;
   delSheet: (i: number) => void;
   renameSheet: (i: number, name: string) => void;
@@ -277,6 +281,8 @@ type Actions = {
   rescale: (k: number) => void;
   /** alle Kreuzungen auf dem Blatt teilen */
   crossAll: () => void;
+  /** Unterbrechung in der Mitte einer Strecke: danach ist sie auf dem Blatt sheetMm lang. Gibt eine Fehlermeldung zurück oder null. */
+  autoGap: (id: string, origin: P, dir: P, length: number, sheetMm: number) => string | null;
 };
 
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
@@ -309,7 +315,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   cursor: null,
   rev: 0,
   task: null,
-  setTask: (task) => set((s) => ({ task: task && (task.text.trim() || task.images.length) ? task : null, rev: s.rev + 1 })),
+  setTask: (task) => set((s) => ({ task: task && (task.text.trim() || task.images.length || task.notes?.some((n) => n.trim())) ? task : null, rev: s.rev + 1 })),
   sheets: [],
   active: 0,
   hist: {},
@@ -317,6 +323,13 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   grab: false,
   multi: false,
   showAll: typeof window !== "undefined" && (() => { try { return localStorage.getItem("nodra-draw-showall") === "1"; } catch { return false; } })(),
+  field: typeof window === "undefined" || (() => { try { return localStorage.getItem("nodra-draw-field") !== "0"; } catch { return true; } })(),
+  setField: (v) => {
+    try {
+      localStorage.setItem("nodra-draw-field", v ? "1" : "0");
+    } catch {}
+    set({ field: v });
+  },
 
   load: (book) =>
     set({
@@ -345,7 +358,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const sheets = shareSheet(cur, s.active);
     return s.task ? { v: 2, sheets, task: s.task } : { v: 2, sheets };
   },
-  switchSheet: (i) => {
+  switchSheet: (i, off) => {
     const s = get();
     if (i === s.active || i < 0 || i >= s.sheets.length) return;
     const sheets = get().book().sheets;
@@ -353,8 +366,9 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const hist = { ...s.hist, [cur.id]: { past: s.past, future: s.future } };
     const next = sheets[i]!;
     const h = hist[next.id] ?? { past: [], future: [] };
-    set({ sheets, active: i, hist, doc: next, past: h.past, future: h.future, sel: [], pts: [], picks: [], chain: null, moveDraw: false, tool: s.tool === "select" ? "select" : s.tool });
-    window.dispatchEvent(new Event("nodra-draw-fit"));
+    const view = off ? { ...s.view, x: s.view.x + off[0] * s.view.z, y: s.view.y + off[1] * s.view.z } : s.view;
+    set({ sheets, active: i, hist, doc: next, past: h.past, future: h.future, sel: [], pts: [], picks: [], chain: null, moveDraw: false, tool: s.tool === "select" ? "select" : s.tool, view });
+    if (!off) window.dispatchEvent(new Event("nodra-draw-fit"));
   },
   addSheet: (dup) => {
     const s = get();
@@ -694,6 +708,28 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     get().commit({ ...s.doc, sheet: { ...sh, scale }, ents });
     get().flash(`Maßstab jetzt ${fmtScale(scale)}. Auf dem Blatt bleibt alles gleich, die Maße sind ${k > 1 ? "größer" : "kleiner"}.`, 4500, true);
   },
+  autoGap: (id, origin, dir, length, sheetMm) => {
+    const s = get();
+    const sc = scaleOf(s);
+    const gapMm = s.opts.gapPaper;
+    if (!(sheetMm > 0)) return "Gib an, wie lang es auf dem Blatt sein soll (mm).";
+    const onSheet = length * sc;
+    const fmt = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
+    if (sheetMm >= onSheet - 1e-6) return `Auf dem Blatt ist es schon nur ${fmt(onSheet)} mm lang. Gib einen kleineren Wert ein.`;
+    if (sheetMm <= gapMm + 1e-6) return `Zu klein: allein die Lücke braucht ${fmt(gapMm)} mm. Gib mehr ein.`;
+    // aus der Mitte so viel herausnehmen, dass die Lücke (gapMm) bleibt und das Ganze sheetMm lang wird
+    const keep = gapMm / sc;
+    const G = length + keep - sheetMm / sc;
+    const p1 = add(origin, mul(dir, (length - G) / 2));
+    const p2 = add(origin, mul(dir, (length + G) / 2));
+    const r = gapCut(s.doc, gapPart(s.doc, id), p1, p2, true, gapMm, sc);
+    if (!r) return "Hier liegt nichts vom Teil in der Mitte.";
+    const m = new Map(r.update.map((e) => [e.id, e]));
+    const rm = new Set(r.remove);
+    get().commit({ ...s.doc, ents: [...s.doc.ents.filter((e) => !rm.has(e.id)).map((e) => m.get(e.id) ?? e), ...r.add] });
+    get().flash(`Unterbrochen: auf dem Blatt jetzt ${fmt(sheetMm)} mm. Maße zeigen weiter die echte Länge.`, 4000, true);
+    return null;
+  },
   crossAll: () => {
     const s = get();
     const lines = s.doc.ents.filter((e) => e.t === "line");
@@ -774,6 +810,18 @@ function rescaleEnt(e: Ent, k: number): Ent {
 
 type G = () => DrawState & Actions;
 type S = (p: Partial<DrawState>) => void;
+
+/** Teil, das eine Unterbrechung mitnimmt: das Teil selbst und Mittellinien in seinem Bereich */
+function gapPart(doc: DrawingDoc, id: string): Set<string> {
+  const part = partOf(doc, id);
+  const pb = boxOfPts([...part].flatMap((pid) => { const x = doc.ents.find((q) => q.id === pid); if (!x) return []; const b = entBox(x); return [[b[0], b[1]], [b[2], b[3]]] as P[]; }));
+  for (const e of doc.ents) {
+    if (!isGeo(e) || part.has(e.id) || (e.lt !== "mittel" && e.lt !== "zweipunkt")) continue;
+    const b = entBox(e);
+    if (b[0] <= pb[2] && b[2] >= pb[0] && b[1] <= pb[3] && b[3] >= pb[1]) part.add(e.id);
+  }
+  return part;
+}
 
 const scaleOf = (s: ToolState) => s.doc.sheet.scale[0] / s.doc.sheet.scale[1];
 
@@ -1529,14 +1577,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
       }
       const pick = s.picks[0];
       if (!pick) return set({ pts: [], picks: [] });
-      const part = partOf(s.doc, pick.id);
-      // Mittellinien im Bereich des Teils werden mit unterbrochen
-      const pb = boxOfPts([...part].flatMap((id) => { const x = s.doc.ents.find((q) => q.id === id); if (!x) return []; const b = entBox(x); return [[b[0], b[1]], [b[2], b[3]]] as P[]; }));
-      for (const e of s.doc.ents) {
-        if (!isGeo(e) || part.has(e.id) || (e.lt !== "mittel" && e.lt !== "zweipunkt")) continue;
-        const b = entBox(e);
-        if (b[0] <= pb[2] && b[2] >= pb[0] && b[1] <= pb[3] && b[3] >= pb[1]) part.add(e.id);
-      }
+      const part = gapPart(s.doc, pick.id);
       const r = gapCut(s.doc, part, s.pts[0]!, p, o.gapShorten, o.gapPaper, scaleOf(s));
       set({ pts: [], picks: [] });
       if (!r) return get().flash("Hier liegt nichts vom Teil zwischen den beiden Punkten.");

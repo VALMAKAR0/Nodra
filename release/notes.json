@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.30",
+    "date": "2026-12-17",
+    "notes": [
+      "Neu: Unterbrechung mit einem Handgriff – eine Linie oder ein Rechteck wählen, im Panel nur eingeben, wie groß es auf dem Blatt sein soll (mm). Die Lücke kommt automatisch in die Mitte, alle Kanten und Mittellinien des Teils werden mitgekürzt, Maße zeigen weiter die echte Länge",
+      "Neu: Feld – alle Blätter einer Zeichnung liegen nebeneinander auf einer Fläche. Ein Tipp auf ein anderes Blatt macht es zum aktiven Blatt, dort kannst du sofort zeichnen; die anderen Blätter bleiben zum Nachschauen von Maßen sichtbar. Unten rechts: „Feld“ schaltet es ein und aus, „Alle“ holt alle Blätter in die Ansicht",
+      "Neu: Die Aufgabe liegt mit auf dem Feld – der Aufgabentext als Notizblatt und jedes Foto als eigenes Blatt. Ein Tipp darauf öffnet die Aufgabe",
+      "Neu: Zur Aufgabe lassen sich weitere Notizblätter anlegen (Maße, Hinweise, Teilaufgaben), jedes erscheint als Blatt auf dem Feld"
+    ]
+  },
+  {
     "version": "1.0.29",
     "date": "2026-12-17",
     "notes": [

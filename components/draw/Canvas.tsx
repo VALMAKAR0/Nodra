@@ -8,7 +8,9 @@ import { applyMove, attachments, partOf, pointName, type Attach } from "@/lib/dr
 import { primPath } from "@/lib/draw/export";
 import { fastLabelPoint, fromPaper, frameLines, hatchLabelGrips, titleFields, type TitleField, sheetSize, sheetXf, toPaper, type Prim, type Xf } from "@/lib/draw/render";
 import { SNAP_LABEL, anchorPoints, snap, type SnapResult, type SnapSettings } from "@/lib/draw/snap";
-import { isGeo, layerOf, layerShown, rootOf, scaleTextOf, shareSheet, type DrawingDoc, type Ent, type P, type SheetDoc } from "@/lib/draw/types";
+import { composePage, isGeo, layerOf, layerShown, rootOf, scaleTextOf, shareSheet, type DrawingDoc, type Ent, type P, type SheetDoc } from "@/lib/draw/types";
+import { fieldBox, fieldLayout, type FieldItem } from "@/lib/draw/field";
+import { watchAttachmentUrl } from "@/lib/attachments";
 import { fastFrom, fastOneClick, makeDim, surfFrom, NEEDS_SEL, nextPos, rowDims, useDraw, useDrawCanvas, type DrawState, type ToolState } from "@/components/draw/store";
 
 const ACC = "var(--color-accent)";
@@ -66,6 +68,52 @@ const Others = memo(function Others({ docs, minW, full }: { docs: DrawingDoc[]; 
         return (
           <g key={i}>
             {d.ents.map((e) => (layerShown(d, e) ? <EntView key={e.id} e={e} xf={xf} doc={d} color="#111" minW={minW} /> : null))}
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
+const NO_SEL: string[] = [];
+const NO_HIDDEN = new Set<string>();
+
+/** Foto auf einem Aufgabenblatt */
+function FieldImage({ id, w, h }: { id: string; w: number; h: number }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => watchAttachmentUrl(id, setUrl), [id]);
+  return url ? <image href={url} x={6} y={6} width={w - 12} height={h - 12} preserveAspectRatio="xMidYMid meet" /> : null;
+}
+
+/** Die anderen Blätter auf dem Feld: nur zum Ansehen. Das Blatt, auf dem gezeichnet wird, steht bei (0, 0). */
+const FieldSheets = memo(function FieldSheets({ items, act, docs, minW, z }: { items: FieldItem[]; act: FieldItem | undefined; docs: Map<number, DrawingDoc>; minW: number; z: number }) {
+  return (
+    <g data-testid="field-sheets" pointerEvents="none">
+      {items.map((it) => {
+        const mine = it === act;
+        const d = it.kind === "sheet" ? docs.get(it.idx!) : undefined;
+        return (
+          <g key={it.key} data-field={it.kind} transform={`translate(${it.x - (act?.x ?? 0)} ${it.y - (act?.y ?? 0)})`}>
+            <text x={0} y={-6 / z} fontSize={11 / z} fill={mine ? "var(--color-accent)" : "#8b93a3"} fontWeight={mine ? 600 : 400} style={{ fontFamily: "system-ui, sans-serif" }}>
+              {it.label}
+            </text>
+            {!mine && (
+              <>
+                <rect x={0} y={0} width={it.w} height={it.h} fill="#fff" style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.18))" }} />
+                {it.kind === "sheet" && d && (
+                  <>
+                    <Scene doc={d} sel={NO_SEL} hover={null} minW={minW} hidden={NO_HIDDEN} scaleTxt={d.scaleTxt} />
+                    {d.with && d.with.length > 0 && <Others docs={d.with as DrawingDoc[]} minW={minW} full />}
+                  </>
+                )}
+                {it.kind === "note" && (
+                  <foreignObject x={14} y={16} width={it.w - 28} height={it.h - 32}>
+                    <div style={{ font: "6.4px/1.5 system-ui, sans-serif", color: "#111", whiteSpace: "pre-wrap", overflow: "hidden", height: "100%", wordBreak: "break-word" }}>{it.text}</div>
+                  </foreignObject>
+                )}
+                {it.kind === "image" && <FieldImage id={it.img!} w={it.w} h={it.h} />}
+              </>
+            )}
           </g>
         );
       })}
@@ -461,6 +509,25 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
     return () => window.removeEventListener("nodra-draw-fit", onFit);
   }, [fit]);
 
+  // Alle Blätter auf dem Feld in die Ansicht holen
+  useEffect(() => {
+    const onFitField = () => {
+      const el = box.current;
+      const fd = fieldRef.current;
+      if (!el || !fd || !fd.act || !el.clientWidth) return;
+      const [x0, y0, x1, y1] = fieldBox(fd.items);
+      const cw = el.clientWidth;
+      const ch = el.clientHeight;
+      const m = cw < 600 ? 12 : 32;
+      const bw = x1 - x0;
+      const bh = y1 - y0;
+      const z = Math.min((cw - 2 * m) / bw, (ch - 2 * m) / bh);
+      useDraw.getState().set({ view: { z, x: (cw - bw * z) / 2 - (x0 - fd.act.x) * z, y: (ch - bh * z) / 2 - (y0 - fd.act.y) * z } });
+    };
+    window.addEventListener("nodra-draw-fit-field", onFitField);
+    return () => window.removeEventListener("nodra-draw-fit-field", onFitField);
+  }, []);
+
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
       if (e.code === "Space" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) space.current = true;
@@ -617,6 +684,21 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
     }
     if (e.button !== 0) return;
     e.preventDefault();
+    // Feld: ein Tipp auf ein anderes Blatt macht es zum aktiven Blatt, ein Tipp auf ein Aufgabenblatt öffnet die Aufgabe
+    const fd = fieldRef.current;
+    if (fd && fd.act && fd.items.length > 1) {
+      const fx = (sx - view.x) / view.z + fd.act.x;
+      const fy = (sy - view.y) / view.z + fd.act.y;
+      if (!(fx >= fd.act.x && fx <= fd.act.x + fd.act.w && fy >= fd.act.y && fy <= fd.act.y + fd.act.h)) {
+        const it = fd.items.find((q) => fx >= q.x && fx <= q.x + q.w && fy >= q.y && fy <= q.y + q.h);
+        if (it) {
+          if (it.kind === "sheet") useDraw.getState().switchSheet(it.idx!, [it.x - fd.act.x, it.y - fd.act.y]);
+          else window.dispatchEvent(new Event("nodra-draw-task"));
+          setCur(null);
+          return;
+        }
+      }
+    }
     const s = useDraw.getState();
     if (s.moveDraw) {
       press.current = { id: e.pointerId, type: e.pointerType, sx, sy, moved: false, mode: "dmove" };
@@ -897,6 +979,19 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
     const grp = shared.filter((x) => rootOf(x) === rid);
     return { others: shared.filter((x, i) => i !== st.active && rootOf(x) === rid) as DrawingDoc[], scaleTxt: grp.length > 1 ? scaleTextOf(grp) : undefined };
   }, [st.sheets, st.active, doc.sheet]);
+  const fieldOn = st.field && !!st.sheets.length;
+  const fieldData = useMemo(() => {
+    if (!fieldOn) return null;
+    const curSheets = st.sheets.map((x, i) => (i === st.active ? ({ ...x, sheet: doc.sheet } as SheetDoc) : x));
+    const rid = curSheets[st.active] ? rootOf(curSheets[st.active]!) : "";
+    const items = fieldLayout(curSheets, st.task);
+    const act = items.find((it) => it.kind === "sheet" && curSheets[it.idx!]?.id === rid);
+    const docs = new Map<number, DrawingDoc>();
+    for (const it of items) if (it.kind === "sheet" && it !== act) docs.set(it.idx!, composePage(curSheets, it.idx!));
+    return { items, act, docs };
+  }, [fieldOn, st.sheets, st.active, doc.sheet, st.task]);
+  const fieldRef = useRef(fieldData);
+  fieldRef.current = fieldData;
   const cursorP = cur?.snap.p ?? null;
   const typedCur = st.typed ? typedPoint(st, cursorP) : null;
   const pv = (typedCur ?? cursorP) && tool !== "select" ? preview(st, (typedCur ?? cursorP)!) : [];
@@ -935,7 +1030,9 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
           )}
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
+          {fieldData && fieldData.items.length > 1 && <FieldSheets items={fieldData.items} act={fieldData.act} docs={fieldData.docs} minW={minW} z={view.z} />}
           <rect x={0} y={0} width={W} height={H} fill="#fff" style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,.18))" }} />
+          {fieldData && fieldData.items.length > 1 && <rect x={0} y={0} width={W} height={H} fill="none" stroke={ACC} strokeOpacity={0.55} strokeWidth={2 / view.z} pointerEvents="none" data-testid="field-active" />}
           {showGrid && <rect x={xf.ox} y={0} width={W - xf.ox} height={xf.H - xf.oy} fill="url(#nodra-grid)" />}
           <g id="nodra-scene">
             {others.length > 0 && <Others docs={others} minW={minW} full={st.showAll} />}

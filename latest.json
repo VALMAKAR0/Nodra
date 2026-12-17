@@ -1,9 +1,20 @@
 {
-  "version": "1.0.27",
-  "build": 79,
-  "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.27/nodra-1.0.27.apk",
+  "version": "1.0.28",
+  "build": 80,
+  "date": "2026-12-17",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.28/nodra-1.0.28.apk",
   "history": [
+    {
+      "version": "1.0.28",
+      "date": "2026-12-17",
+      "notes": [
+        "Neu: Word-Dateien (.docx) importieren – Überschriften, Listen (auch verschachtelt), Tabellen, Fett/Kursiv/Unterstrichen/Durchgestrichen, Markierung, Farbe, Links und Bilder kommen mit. So kommen Dokumente aus Google Docs rüber: in Docs Datei → Herunterladen → Microsoft Word (.docx), dann in Nodra importieren",
+        "Neu: auch „Webseite (.html, gezippt)“ aus Google Docs lässt sich als ZIP importieren, Bilder inklusive",
+        "Neu: Export als Word-Datei (.docx) – Überschriften, Listen, Tabellen, Formatierung, Links, Bilder, Side Notes; Zeichnungen, Freihand und Mindmaps stecken als Bild drin. Google Docs und Word öffnen die Datei direkt",
+        "Neu: Knopf „Teilen / in Drive“ im Export-Dialog – in der Android-App erscheint das Teilen-Fenster mit Google Drive, im Browser wird die Datei heruntergeladen",
+        "Die Dateiauswahl beim Import kennt jetzt .docx und .zip; im Dialog steht der Weg aus Google Docs als kurzer Hinweis. Die direkte Drive-Anbindung (ohne Umweg über Dateien), Widgets und Benachrichtigungen stehen auf der Roadmap"
+      ]
+    },
     {
       "version": "1.0.27",
       "date": "2026-12-14",
@@ -134,16 +145,6 @@
         "Ausfüllen: Mehr Stiftarten – Kugelschreiber, Pinsel (druckempfindlich, läuft spitz aus), Kalligrafie (flache Feder), Bleistift und Kreide (körnig).",
         "Ausfüllen: Der Druck des Stifts wirkt nur noch beim Pinsel. Der Kugelschreiber bleibt gleichmäßig dick, damit der Strich nicht dick beginnt und sich danach verändert; der Druckstoß beim Aufsetzen wird auch beim Pinsel ignoriert. Strichlinien bleiben beim freien Zeichnen gestrichelt.",
         "Ausfüllen: Die Schriftauswahl beim Text ist eine aufklappbare Liste mit Vorschau jeder Schrift statt der einfachen Auswahl."
-      ]
-    },
-    {
-      "version": "1.0.13",
-      "date": "2026-12-14",
-      "notes": [
-        "Ausfüllen: Der Radierer arbeitet weicher – er schneidet entlang des ganzen Wegs ohne Lücken und Stufen, mit sauberen Schnittkanten – und hat jetzt sechs Größen bis ganz fein (2, 4, 8, 16, 30, 50).",
-        "Ausfüllen: Kurven sind echte Kurven mit beliebig vielen Punkten (auch S-Form): Freihand ziehen mit „Kurve“ oder den Griff in der Mitte ziehen, dann lässt sich jeder Punkt weiter formen. „Gerade“ macht die Linie wieder gerade.",
-        "Ausfüllen: Textfelder lassen sich auch während des Schreibens verschieben und drehen (Griffe links oben und oben), gewählte Textfelder greifen auch am Rand.",
-        "Ausfüllen: Der Stift löst „Halten macht gerade“ nicht mehr beim langsamen, genauen Zeichnen aus (erst nach ruhigem Liegen und bei längeren Strichen), und eine aufliegende Hand bricht den Strich nicht mehr ab."
       ]
     }
   ]

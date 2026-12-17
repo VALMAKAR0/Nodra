@@ -1,9 +1,19 @@
 {
-  "version": "1.0.23",
-  "build": 74,
+  "version": "1.0.24",
+  "build": 75,
   "date": "2026-12-14",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.23/nodra-1.0.23.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.24/nodra-1.0.24.apk",
   "history": [
+    {
+      "version": "1.0.24",
+      "date": "2026-12-14",
+      "notes": [
+        "Freihand-Flächen öffnen im Vollbild: Doppeltipp (Finger, Stift) oder Doppelklick, außerdem der Button „Vollbild“ an der Fläche und auf Freihand-Seiten",
+        "Im Vollbild gibt es alle Stifte aus der Bildbearbeitung: Kugelschreiber, Pinsel, Kalligrafie, Bleistift, Kreide, Marker, Radierer, Formen, Pfeile, Haken, Text, Auswählen und Drehen",
+        "Papier wählbar (leer, kariert, liniert, Punkte), das Blatt wächst beim Zeichnen am unteren Rand mit oder per „Blatt verlängern“",
+        "Bisherige Striche der Fläche werden beim Öffnen übernommen und bleiben danach bearbeitbar"
+      ]
+    },
     {
       "version": "1.0.23",
       "date": "2026-12-14",
@@ -134,17 +144,6 @@
       "notes": [
         "Zeichnen: Die Lupe (Detailansicht beim Ziehen mit dem Finger) zeigt jetzt auch die Fangpunkte – Enden, Mitten, Kreismitten und Quadranten als kleine Zeichen –, damit man sieht, wo es einrastet.",
         "Zeichnen: Die Zahlenanzeige am Rand hat eine feste Breite mit gleich breiten Ziffern und springt nicht mehr hin und her; der Fanghinweis steht fest links daneben."
-      ]
-    },
-    {
-      "version": "1.0.9",
-      "date": "2026-12-14",
-      "notes": [
-        "Zeichnen: Beim Ziehen mit dem Finger stehen Fanghinweis („waagrecht …“) und Länge/Winkel nicht mehr neben dem Finger, sondern mittig am Rand auf der Seite, die der Finger nicht verdeckt – größer und gut lesbar.",
-        "Zeichnen: Mittelpunkte werden als Raute gezeigt, wenn eine Linie, Polylinie oder ein Rechteck gewählt ist oder man darüber fährt; bei Rechtecken auch die Mitte der Fläche. Alle Mitten lassen sich fangen.",
-        "Zeichnen: Rechteck von der Mitte aus ziehen – Knopf „Von Mitte“ bei Zeichnen: erster Punkt ist die Mitte, zweiter eine Ecke (auch mit getippten Maßen).",
-        "Zeichnen: Linien in gleich lange Stücke teilen – Linie wählen, im Eigenschaften-Feld die Anzahl eintragen, „Teilen“. Auch mehrere gewählte Linien auf einmal; die Stücke bleiben getrennte Linien.",
-        "Zeichnen: Schalter „Mehrfach“ bei Auswahl – Antippen fügt Objekte zur Auswahl hinzu oder nimmt sie wieder weg, ohne Umschalttaste."
       ]
     }
   ]

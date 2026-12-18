@@ -84,6 +84,35 @@ export const tests = {
     assert.ok(Math.abs(b1[0][0] - b0[0][0]) < 2 && Math.abs(b1[0][1] - b0[0][1]) < 2, "Original bleibt stehen");
     assert.ok(Math.abs(b1[1][0] - b0[1][0] - 60) < 3 && Math.abs(b1[1][1] - b0[1][1] - 40) < 3, "Kopie wandert");
   },
+  "Duplizieren nimmt Texte im Teil mit, und das Original behält seinen Text": async (page, base) => {
+    const bb = await setup(page, base);
+    await page.keyboard.press("r");
+    await page.mouse.click(bb.x + 300, bb.y + 300);
+    await page.mouse.click(bb.x + 500, bb.y + 400);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-tool=text]").click();
+    await page.mouse.click(bb.x + 380, bb.y + 350);
+    await page.getByRole("textbox", { name: "Text" }).fill("P2 20");
+    await page.getByRole("dialog", { name: "Text" }).getByRole("button", { name: "Fertig" }).click();
+    await page.keyboard.press("Escape");
+    const n0 = await count(page);
+    assert.equal(n0, 2, "Rechteck und Text");
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 400, bb.y + 300);
+    await page.getByTestId("props-dup").click();
+    assert.equal(await count(page), 4, "Kopie mit Text");
+    const boxes = () => page.locator("[data-testid=draw-canvas] g[data-ent]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
+    const b0 = await boxes();
+    await page.mouse.move(bb.x + 700, bb.y + 500);
+    await page.mouse.down();
+    await page.mouse.move(bb.x + 760, bb.y + 540, { steps: 6 });
+    await page.mouse.up();
+    const b1 = await boxes();
+    const moved = b1.map((b, k) => Math.abs(b[0] - b0[k][0] - 60) < 3 && Math.abs(b[1] - b0[k][1] - 40) < 3);
+    const still = b1.map((b, k) => Math.abs(b[0] - b0[k][0]) < 2 && Math.abs(b[1] - b0[k][1]) < 2);
+    assert.equal(moved.filter(Boolean).length, 2, "Rechteck und Text der Kopie wandern: " + JSON.stringify([b0, b1]));
+    assert.equal(still.filter(Boolean).length, 2, "Original samt Text bleibt stehen");
+  },
   "Symmetriezeichen setzt je zwei Striche an beide Enden einer Mittellinie": async (page, base) => {
     const bb = await setup(page, base);
     await page.keyboard.press("l");

@@ -2,7 +2,7 @@
 
 import { Select } from "@/components/ui/Select";
 import { MovablePanel, PartTools, Placement } from "@/components/draw/Placement";
-import { pointName } from "@/lib/draw/part";
+import { attachments, pointName } from "@/lib/draw/part";
 import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -1910,7 +1910,11 @@ function Props() {
   };
   const dup = () => {
     const d = 10 / (s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
-    const copies = ents.map((e) => ({ ...translate(e, [d, -d]), id: eid() }));
+    // Anhänge mitnehmen (Schraffur, Texte, Hinweise, Verbindungsmittel …), die zum gewählten Teil gehören; Maße zwischen zwei Teilen bleiben
+    const ids = new Set(ents.map((e) => e.id));
+    const att = attachments(s.doc, ids, s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
+    const all = [...ents, ...s.doc.ents.filter((e) => att.full.has(e.id) && !ids.has(e.id))];
+    const copies = all.map((e) => ({ ...translate(e, [d, -d]), id: eid() }));
     s.change(copies, [], copies.map((e) => e.id));
     // Kopie gleich greifbar: überall anfassen und ziehen, es bewegt sich nur die Kopie
     s.set({ grab: true, solo: copies.map((e) => e.id) });

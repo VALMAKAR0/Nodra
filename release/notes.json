@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.0.32",
+    "date": "2026-12-18",
+    "notes": [
+      "Behoben: Beim Duplizieren kommen jetzt auch Texte, Schraffuren, Hinweise und Verbindungsmittel des Teils mit. Beim Ziehen der Kopie wandern keine Anhänge des Originals mehr mit, das darunter liegt"
+    ]
+  },
+  {
     "version": "1.0.31",
     "date": "2026-12-18",
     "notes": [

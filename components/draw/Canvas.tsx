@@ -775,7 +775,8 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
     p.next = undefined;
     const s = useDraw.getState();
     const ids = p.ids ?? new Set(s.sel);
-    p.att ??= attachments(s.doc, ids, s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
+    // frisch duplizierte Kopie: bringt ihre Anhänge selbst mit, nichts vom Original (das darunter liegt) mitnehmen
+    p.att ??= soloNow(s) ? { full: new Set<string>(), stretch: new Map() } : attachments(s.doc, ids, s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
     // beim Greifen geht die Auswahl genau um den Weg des Zeigers, ohne an Punkte zu springen
     const sn = p.grab ? null : doSnap(sx, sy, type, new Set([...ids, ...p.att.full]));
     const d = sub(sn ? sn.p : toModel(sx, sy), p.base);

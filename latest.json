@@ -1,9 +1,21 @@
 {
-  "version": "1.0.30",
-  "build": 82,
-  "date": "2026-12-17",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.30/nodra-1.0.30.apk",
+  "version": "1.0.31",
+  "build": 83,
+  "date": "2026-12-18",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.31/nodra-1.0.31.apk",
   "history": [
+    {
+      "version": "1.0.31",
+      "date": "2026-12-18",
+      "notes": [
+        "Feld: Du kannst jetzt direkt auf jedem Blatt zeichnen, ohne es vorher auszuwählen. Der erste Tipp oder Strich auf einem anderen Blatt macht es aktiv und zeichnet gleich dort",
+        "Neu: Unterbrechung mit „Länge behalten“ – die Linie behält ihre Länge, nur ein Stück in der Mitte wird herausgeschnitten (Größe der Lücke in mm auf dem Blatt)",
+        "Neu: Symmetriezeichen – bei einer gewählten Mittellinie setzt „Symmetriezeichen setzen“ an beide Enden je zwei kurze, parallele Striche quer zur Achse",
+        "Geändert: Beim Bewegen wandert nur noch das Markierte. Der neue Schalter „Verbunden“ im Panel nimmt auf Wunsch alles Verbundene mit (ganzes Teil mit Maßen und Angaben)",
+        "Geändert: Duplizieren bewegt nur die frisch erzeugte Kopie, auch wenn sie genau auf dem Original liegt",
+        "Behoben: Die orange Hervorhebung beim Ändern eines Maßes blieb stehen, wenn man das Fenster schloss, solange das Zahlenfeld noch aktiv war"
+      ]
+    },
     {
       "version": "1.0.30",
       "date": "2026-12-17",
@@ -141,15 +153,6 @@
       "date": "2026-12-14",
       "notes": [
         "Ausfüllen: Antippen neben dem Blatt wählt das gewählte Element ab (und beendet die Texteingabe). Ziehen neben dem Blatt bewegt weiter nur die Ansicht."
-      ]
-    },
-    {
-      "version": "1.0.16",
-      "date": "2026-12-14",
-      "notes": [
-        "Ausfüllen: Das Textfeld bricht beim Bearbeiten nicht mehr um und sitzt genau dort, wo der Text im Ergebnis steht (vorher war die Vorschau schmaler und verschoben).",
-        "Ausfüllen: Ziehen auf dem Blatt bewegt es nur noch, auch mit dem Textwerkzeug – ein Textfeld entsteht erst beim Antippen, nicht beim Ziehen. Ebenso bewegt Ziehen auf leerer Fläche mit „Auswählen“ das Blatt.",
-        "Ausfüllen: Die Textgröße lässt sich als Zahl antippen und eintippen; die Knöpfe daneben gehen immer genau einen Schritt, beim Halten wiederholen sie schnell. Das gilt auch für Haken und Kreuze und den Zeilenabstand."
       ]
     }
   ]

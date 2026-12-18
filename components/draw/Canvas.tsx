@@ -1,5 +1,6 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { add, angN, angOf, dist, keyPoints, mirror as mirrorEnt, polar, rotate as rotateEnt, sub, translate } from "@/lib/draw/geom";
@@ -120,6 +121,9 @@ const FieldSheets = memo(function FieldSheets({ items, act, docs, minW, z }: { i
     </g>
   );
 });
+
+/** Auswahl besteht genau aus den gerade duplizierten Objekten */
+const soloNow = (s: { sel: string[]; solo: string[] }) => s.solo.length > 0 && s.sel.length === s.solo.length && s.sel.every((id) => s.solo.includes(id));
 
 const layerOfSafe = (e: Ent) => layerOf(e);
 
@@ -689,11 +693,18 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
     if (fd && fd.act && fd.items.length > 1) {
       const fx = (sx - view.x) / view.z + fd.act.x;
       const fy = (sy - view.y) / view.z + fd.act.y;
-      if (!(fx >= fd.act.x && fx <= fd.act.x + fd.act.w && fy >= fd.act.y && fy <= fd.act.y + fd.act.h)) {
+      const ac = fd.act;
+      if (!(fx >= ac.x && fx <= ac.x + ac.w && fy >= ac.y && fy <= ac.y + ac.h)) {
         const it = fd.items.find((q) => fx >= q.x && fx <= q.x + q.w && fy >= q.y && fy <= q.y + q.h);
         if (it) {
-          if (it.kind === "sheet") useDraw.getState().switchSheet(it.idx!, [it.x - fd.act.x, it.y - fd.act.y]);
-          else window.dispatchEvent(new Event("nodra-draw-task"));
+          if (it.kind === "sheet") {
+            // Blatt wechseln und den Tipp oder Strich gleich dort ausführen (mit der neuen Ansicht)
+            flushSync(() => useDraw.getState().switchSheet(it.idx!, [it.x - ac.x, it.y - ac.y]));
+            setCur(null);
+            onDownRef.current?.(e);
+            return;
+          }
+          window.dispatchEvent(new Event("nodra-draw-task"));
           setCur(null);
           return;
         }
@@ -720,7 +731,7 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
         const hit = hitTest(s.doc, toModel(sx, sy), tolModel(e.pointerType));
         p.hitId = hit?.id;
         const ids = new Set(s.sel);
-        if (s.beh.dragPart) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
+        if (s.beh.joined && !soloNow(s)) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
         p.mode = "drag";
         p.grab = true;
         p.ids = ids;
@@ -732,7 +743,7 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
         if (p.mode === "drag" && hit) {
           // Ziehen an einer Kante: ganzes Teil mit allem, was daran hängt
           const ids = new Set(s.sel);
-          if (s.beh.dragPart) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
+          if (s.beh.joined && !soloNow(s)) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
           p.ids = ids;
           const raw = toModel(sx, sy);
           const t = tolModel(e.pointerType);
@@ -992,6 +1003,8 @@ export function Canvas({ onEditText, viewOnly }: { onEditText: (id: string) => v
   }, [fieldOn, st.sheets, st.active, doc.sheet, st.task]);
   const fieldRef = useRef(fieldData);
   fieldRef.current = fieldData;
+  const onDownRef = useRef<((e: React.PointerEvent<HTMLDivElement>) => void) | null>(null);
+  onDownRef.current = onDown;
   const cursorP = cur?.snap.p ?? null;
   const typedCur = st.typed ? typedPoint(st, cursorP) : null;
   const pv = (typedCur ?? cursorP) && tool !== "select" ? preview(st, (typedCur ?? cursorP)!) : [];

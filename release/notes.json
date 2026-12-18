@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.31",
+    "date": "2026-12-18",
+    "notes": [
+      "Feld: Du kannst jetzt direkt auf jedem Blatt zeichnen, ohne es vorher auszuwählen. Der erste Tipp oder Strich auf einem anderen Blatt macht es aktiv und zeichnet gleich dort",
+      "Neu: Unterbrechung mit „Länge behalten“ – die Linie behält ihre Länge, nur ein Stück in der Mitte wird herausgeschnitten (Größe der Lücke in mm auf dem Blatt)",
+      "Neu: Symmetriezeichen – bei einer gewählten Mittellinie setzt „Symmetriezeichen setzen“ an beide Enden je zwei kurze, parallele Striche quer zur Achse",
+      "Geändert: Beim Bewegen wandert nur noch das Markierte. Der neue Schalter „Verbunden“ im Panel nimmt auf Wunsch alles Verbundene mit (ganzes Teil mit Maßen und Angaben)",
+      "Geändert: Duplizieren bewegt nur die frisch erzeugte Kopie, auch wenn sie genau auf dem Original liegt",
+      "Behoben: Die orange Hervorhebung beim Ändern eines Maßes blieb stehen, wenn man das Fenster schloss, solange das Zahlenfeld noch aktiv war"
+    ]
+  },
+  {
     "version": "1.0.30",
     "date": "2026-12-17",
     "notes": [

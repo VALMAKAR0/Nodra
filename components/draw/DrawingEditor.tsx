@@ -14,6 +14,7 @@ import {
   Sparkles,
   Lock,
   LockOpen,
+  Link2,
 } from "lucide-react";
 import { LayoutGrid, PanelLeft, PanelRight, PanelTop } from "lucide-react";
 import { Menu } from "@/components/ui/Menu";
@@ -272,7 +273,7 @@ function SnapMenu() {
               ["join", "Linien in einer Flucht zu einer verbinden"],
               ["split", "Linien an Abzweigen teilen"],
               ["cross", "Linien an Kreuzungen teilen (nicht Maß-, Mittel- und Hilfslinien)"],
-              ["dragPart", "Ziehen an einer gewählten Kante bewegt das ganze Teil mit Maßen und Angaben"],
+              ["joined", "Beim Bewegen Verbundenes mitnehmen (ganzes Teil mit Maßen und Angaben), sonst nur das Markierte"],
               ["dimAuto", "Neue Maße (Teil bemaßen, Maßkette) in freie Reihen legen"],
               ["limit", "Außerhalb des Blattes nicht zeichnen (Klicks dort werden ignoriert)"],
               ["warnEdge", "Warnen, wenn Striche über den Zeichenrahmen hinausgehen oder im Schriftfeld liegen"],
@@ -1911,6 +1912,8 @@ function Props() {
     const d = 10 / (s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
     const copies = ents.map((e) => ({ ...translate(e, [d, -d]), id: eid() }));
     s.change(copies, [], copies.map((e) => e.id));
+    // Kopie gleich greifbar: überall anfassen und ziehen, es bewegt sich nur die Kopie
+    s.set({ grab: true, solo: copies.map((e) => e.id) });
   };
   const small = "inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-10";
   const act = "flex h-14 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium leading-tight text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-16";
@@ -1970,6 +1973,9 @@ function Props() {
         const L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]);
         return L > 1e-6 ? <AutoGap id={l.id} origin={l.a} dir={norm(sub(l.b, l.a))} length={L} label="Unterbrechung" testid="gap-line" /> : null;
       })()}
+      {ents.length === 1 && ents[0]!.t === "line" && (ents[0] as Extract<Ent, { t: "line" }>).lt === "mittel" && (
+        <SymButton id={ents[0]!.id} />
+      )}
       {ents.length === 1 && ents[0]!.t === "poly" && (() => {
         const pl = ents[0] as Extract<Ent, { t: "poly" }>;
         const ri = pl.closed ? rectInfo(pl.pts) : null;
@@ -2159,7 +2165,10 @@ function Props() {
         <button type="button" className={act + (s.grab ? " !bg-accent-soft !text-accent" : "")} aria-pressed={s.grab} data-testid="props-grab" onClick={() => s.set({ grab: !s.grab })}>
           <Move size={17} /> Verschieben
         </button>
-        <button type="button" className={act} onClick={dup}>
+        <button type="button" className={act + (s.beh.joined ? " !bg-accent-soft !text-accent" : "")} aria-pressed={!!s.beh.joined} data-testid="props-joined" title="Beim Bewegen auch Verbundenes mitnehmen" onClick={() => s.setBeh({ joined: !s.beh.joined })}>
+          <Link2 size={17} /> Verbunden
+        </button>
+        <button type="button" className={act} data-testid="props-dup" onClick={dup}>
           <Copy size={17} /> Duplizieren
         </button>
         <button type="button" className={act} onClick={rot90}>
@@ -2195,16 +2204,30 @@ function Props() {
   );
 }
 
+/** Symmetriezeichen an die Enden einer Mittellinie setzen */
+function SymButton({ id }: { id: string }) {
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="mb-2 space-y-1">
+      <button type="button" data-testid="sym-go" className={chipCls(false) + " w-full justify-center"} onClick={() => setErr(useDraw.getState().symMarks(id))}>
+        <FlipHorizontal2 size={14} /> Symmetriezeichen setzen
+      </button>
+      {err && <p role="alert" className="text-[11px] text-danger">{err}</p>}
+    </div>
+  );
+}
+
 /** Unterbrechung mit einem Handgriff: nur eingeben, wie groß es auf dem Blatt sein soll, die Lücke kommt von selbst in die Mitte */
 function AutoGap({ id, origin, dir, length, label, testid }: { id: string; origin: P; dir: P; length: number; label: string; testid: string }) {
   const sc = useDraw((s) => s.doc.sheet.scale[0] / s.doc.sheet.scale[1]);
   const [v, setV] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [keep, setKeep] = useState(false);
   const onSheet = length * sc;
   const num = parseNum(v);
   const go = () => {
     if (num === null) return setErr("Gib eine Zahl in mm ein.");
-    const r = useDraw.getState().autoGap(id, origin, dir, length, num);
+    const r = useDraw.getState().autoGap(id, origin, dir, length, num, keep);
     setErr(r);
     if (!r) setV("");
   };
@@ -2212,14 +2235,14 @@ function AutoGap({ id, origin, dir, length, label, testid }: { id: string; origi
     <div className="mb-2 space-y-1" data-testid={testid}>
       <div className="flex items-end gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-[11px] font-medium text-muted">
-          {label}: Größe auf dem Blatt (mm)
+          {keep ? `${label}: Lücke in der Mitte (mm)` : `${label}: Größe auf dem Blatt (mm)`}
           <input
-            aria-label={`${label}, Größe auf dem Blatt in Millimetern`}
+            aria-label={`${label}, ${keep ? "Lücke" : "Größe"} auf dem Blatt in Millimetern`}
             data-testid={testid + "-mm"}
             inputMode="decimal"
             className={inputCls + " w-full text-right font-mono"}
             value={v}
-            placeholder={`jetzt ${fmtNum(onSheet, 1)}`}
+            placeholder={keep ? `Linie ${fmtNum(onSheet, 1)}` : `jetzt ${fmtNum(onSheet, 1)}`}
             onChange={(e) => (setV(e.target.value), setErr(null))}
             onKeyDown={(e) => {
               e.stopPropagation();
@@ -2231,6 +2254,10 @@ function AutoGap({ id, origin, dir, length, label, testid }: { id: string; origi
           <Unlink size={14} /> Unterbrechen
         </button>
       </div>
+      <label className="flex items-center gap-2 text-[11px] text-muted">
+        <input type="checkbox" data-testid={testid + "-keep"} checked={keep} onChange={(e) => (setKeep(e.target.checked), setErr(null))} />
+        Länge behalten, nur mittig ein Stück herausschneiden
+      </label>
       {err && <p role="alert" className="text-[11px] text-danger">{err}</p>}
     </div>
   );
@@ -2285,6 +2312,9 @@ const setHl = (hl: Hl | null) => useDraw.getState().set({ hl });
 
 function GeoField({ label, value, onSet, hl, preview }: { label: string; value: number; onSet: (v: number) => void; hl?: () => Hl | null; preview?: (v: number) => Hl["ghost"] | null }) {
   const [delta, setDelta] = useState<string | null>(null);
+  // Fenster wird geschlossen, während das Feld noch aktiv ist: Blur kommt dann nicht mehr, also Hervorhebung hier wegnehmen
+  const active = useRef(false);
+  useEffect(() => () => { if (active.current) setHl(null); }, []);
   return (
     <label className="flex min-w-0 flex-col gap-0.5 text-[11px] font-medium text-muted">
       {label}
@@ -2297,6 +2327,7 @@ function GeoField({ label, value, onSet, hl, preview }: { label: string; value: 
         defaultValue={fmtNum(value, 2)}
         onFocus={(e) => {
           e.target.select();
+          active.current = true;
           if (hl) setHl(hl());
         }}
         onChange={(e) => {
@@ -2309,6 +2340,7 @@ function GeoField({ label, value, onSet, hl, preview }: { label: string; value: 
           setDelta(v !== null && Math.abs(v - value) > 1e-9 ? `${v - value > 0 ? "+" : "−"}${fmtNum(Math.abs(v - value), 2)}` : null);
         }}
         onBlur={(e) => {
+          active.current = false;
           setHl(null);
           setDelta(null);
           const v = parseNum(e.target.value);

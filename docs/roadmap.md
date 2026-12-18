@@ -85,6 +85,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Google-Drive-Dateiweg (erledigt, 1.0.28):** Word (.docx) und Google-ZIP importieren, Seiten als Word exportieren, Teilen direkt nach Drive.
 - **Profil mit Banner, Einleitung mit Vorführungen (erledigt, 1.0.29):** Profilbild und Banner aus der Galerie, persönlichere Einleitung mit animierten Vorschauen, Linien-Fix nach dem Verschieben von Rechtecken.
 - **Unterbrechung im Panel, Feld mit allen Blättern (erledigt, 1.0.30):** Unterbrechung per Größe auf dem Blatt, alle Blätter und die Aufgabe (Notizblätter, Fotos) nebeneinander auf einem Feld.
+- **Direkt zeichnen im Feld, Symmetriezeichen, Bewegen nur Markiertes (erledigt, 1.0.31):** Auf jedem Blatt im Feld direkt zeichnen; Unterbrechung auch mit „Länge behalten“; Symmetriezeichen an Mittellinien; Bewegen nimmt nur das Markierte mit (Schalter „Verbunden“ für Verbundenes); Duplizieren bewegt nur die Kopie.
 
 ## V1.1 — 3D-Umgebung (jetzt)
 - **3D-Ansicht:** Teile der Zeichnung als Körper zeigen (aus Schraffur, Werkstoff und Dicke), drehen, zoomen, verschieben.

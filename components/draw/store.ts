@@ -99,7 +99,8 @@ export type Behave = {
   /** Linien an Kreuzungen teilen (nicht Maß-, Mittel- und Hilfslinien) */
   cross: boolean;
   /** Ziehen an einer Kante bewegt das ganze Teil mit allem, was daran hängt */
-  dragPart: boolean;
+  /** beim Bewegen auch Verbundenes (ganzes Teil mit Maßen und Angaben) mitnehmen; sonst nur das Markierte */
+  joined: boolean;
   /** Lupe beim Zeichnen mit dem Finger: an/aus, Vergrößerung, Größe (px), Lage zum Finger, Abstand (px) */
   loupe: boolean;
   loupeMag: number;
@@ -112,7 +113,7 @@ export type Behave = {
   warnEdge: boolean;
 };
 
-export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450, dimAuto: true, cross: true, dragPart: true, limit: true, warnEdge: true, loupe: true, loupeMag: 3, loupeSize: 124, loupePos: "oben", loupeDist: 70 });
+export const defaultBehave = (): Behave => ({ heal: true, join: true, split: true, box: "touch", shape: "rect", trackMax: 3, trackMs: 450, dimAuto: true, cross: true, joined: false, limit: true, warnEdge: true, loupe: true, loupeMag: 3, loupeSize: 124, loupePos: "oben", loupeDist: 70 });
 
 const loadJson = <T extends object>(key: string, base: T): T => {
   try {
@@ -173,6 +174,8 @@ export type DrawState = {
   moveDraw: boolean;
   /** Ziehen irgendwo verschiebt die Auswahl direkt (Knopf „Verschieben“ in den Eigenschaften) */
   grab: boolean;
+  /** gerade duplizierte Objekte: bewegen sich allein, egal was darunter liegt */
+  solo: string[];
   /** Mehrfachauswahl: Antippen fügt hinzu oder nimmt weg, ohne Umschalttaste */
   multi: boolean;
   /** alle Zeichnungen eines Blatts gleich stark zeigen (sonst sind die nicht aktiven blass) */
@@ -281,8 +284,10 @@ type Actions = {
   rescale: (k: number) => void;
   /** alle Kreuzungen auf dem Blatt teilen */
   crossAll: () => void;
+  /** Symmetriezeichen (zwei kurze Striche quer) an beide Enden einer Mittellinie setzen */
+  symMarks: (id: string) => string | null;
   /** Unterbrechung in der Mitte einer Strecke: danach ist sie auf dem Blatt sheetMm lang. Gibt eine Fehlermeldung zurück oder null. */
-  autoGap: (id: string, origin: P, dir: P, length: number, sheetMm: number) => string | null;
+  autoGap: (id: string, origin: P, dir: P, length: number, sheetMm: number, keepLen?: boolean) => string | null;
 };
 
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
@@ -321,6 +326,7 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
   hist: {},
   moveDraw: false,
   grab: false,
+  solo: [],
   multi: false,
   showAll: typeof window !== "undefined" && (() => { try { return localStorage.getItem("nodra-draw-showall") === "1"; } catch { return false; } })(),
   field: typeof window === "undefined" || (() => { try { return localStorage.getItem("nodra-draw-field") !== "0"; } catch { return true; } })(),
@@ -708,13 +714,27 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     get().commit({ ...s.doc, sheet: { ...sh, scale }, ents });
     get().flash(`Maßstab jetzt ${fmtScale(scale)}. Auf dem Blatt bleibt alles gleich, die Maße sind ${k > 1 ? "größer" : "kleiner"}.`, 4500, true);
   },
-  autoGap: (id, origin, dir, length, sheetMm) => {
+  autoGap: (id, origin, dir, length, sheetMm, keepLen) => {
     const s = get();
     const sc = scaleOf(s);
     const gapMm = s.opts.gapPaper;
-    if (!(sheetMm > 0)) return "Gib an, wie lang es auf dem Blatt sein soll (mm).";
+    if (!(sheetMm > 0)) return keepLen ? "Gib an, wie groß die Lücke auf dem Blatt sein soll (mm)." : "Gib an, wie lang es auf dem Blatt sein soll (mm).";
     const onSheet = length * sc;
     const fmt = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
+    if (keepLen) {
+      // Länge bleibt, aus der Mitte wird einfach ein Stück herausgeschnitten
+      if (sheetMm >= onSheet - 1e-6) return `Die Lücke muss kleiner sein als die Linie (${fmt(onSheet)} mm auf dem Blatt).`;
+      const G2 = sheetMm / sc;
+      const q1 = add(origin, mul(dir, (length - G2) / 2));
+      const q2 = add(origin, mul(dir, (length + G2) / 2));
+      const r2 = gapCut(s.doc, gapPart(s.doc, id), q1, q2, false, gapMm, sc);
+      if (!r2) return "Hier liegt nichts vom Teil in der Mitte.";
+      const m2 = new Map(r2.update.map((e) => [e.id, e]));
+      const rm2 = new Set(r2.remove);
+      get().commit({ ...s.doc, ents: [...s.doc.ents.filter((e) => !rm2.has(e.id)).map((e) => m2.get(e.id) ?? e), ...r2.add] });
+      get().flash(`Mittig ${fmt(sheetMm)} mm herausgeschnitten, die Länge bleibt.`, 3500, true);
+      return null;
+    }
     if (sheetMm >= onSheet - 1e-6) return `Auf dem Blatt ist es schon nur ${fmt(onSheet)} mm lang. Gib einen kleineren Wert ein.`;
     if (sheetMm <= gapMm + 1e-6) return `Zu klein: allein die Lücke braucht ${fmt(gapMm)} mm. Gib mehr ein.`;
     // aus der Mitte so viel herausnehmen, dass die Lücke (gapMm) bleibt und das Ganze sheetMm lang wird
@@ -728,6 +748,29 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const rm = new Set(r.remove);
     get().commit({ ...s.doc, ents: [...s.doc.ents.filter((e) => !rm.has(e.id)).map((e) => m.get(e.id) ?? e), ...r.add] });
     get().flash(`Unterbrochen: auf dem Blatt jetzt ${fmt(sheetMm)} mm. Maße zeigen weiter die echte Länge.`, 4000, true);
+    return null;
+  },
+  symMarks: (id) => {
+    const s = get();
+    const e = s.doc.ents.find((x) => x.id === id);
+    if (!e || e.t !== "line") return "Zuerst eine Mittellinie wählen.";
+    const L = dist(e.a, e.b);
+    if (L < 1e-6) return "Die Linie hat keine Länge.";
+    const sc = scaleOf(s);
+    const u = mul(sub(e.b, e.a), 1 / L);
+    const n: P = [-u[1], u[0]];
+    // nach Norm: zwei kurze, parallele, schmale Striche quer zur Achse an jedem Ende; hier 6 mm lang, 2,5 mm Abstand (auf dem Blatt)
+    const len = 6 / sc / 2;
+    const gap = 2.5 / sc;
+    const marks: Ent[] = [];
+    for (const [end, dir] of [[e.a, 1], [e.b, -1]] as const) {
+      for (const k of [0, 1]) {
+        const c = add(end, mul(u, dir * k * gap));
+        marks.push({ id: eid(), t: "line", a: add(c, mul(n, len)), b: add(c, mul(n, -len)), lt: "schmal" } as Ent);
+      }
+    }
+    get().change(marks, [], [id]);
+    get().flash("Symmetriezeichen gesetzt: je zwei kurze Striche an den Enden.", 3500, true);
     return null;
   },
   crossAll: () => {
@@ -1444,7 +1487,7 @@ function runClick(get: G, set: S, p: P, raw: P, tol: number) {
         if (s.tool === "move") {
           // ganzes Teil mit Maßen und Angaben, wie beim Ziehen
           const ids = new Set(s.sel);
-          if (s.beh.dragPart) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
+          if (s.beh.joined && !(s.solo.length > 0 && s.sel.length === s.solo.length && s.sel.every((q) => s.solo.includes(q)))) for (const id of s.sel) if (isGeo(s.doc.ents.find((x) => x.id === id)!)) for (const x of partOf(s.doc, id)) ids.add(x);
           get().update(moveWith(s.doc, ids, d, scaleOf(s)));
           set({ pts: [], tool: "select" });
         } else {

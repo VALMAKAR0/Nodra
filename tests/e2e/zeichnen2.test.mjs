@@ -39,6 +39,63 @@ export const tests = {
     assert.equal(await page.getByTestId("props-grab").getAttribute("aria-pressed"), "true", "Greifen bleibt an, bis man es beendet");
     assert.equal(await page.getByTestId("props").count(), 1, "Auswahl bleibt bestehen");
   },
+  "Bewegen nimmt nur das Markierte mit, Schalter „Verbunden“ nimmt Verbundenes mit": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [500, 300]);
+    await line(page, bb, [500, 300], [500, 450]);
+    assert.equal(await count(page), 2);
+    const boxes = () => page.locator("[data-testid=draw-canvas] g[data-ent]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
+    const drag = async () => {
+      await page.mouse.move(bb.x + 700, bb.y + 500);
+      await page.mouse.down();
+      await page.mouse.move(bb.x + 660, bb.y + 480, { steps: 6 });
+      await page.mouse.up();
+    };
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 400, bb.y + 300);
+    await page.getByTestId("props-grab").click();
+    assert.equal(await page.getByTestId("props-joined").getAttribute("aria-pressed"), "false", "Standard: nur das Markierte");
+    const b0 = await boxes();
+    await drag();
+    const b1 = await boxes();
+    assert.ok(Math.abs(b1[0][0] - b0[0][0] + 40) < 3, "markierte Linie wandert");
+    assert.ok(Math.abs(b1[1][0] - b0[1][0]) < 2 && Math.abs(b1[1][1] - b0[1][1]) < 2, `die verbundene Linie bleibt stehen ${JSON.stringify([b0, b1])}`);
+    await page.getByTestId("props-joined").click();
+    assert.equal(await page.getByTestId("props-joined").getAttribute("aria-pressed"), "true");
+    const b2 = await boxes();
+    await drag();
+    const b3 = await boxes();
+    assert.ok(Math.abs(b3[0][0] - b2[0][0] + 40) < 3, "markierte Linie wandert wieder");
+  },
+  "Duplizieren: nur die Kopie bewegt sich, auch wenn sie auf dem Original liegt": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [500, 300]);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 400, bb.y + 300);
+    await page.getByTestId("props-dup").click();
+    assert.equal(await count(page), 2);
+    const boxes = () => page.locator("[data-testid=draw-canvas] g[data-ent]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
+    const b0 = await boxes();
+    await page.mouse.move(bb.x + 700, bb.y + 500);
+    await page.mouse.down();
+    await page.mouse.move(bb.x + 760, bb.y + 540, { steps: 6 });
+    await page.mouse.up();
+    const b1 = await boxes();
+    assert.ok(Math.abs(b1[0][0] - b0[0][0]) < 2 && Math.abs(b1[0][1] - b0[0][1]) < 2, "Original bleibt stehen");
+    assert.ok(Math.abs(b1[1][0] - b0[1][0] - 60) < 3 && Math.abs(b1[1][1] - b0[1][1] - 40) < 3, "Kopie wandert");
+  },
+  "Symmetriezeichen setzt je zwei Striche an beide Enden einer Mittellinie": async (page, base) => {
+    const bb = await setup(page, base);
+    await page.keyboard.press("l");
+    await page.getByRole("button", { name: "Linienart", exact: true }).click();
+    await page.locator("[data-lt=mittel]").click();
+    await line(page, bb, [300, 300], [300, 500]);
+    assert.equal(await count(page), 1);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 300, bb.y + 400);
+    await page.getByTestId("sym-go").click();
+    assert.equal(await count(page), 5, "Achse plus vier kurze Striche");
+  },
   "Spiegel-Knöpfe wirken sofort an der Mitte der Auswahl": async (page, base) => {
     const bb = await setup(page, base);
     await line(page, bb, [300, 300], [500, 400]);
@@ -180,6 +237,36 @@ export const tests = {
     const t = await page.getByTestId("props").innerText();
     assert.match(t, /Linie/);
   },
+  "Unterbrechung mit „Länge behalten“ schneidet nur mittig ein Stück heraus": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [600, 300]);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 450, bb.y + 300);
+    const before = await page.locator("[data-testid=draw-canvas] g[data-ent]").first().boundingBox();
+    await page.getByTestId("gap-line-keep").check();
+    await page.getByTestId("gap-line-mm").fill("20");
+    await page.getByTestId("gap-line-go").click();
+    await page.waitForTimeout(250);
+    assert.equal(await count(page), 2, "zwei Stücke");
+    const r = await page.locator("[data-testid=draw-canvas] g[data-ent]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => [b.left, b.right]));
+    const left = Math.min(...r.map((x) => x[0]));
+    const right = Math.max(...r.map((x) => x[1]));
+    assert.ok(Math.abs(left - before.x) < 2 && Math.abs(right - (before.x + before.width)) < 2, "Gesamtlänge bleibt");
+  },
+  "Orange Hervorhebung verschwindet, wenn das Fenster mit aktivem Zahlenfeld geschlossen wird": async (page, base) => {
+    const bb = await setup(page, base);
+    await line(page, bb, [300, 300], [600, 300]);
+    await page.keyboard.press("s");
+    await page.mouse.click(bb.x + 450, bb.y + 300);
+    const f = page.locator("[data-geo=Länge]");
+    await f.focus();
+    await f.fill("50");
+    assert.equal(await page.getByTestId("highlight").count(), 1, "beim Bearbeiten orange");
+    // Fenster schließen, ohne dass das Feld je ein Blur bekommt (wie per Tipp auf dem Tablet)
+    await page.evaluate(() => document.querySelector('[aria-label="Auswahl aufheben"]').click());
+    await page.waitForTimeout(250);
+    assert.equal(await page.getByTestId("highlight").count(), 0, "Hervorhebung ist weg");
+  },
   "Feld: alle Blätter und die Aufgabe liegen nebeneinander, Antippen wechselt das Blatt": async (page, base) => {
     const bb = await setup(page, base);
     // Aufgabe mit Text und einem zusätzlichen Notizblatt
@@ -202,16 +289,17 @@ export const tests = {
     await page.waitForTimeout(200);
     // Blatt 1 ist nicht aktiv: Antippen macht es aktiv
     assert.equal(await page.locator(`button[data-sheet="${nTabs - 1}"]`).getAttribute("aria-current"), "true");
+    // Direkt auf Blatt 1 zeichnen, ohne es vorher zu wählen: der erste Klick wechselt das Blatt und setzt schon den Anfang
     const first = await page.locator("[data-testid=field-sheets] [data-field=sheet]").first().locator("rect").first().boundingBox();
-    await page.mouse.click(first.x + first.width / 2, first.y + first.height / 2);
-    await page.waitForTimeout(250);
-    assert.equal(await page.locator('button[data-sheet="0"]').getAttribute("aria-current"), "true", "Blatt 1 ist jetzt aktiv");
-    // zeichnen auf dem neu gewählten Blatt
     await page.keyboard.press("l");
+    await page.mouse.click(first.x + first.width * 0.3, first.y + first.height * 0.4);
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('button[data-sheet="0"]').getAttribute("aria-current"), "true", "Blatt 1 ist jetzt aktiv");
     const r0 = await page.locator("[data-testid=field-active]").boundingBox();
-    await page.mouse.click(r0.x + r0.width * 0.3, r0.y + r0.height * 0.4);
     await page.mouse.click(r0.x + r0.width * 0.6, r0.y + r0.height * 0.4);
     await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    assert.equal(await count(page), 1, "die Linie steht auf Blatt 1");
     // Antippen eines Aufgabenblatts öffnet die Aufgabe
     const note = await page.locator("[data-testid=field-sheets] [data-field=note]").first().locator("rect").first().boundingBox();
     await page.mouse.click(note.x + note.width / 2, note.y + note.height / 2);

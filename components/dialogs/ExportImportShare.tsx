@@ -185,7 +185,7 @@ export function ImportDialog() {
       >
         {busy ? <Loader2 size={26} className="animate-spin text-accent" /> : <Upload size={26} className="text-accent" />}
         <span className="text-sm font-medium">{busy ? "Wird importiert …" : "Dateien hierher ziehen oder auswählen"}</span>
-        <span className="text-xs text-muted">Text, Markdown, HTML, Word (.docx) und ZIP aus Google Docs. Jede Datei wird eine Seite{folderId ? " in diesem Ordner" : ""}.</span>
+        <span className="text-xs text-muted">Text, Markdown, HTML, Word (.docx), ZIP aus Google Docs und PDF. Ein PDF aus Nodra kommt als Zeichnung mit allem zurück (weiterzeichnen), andere PDFs mit Vektorlinien als Linien. Jede Datei wird eine Seite{folderId ? " in diesem Ordner" : ""}.</span>
       </button>
       <p className="mt-3 text-xs text-muted" data-testid="import-drive-hint">
         Aus Google Docs: Datei → Herunterladen → Microsoft Word (.docx) und hier auswählen. In der App zeigt die Dateiauswahl Google Drive direkt.
@@ -200,7 +200,7 @@ export function ImportDialog() {
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface2"
                 onClick={() => {
                   setDialog(null);
-                  openPage(r.id, "text");
+                  openPage(r.id, r.kind ?? "text");
                 }}
               >
                 <FileText size={15} className="text-accent" />

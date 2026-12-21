@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.33",
+    "date": "2026-12-21",
+    "notes": [
+      "Neu: PDF importieren (Bibliothek → Importieren). Ein PDF aus Nodra kommt als Zeichnung mit allem zurück – Maße, Schraffuren, Dübel, alle Blätter – und lässt sich weiterzeichnen. Andere PDFs mit Vektorlinien (auch ältere Nodra-PDFs) werden als Linien und Polylinien übernommen, Blattformat und Strichstärken werden erkannt",
+      "Der PDF-Export aus dem Zeichner legt dafür die Zeichnung im PDF ab, das PDF bleibt ganz normal les- und druckbar"
+    ]
+  },
+  {
     "version": "1.0.32",
     "date": "2026-12-18",
     "notes": [

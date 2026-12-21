@@ -11,8 +11,8 @@ import { indexOf } from "@/lib/indexer";
 
 // Import von Text, Markdown, HTML, Word (.docx, auch aus Google Docs) und Google-Webseiten (.zip) als neue Seiten
 
-export const IMPORT_TYPES = ".md,.markdown,.txt,.text,.html,.htm,.docx,.zip,text/plain,text/markdown,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip";
-export type ImportResult = { id: string; title: string; warnings: string[] };
+export const IMPORT_TYPES = ".md,.markdown,.txt,.text,.html,.htm,.docx,.zip,.pdf,application/pdf,text/plain,text/markdown,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip";
+export type ImportResult = { id: string; title: string; warnings: string[]; kind?: "text" | "drawing" };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const CALLOUT: Record<string, string> = { NOTE: "info", INFO: "info", TIP: "tip", HINT: "tip", WARNING: "warn", CAUTION: "warn", IMPORTANT: "danger", DANGER: "danger" };
@@ -230,9 +230,29 @@ export async function importText(text: string, name: string, kind: "md" | "html"
   return { id: page.id, title: head.title, warnings };
 }
 
+/** PDF als Zeichnung: Nodra-PDFs mit allem, was drin war, andere PDFs als Linien. Die Seite lässt sich danach weiterzeichnen. */
+async function importPdfDrawing(file: File, workspaceId: string, folderId: string | null): Promise<ImportResult> {
+  const { importPdf } = await import("@/lib/draw/pdfImport");
+  const r = importPdf(new Uint8Array(await file.arrayBuffer()), file.name);
+  const first = r.book.sheets[0]!;
+  const title = (first.sheet.fields.title || file.name.replace(/\.pdf$/i, "") || "Zeichnung").replace(/ 1$/, "").slice(0, 200);
+  const n = r.book.sheets.reduce((a, x) => a + x.ents.length, 0);
+  const preview = `${title} · ${r.book.sheets.length > 1 ? `${r.book.sheets.length} Blätter` : first.sheet.format === "frei" ? "Freies Format" : `${first.sheet.format} ${first.sheet.orient}`} · ${n} Objekte`;
+  const page = await createPage(workspaceId, title, "drawing", folderId, { tags: ["Zeichnen"], text: title });
+  const y = new Y.Doc();
+  const el = new Y.XmlElement("drawing");
+  el.setAttribute("id", page.id);
+  el.setAttribute("data", JSON.stringify(r.book));
+  y.getXmlFragment("default").insert(0, [el]);
+  await saveDoc(page.id, y, preview);
+  y.destroy();
+  return { id: page.id, title, warnings: r.mode === "nodra" ? [] : r.warnings.map((w) => `${file.name}: ${w}`), kind: "drawing" };
+}
+
 export async function importFile(file: File, workspaceId: string, folderId: string | null): Promise<ImportResult> {
   const n = file.name.toLowerCase();
   if (file.size > 20 * 1024 * 1024) throw new Error(`„${file.name}“ ist zu groß (höchstens 20 MB).`);
+  if (/\.pdf$/.test(n) || file.type === "application/pdf") return importPdfDrawing(file, workspaceId, folderId);
   // Word und Google-Webseite (zip): erst in HTML umwandeln, dann wie jede HTML-Datei
   if (/\.docx$/.test(n) || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
     const { docxToHtml } = await import("./docxImport");
@@ -244,6 +264,6 @@ export async function importFile(file: File, workspaceId: string, folderId: stri
     return importText(z.html, z.name + ".html", "html", workspaceId, folderId);
   }
   const kind = /\.(md|markdown)$/.test(n) || file.type === "text/markdown" ? "md" : /\.html?$/.test(n) || file.type === "text/html" ? "html" : /\.(txt|text)$/.test(n) || file.type === "text/plain" ? "txt" : null;
-  if (!kind) throw new Error(`„${file.name}“: nur Text, Markdown, HTML, Word (.docx) oder ZIP aus Google Docs.`);
+  if (!kind) throw new Error(`„${file.name}“: nur Text, Markdown, HTML, Word (.docx), ZIP aus Google Docs oder PDF (Zeichnung).`);
   return importText(await file.text(), file.name, kind, workspaceId, folderId);
 }

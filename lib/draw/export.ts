@@ -1,5 +1,5 @@
 import { docPrims, sheetSize, type Prim } from "./render";
-import type { DrawingDoc } from "./types";
+import type { Book, DrawingDoc } from "./types";
 
 const f3 = (n: number) => (Math.round(n * 1000) / 1000).toString();
 
@@ -73,7 +73,10 @@ export function pdfContent(doc: DrawingDoc, label = ""): string {
   return ops.join("\n");
 }
 
-export async function toPdf(docs: DrawingDoc | DrawingDoc[], title: string): Promise<Blob> {
+/** Stelle im PDF, an der Nodra die ganze Zeichnung zum späteren Weiterzeichnen ablegt (Import liest sie wieder) */
+export const PDF_BOOK_KEY = "/NodraBook";
+
+export async function toPdf(docs: DrawingDoc | DrawingDoc[], title: string, book?: Book): Promise<Blob> {
   const list = Array.isArray(docs) ? docs : [docs];
   const k = 72 / 25.4;
   const chunks: Uint8Array[] = [];
@@ -92,8 +95,10 @@ export async function toPdf(docs: DrawingDoc | DrawingDoc[], title: string): Pro
   const n = list.length;
   const pageNum = (i: number) => 3 + i * 2;
   const total = 3 + n * 2;
+  const bookRaw = book ? enc.encode(JSON.stringify(book)) : null;
+  const bookZ = bookRaw ? await deflate(bookRaw) : null;
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(1, `<< /Type /Catalog /Pages 2 0 R${bookRaw ? ` ${PDF_BOOK_KEY} ${total + 1} 0 R` : ""} >>`);
   obj(2, `<< /Type /Pages /Kids [${list.map((_, i) => `${pageNum(i)} 0 R`).join(" ")}] /Count ${n} >>`);
   for (let i = 0; i < n; i++) {
     const d = list[i]!;
@@ -108,11 +113,19 @@ export async function toPdf(docs: DrawingDoc | DrawingDoc[], title: string): Pro
     push("\nendstream\nendobj\n");
   }
   obj(total, `<< /Title (${esc(title)}) /Producer (Nodra) /Creator (Nodra) >>`);
+  if (bookRaw) {
+    const body = bookZ ?? bookRaw;
+    offsets[total + 1] = pos;
+    push(`${total + 1} 0 obj\n<< /Length ${body.length}${bookZ ? " /Filter /FlateDecode" : ""} /Subtype /NodraBook >>\nstream\n`);
+    push(body);
+    push("\nendstream\nendobj\n");
+  }
+  const last = total + (bookRaw ? 1 : 0);
   const xref = pos;
-  let x = `xref\n0 ${total + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= total; i++) x += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  let x = `xref\n0 ${last + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= last; i++) x += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
   push(x);
-  push(`trailer\n<< /Size ${total + 1} /Root 1 0 R /Info ${total} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  push(`trailer\n<< /Size ${last + 1} /Root 1 0 R /Info ${total} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(chunks as BlobPart[], { type: "application/pdf" });
 }
 

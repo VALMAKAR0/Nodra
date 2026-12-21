@@ -477,9 +477,9 @@ function ExportMenu({ title }: { title: string }) {
     try {
       const out: [Blob, string] | null =
         kind === "pdf"
-          ? [await toPdf(pgs, doc.sheet.fields.title || title), base + ".pdf"]
+          ? [await toPdf(pgs, doc.sheet.fields.title || title, book), base + ".pdf"]
           : kind === "pdfone"
-            ? [await toPdf([page], doc.sheet.fields.title || title), name + ".pdf"]
+            ? [await toPdf([page], doc.sheet.fields.title || title, { ...book, sheets: book.sheets.filter((x) => rootOf(x) === roots[pi]!.id) }), name + ".pdf"]
             : kind === "svg"
               ? [new Blob([toSvg(page, { label })], { type: "image/svg+xml" }), name + ".svg"]
               : kind === "png"

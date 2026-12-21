@@ -161,7 +161,7 @@ export const roadmap: RoadmapStep[] = [
     state: "geplant",
     items: [
       i("Lernkarten mit Wiederholplan", "Die KI-Karten kommen in sinnvollen Abständen wieder."),
-      i("Quiz und Prüfungs-Countdown", "Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin."),
+      i("Quiz und Prüfungs-Countdown (Countdown erledigt, 1.0.36)", "Termine mit Countdown stehen auf der Startseite. Offen: Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin."),
       i("Vorlagen", "Lernzettel, Projektplanung, Zeichnungsblatt."),
       i("Notenrechner (erledigt, 1.0.35), Stundenplan, Glossar", "Kleine Werkzeuge für den Schulalltag. Der Notenschnitt steckt im neuen Rechner."),
       i("Text aus Fotos", "Tafel oder Skript fotografieren und als Text einfügen."),
@@ -172,7 +172,7 @@ export const roadmap: RoadmapStep[] = [
     name: "Stift und PDF",
     state: "geplant",
     items: [
-      i("PDF annotieren", "Aufgabenblätter importieren und darauf schreiben und zeichnen."),
+      i("PDF annotieren (erledigt, 1.0.36)", "Importieren → „PDF zum Beschriften“: jede Seite wird ein Bild, darauf schreiben und zeichnen mit „Ausfüllen“."),
       i("Handschrift in Text", "Handschrift in getippten Text umwandeln."),
       i("Stift-Kürzel", "Doppeltipp wechselt Werkzeug oder Radierer."),
     ],
@@ -189,7 +189,7 @@ export const roadmap: RoadmapStep[] = [
       i("Benachrichtigungen", "Erinnerungen an Aufgaben und Berichtsheft auch außerhalb der App, einzeln einstellbar."),
       i("Direkte Google-Drive-Anbindung", "Seiten ohne Umweg über Dateien aus Drive holen und dorthin sichern (braucht Google-Anmeldung per OAuth)."),
       i("Smart-Ordner", "Gespeicherte Suchen, Tag-Hierarchie, Wissens-Graph."),
-      i("Zeichnen: Zeitraffer und Wiedergabe", "Die Zeichnung Schritt für Schritt abspielen."),
+      i("Zeichnen: Zeitraffer (erledigt, 1.0.36)", "Blattmenü → „Zeitraffer abspielen“: die Zeichnung baut sich Objekt für Objekt auf, mit Regler und Geschwindigkeit."),
     ],
   },
   {

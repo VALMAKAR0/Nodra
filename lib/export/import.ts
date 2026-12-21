@@ -249,6 +249,24 @@ async function importPdfDrawing(file: File, workspaceId: string, folderId: strin
   return { id: page.id, title, warnings: r.mode === "nodra" ? [] : r.warnings.map((w) => `${file.name}: ${w}`), kind: "drawing" };
 }
 
+/** PDF zum Beschriften: jede Seite wird ein Bild in einer neuen Textseite; ein Bild lässt sich dann wie ein Foto ausfüllen */
+export async function importPdfPages(file: File, workspaceId: string, folderId: string | null): Promise<ImportResult> {
+  if (file.size > 20 * 1024 * 1024) throw new Error(`„${file.name}“ ist zu groß (höchstens 20 MB).`);
+  const { renderPdfPages, MAX_PDF_PAGES } = await import("@/lib/pdfPages");
+  let r: Awaited<ReturnType<typeof renderPdfPages>>;
+  try {
+    r = await renderPdfPages(new Uint8Array(await file.arrayBuffer()));
+  } catch (e) {
+    throw new Error(`„${file.name}“ ließ sich nicht öffnen${e instanceof Error && e.message ? ` (${e.message.slice(0, 80)})` : ""}.`);
+  }
+  if (!r.pages.length) throw new Error(`„${file.name}“ hat keine Seiten.`);
+  const title = (file.name.replace(/\.pdf$/i, "") || "PDF").slice(0, 200);
+  const html = `<h1>${esc(title)}</h1>` + r.pages.map((p, i) => `<img src="${p.dataUrl}" alt="Seite ${i + 1}">`).join("");
+  const res = await importText(html, file.name, "html", workspaceId, folderId);
+  if (r.total > MAX_PDF_PAGES) res.warnings.push(`„${file.name}“ hat ${r.total} Seiten, übernommen sind die ersten ${MAX_PDF_PAGES}.`);
+  return res;
+}
+
 export async function importFile(file: File, workspaceId: string, folderId: string | null): Promise<ImportResult> {
   const n = file.name.toLowerCase();
   if (file.size > 20 * 1024 * 1024) throw new Error(`„${file.name}“ ist zu groß (höchstens 20 MB).`);

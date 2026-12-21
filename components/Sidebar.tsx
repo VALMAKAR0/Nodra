@@ -95,7 +95,7 @@ export function Sidebar() {
         <div className="flex items-center gap-2 px-3 pb-2 pt-3">
           <Logo size={30} />
           <Menu
-            label="Workspace wechseln"
+            label={`Nodra ${activeWs?.name ?? ""}, Workspace wechseln`}
             className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1.5 text-left hover:bg-surface2"
             trigger={
               <>

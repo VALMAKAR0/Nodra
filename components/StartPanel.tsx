@@ -10,6 +10,7 @@ import { useProfile } from "@/lib/profile";
 import { useWorkspaces } from "@/lib/hooks";
 import { usePhoneView } from "@/lib/phoneView";
 import { PageThumb } from "@/components/PageThumb";
+import { Termine } from "@/components/Termine";
 import { KindIcon } from "@/components/kindIcon";
 import { thumbKind } from "@/components/pageMenu";
 import { useUi } from "@/store/ui";
@@ -86,6 +87,8 @@ export function StartPanel({ pages }: { pages: Page[] }) {
         />
         <Tile testid="quick-tools" icon={<Calculator size={18} />} label="Rechner" hint="Platte, Teilen, Treppe" onClick={() => setView("tools")} />
       </div>
+
+      <Termine />
 
       {last && (
         <button

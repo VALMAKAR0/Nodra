@@ -382,7 +382,7 @@ export function ImageEditor() {
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Bild bearbeiten" className="fixed inset-0 z-[97] flex h-dvh flex-col bg-bg pt-[var(--top-gap)] text-text">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
         <button type="button" aria-label="Abbrechen" onClick={close} className="inline-flex h-10 w-10 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text">
           <X size={20} />
         </button>
@@ -393,7 +393,7 @@ export function ImageEditor() {
         <button type="button" className={primaryBtn + " min-w-24 [@media(pointer:coarse)]:h-11"} onClick={() => void save()} disabled={!src || busy}>
           {busy ? <LoaderCircle size={16} className="animate-spin" /> : "Fertig"}
         </button>
-      </header>
+      </div>
 
       <div ref={areaRef} className="relative min-h-0 flex-1 overflow-hidden bg-surface2">
         {!view && (

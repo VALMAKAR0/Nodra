@@ -512,14 +512,14 @@ html.is-pane #nodra-splash { display: none; }
 /* Animationen: Aus, Dezent (Standard), Lebendig */
 @keyframes nodra-view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes nodra-glow-drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(-3%, 2%) scale(1.08); } }
-.nodra-view { animation: nodra-view-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
-[data-motion="lebendig"] .nodra-view { animation-duration: 0.42s; }
+.nodra-view, main[data-view]:not([data-view="editor"]) > * { animation: nodra-view-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+[data-motion="lebendig"] .nodra-view, [data-motion="lebendig"] main[data-view] > * { animation-duration: 0.42s; }
 [data-motion="lebendig"] .nodra-ambient::before { animation: nodra-glow-drift 24s ease-in-out infinite alternate; }
 [data-motion="lebendig"] aside button:active:not(:disabled), [data-motion="lebendig"] header button:active:not(:disabled), [data-motion="lebendig"] [role="dialog"] button:active:not(:disabled) { transform: scale(0.98); }
 aside button, header button, [role="dialog"] button { transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease; }
-[data-motion="aus"] .nodra-view, [data-motion="aus"] .nodra-ambient::before, [data-motion="aus"] aside button, [data-motion="aus"] header button { animation: none; transition: none; }
+[data-motion="aus"] .nodra-view, [data-motion="aus"] main[data-view] > *, [data-motion="aus"] .nodra-ambient::before, [data-motion="aus"] aside button, [data-motion="aus"] header button { animation: none; transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  .nodra-view, .nodra-ambient::before { animation: none !important; }
+  .nodra-view, main[data-view] > *, .nodra-ambient::before { animation: none !important; }
   aside button, header button, [role="dialog"] button { transition: none !important; }
 }
 

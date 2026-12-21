@@ -35,6 +35,7 @@ import { SNAP_LABEL } from "@/lib/draw/snap";
 import { TaskPanel } from "@/components/draw/TaskPanel";
 import { NormOverview } from "@/components/draw/NormOverview";
 import { CheckView, useFindings } from "@/components/draw/CheckView";
+import { Timelapse } from "@/components/draw/Timelapse";
 import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
 import { arrangeDims, autoPlace, autoPlaceAll, duplicateDims } from "@/lib/draw/place";
 import { coatLabel, edgeLabel, DOWEL_KINDS, EDGES, FAST_DEFAULT, isUmriss, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Frame as PFrame, type Mat, type MatKind, type Side } from "@/lib/draw/material";
@@ -501,7 +502,7 @@ function ExportMenu({ title }: { title: string }) {
     ["dxf", "DXF", "Für CAD und CNC: echte Maße in mm, Layer und Linientypen, dieses Blatt"],
   ];
   return (
-    <Pop label="Exportieren" testid="export-menu" width={300} trigger={<><FileDown size={17} /><span className="hidden text-sm lg:inline">Export</span></>}>
+    <Pop label="Exportieren" testid="export-menu" width={300} trigger={<><FileDown size={17} /><span className="hidden text-sm xl:inline">Exportieren</span></>}>
       {(close) => (
         <div className="flex flex-col">
           {items.map(([k, l, h]) => (
@@ -2724,6 +2725,7 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
   const st = useDraw.getState;
   const [menu, setMenu] = useState<{ i: number; x: number; y: number } | null>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
+  const [lapse, setLapse] = useState(false);
   const takePdf = async (f: File | undefined) => {
     if (!f) return;
     try {
@@ -2783,6 +2785,7 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
           </button>
         ),
       )}
+      {lapse && <Timelapse doc={st().doc} onClose={() => setLapse(false)} />}
       <input ref={pdfInput} type="file" accept=".pdf,application/pdf" hidden data-testid="sheet-pdf-input" onChange={(e) => void takePdf(e.target.files?.[0]).then(() => (e.target.value = ""))} />
       {!viewOnly && <button type="button" aria-label="Neues Blatt" data-testid="add-sheet" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9" onClick={() => st().addSheet()}>
         <Plus size={15} />
@@ -2794,6 +2797,7 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
               [
                 ["Umbenennen", () => setRename(menu.i)],
                 ["Duplizieren", () => st().addSheet(true)],
+                ["Zeitraffer abspielen", () => setLapse(true)],
                 ["PDF als Blatt einfügen …", () => pdfInput.current?.click()],
                 ["Nach links", () => st().moveSheet(menu.i, -1)],
                 ["Nach rechts", () => st().moveSheet(menu.i, 1)],
@@ -3943,7 +3947,7 @@ export function DrawingEditor({ initial, title, onChange, onClose, embedded }: {
         {phone && !full && <ExportMenu title={title} />}
         {!full && !phone && (
           <>
-            <button type="button" data-testid="sheet-chip" aria-label="Blatt einrichten" className={ghost + " border border-line font-mono text-xs"} onClick={() => setSheetOpen(true)}>
+            <button type="button" data-testid="sheet-chip" aria-label={`${sheetChip(s.doc.sheet)}, Blatt einrichten`} className={ghost + " border border-line font-mono text-xs"} onClick={() => setSheetOpen(true)}>
               <Settings2 size={15} />
               <span className="hidden sm:inline">{sheetChip(s.doc.sheet)}</span>
             </button>

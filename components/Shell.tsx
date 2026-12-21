@@ -272,7 +272,7 @@ export function Shell() {
           </button>
         )}
         <div className="flex min-h-0 flex-1">
-          <main ref={mainRef} className={"min-w-0 flex-1 " + (view === "editor" ? "nodra-page" : "")}>
+          <main ref={mainRef} data-view={view} className={"min-w-0 flex-1 " + (view === "editor" ? "nodra-page" : "")}>
             {!active && <div className="h-full" aria-busy="true" />}
             {active && view === "library" && <Library />}
             {active && view === "notes" && <NotesView />}

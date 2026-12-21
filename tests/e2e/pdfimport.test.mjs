@@ -93,4 +93,22 @@ export const tests = {
     }
     assert.ok(ok, "Erklärung erscheint");
   },
+  "PDF zum Beschriften: jede Seite wird ein Bild in einer neuen Seite": async (page, base) => {
+    await open(page, base);
+    await page.keyboard.press("Control+k");
+    await page.getByLabel("Suchen oder Befehl").last().fill("Importieren");
+    await page.getByRole("button", { name: /^Importieren/ }).first().click();
+    await page.getByTestId("import-pdf-pages").waitFor();
+    for (let i = 0; i < 4; i++) {
+      await page.getByTestId("import-pdf-pages-input").setInputFiles([{ name: "Aufgabenblatt.pdf", mimeType: "application/pdf", buffer: plainPdf() }]);
+      if (await page.getByTestId("import-done").waitFor({ timeout: 6000 }).then(() => true, () => false)) break;
+      await page.waitForTimeout(800);
+    }
+    assert.match(await page.getByTestId("import-done").innerText(), /Aufgabenblatt/);
+    await page.getByTestId("import-done").getByRole("button").first().click();
+    const img = page.locator(".ProseMirror .nodra-image img").first();
+    await img.waitFor({ timeout: 8000 });
+    await page.waitForFunction(() => { const i = document.querySelector(".ProseMirror .nodra-image img"); return i && i.naturalWidth > 200; }, null, { timeout: 8000 });
+    assert.equal(await page.locator(".ProseMirror .nodra-image img").count(), 1, "ein Bild je Seite");
+  },
 };

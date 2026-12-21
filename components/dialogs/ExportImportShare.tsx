@@ -7,7 +7,7 @@ import { usePage, useWorkspaces } from "@/lib/hooks";
 import { saveFile, shareFile } from "@/lib/saveFile";
 import { safeName } from "@/lib/draw/export";
 import { exportPage } from "@/lib/export";
-import { IMPORT_TYPES, importFile, type ImportResult } from "@/lib/export/import";
+import { IMPORT_TYPES, importFile, importPdfPages, type ImportResult } from "@/lib/export/import";
 import type { PdfOpts } from "@/lib/export/pdf";
 import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
@@ -142,15 +142,16 @@ export function ImportDialog() {
   const [done, setDone] = useState<ImportResult[]>([]);
   const [errs, setErrs] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const pdfInput = useRef<HTMLInputElement>(null);
 
-  const run = async (files: File[]) => {
+  const run = async (files: File[], asPages = false) => {
     if (!active || !files.length) return;
     setBusy(true);
     const ok: ImportResult[] = [];
     const bad: string[] = [];
     for (const f of files) {
       try {
-        ok.push(await importFile(f, active.id, folderId));
+        ok.push(await (asPages ? importPdfPages(f, active.id, folderId) : importFile(f, active.id, folderId)));
       } catch (e) {
         bad.push(e instanceof Error ? e.message : `„${f.name}“ ließ sich nicht lesen.`);
       }
@@ -187,6 +188,20 @@ export function ImportDialog() {
         <span className="text-sm font-medium">{busy ? "Wird importiert …" : "Dateien hierher ziehen oder auswählen"}</span>
         <span className="text-xs text-muted">Text, Markdown, HTML, Word (.docx), ZIP aus Google Docs und PDF. Ein PDF aus Nodra kommt als Zeichnung mit allem zurück (weiterzeichnen), andere PDFs mit Vektorlinien als Linien. Jede Datei wird eine Seite{folderId ? " in diesem Ordner" : ""}.</span>
       </button>
+      <button
+        type="button"
+        data-testid="import-pdf-pages"
+        disabled={busy}
+        onClick={() => pdfInput.current?.click()}
+        className="mt-3 flex w-full items-center gap-3 rounded-xl border border-line px-4 py-3 text-left hover:border-accent disabled:opacity-60"
+      >
+        <FileText size={20} className="shrink-0 text-accent" />
+        <span className="min-w-0">
+          <span className="block text-sm font-medium">PDF zum Beschriften</span>
+          <span className="block text-xs text-muted">Jede Seite wird ein Bild in einer neuen Seite, zum Beispiel ein Aufgabenblatt. Darauf schreiben und zeichnen wie auf einem Foto: Bild antippen, „Ausfüllen“.</span>
+        </span>
+      </button>
+      <input ref={pdfInput} type="file" accept=".pdf,application/pdf" hidden data-testid="import-pdf-pages-input" onChange={(e) => void run([...(e.target.files ?? [])], true).then(() => (e.target.value = ""))} />
       <p className="mt-3 text-xs text-muted" data-testid="import-drive-hint">
         Aus Google Docs: Datei → Herunterladen → Microsoft Word (.docx) und hier auswählen. In der App zeigt die Dateiauswahl Google Drive direkt.
       </p>

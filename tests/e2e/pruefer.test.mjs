@@ -58,4 +58,27 @@ export const tests = {
     // Schriftfeld fehlt weiterhin, und der Reiter zeigt die Zahl
     assert.equal(await page.locator("[data-finding=schriftfeld]").count(), 1);
   },
+  "Zeitraffer: Blatt baut sich Objekt für Objekt auf, Regler springt, Esc schließt": async (page, base) => {
+    await newDrawing(page, base);
+    const bb = await page.locator("[data-testid=draw-canvas]").boundingBox();
+    for (const y of [0.3, 0.4, 0.5]) {
+      await page.keyboard.press("l");
+      await page.mouse.click(bb.x + bb.width * 0.3, bb.y + bb.height * y);
+      await page.mouse.click(bb.x + bb.width * 0.5, bb.y + bb.height * y);
+      await page.keyboard.press("Escape");
+    }
+    await page.locator("button[data-sheet]").first().click();
+    await page.getByRole("menuitem", { name: "Zeitraffer abspielen" }).click();
+    await page.getByTestId("timelapse").waitFor();
+    // läuft bis zum Ende
+    await page.waitForFunction(() => /^3 von 3/.test(document.querySelector("[data-testid=timelapse-count]")?.textContent ?? ""), null, { timeout: 8000 });
+    // Regler zurück auf 1
+    await page.getByTestId("timelapse-slider").fill("1");
+    assert.match(await page.getByTestId("timelapse-count").innerText(), /^1 von 3/);
+    const paths1 = await page.locator("[data-testid=timelapse] svg path").count();
+    await page.getByTestId("timelapse-slider").fill("3");
+    assert.ok((await page.locator("[data-testid=timelapse] svg path").count()) > paths1, "mit mehr Objekten mehr Striche");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("timelapse").waitFor({ state: "detached" });
+  },
 };

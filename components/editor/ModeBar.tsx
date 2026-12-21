@@ -745,7 +745,8 @@ export function ModeBar() {
 
   return (
     <div className="shrink-0 border-b border-line bg-surface">
-      <div className="flex items-center gap-1 px-2 pt-1.5 sm:px-4" role="tablist" aria-label="Werkzeug-Modus">
+      <div className="flex items-center gap-1 px-2 pt-1.5 sm:px-4">
+        <div className="flex items-center gap-1" role="tablist" aria-label="Werkzeug-Modus">
         {shown.map(({ id, label, icon: Icon }) => {
           const on = mode === id;
           return (
@@ -765,6 +766,7 @@ export function ModeBar() {
             </button>
           );
         })}
+        </div>
         <div className="flex-1" />
         {hasEditor && (
           <>

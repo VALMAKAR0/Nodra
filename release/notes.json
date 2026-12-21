@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.36",
+    "date": "2026-12-21",
+    "notes": [
+      "Neu: PDF zum Beschriften – Bibliothek → Importieren → „PDF zum Beschriften“. Jede Seite wird ein Bild in einer neuen Seite (zum Beispiel ein Aufgabenblatt). Bild antippen und „Ausfüllen“ wählen, dann schreibst und zeichnest du darauf wie auf einem Foto",
+      "Neu: Zeitraffer – im Blattmenü (aktives Blatt antippen) „Zeitraffer abspielen“: die Zeichnung baut sich Objekt für Objekt auf, mit Abspielen, Regler und Geschwindigkeit. Gut zum Vorführen und zum Lernen",
+      "Neu: Termine mit Countdown auf der Startseite (Prüfung, Abgabe, Klassenarbeit). Je näher, desto auffälliger; morgen ist rot",
+      "Besser: Ansichten blenden beim Wechsel weich ein (bei „Animationen: Aus“ nicht), Bildschirmleser-Beschriftungen für die Auswahlfelder in den Einstellungen und die Leiste oben, nur noch eine Kopfzeile im Fenster „Einstellungen“"
+    ]
+  },
+  {
     "version": "1.0.35",
     "date": "2026-12-21",
     "notes": [

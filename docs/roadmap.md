@@ -102,13 +102,13 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 
 ## V1.3 — Schule und Lernen (geplant)
 - **Lernkarten mit Wiederholplan:** Die KI-Karten kommen in sinnvollen Abständen wieder.
-- **Quiz und Prüfungs-Countdown:** Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin.
+- **Quiz und Prüfungs-Countdown (Countdown erledigt, 1.0.36):** Termine mit Countdown stehen auf der Startseite. Offen: Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin.
 - **Vorlagen:** Lernzettel, Projektplanung, Zeichnungsblatt.
 - **Notenrechner (erledigt, 1.0.35), Stundenplan, Glossar:** Kleine Werkzeuge für den Schulalltag. Der Notenschnitt steckt im neuen Rechner.
 - **Text aus Fotos:** Tafel oder Skript fotografieren und als Text einfügen.
 
 ## V1.4 — Stift und PDF (geplant)
-- **PDF annotieren:** Aufgabenblätter importieren und darauf schreiben und zeichnen.
+- **PDF annotieren (erledigt, 1.0.36):** Importieren → „PDF zum Beschriften“: jede Seite wird ein Bild, darauf schreiben und zeichnen mit „Ausfüllen“.
 - **Handschrift in Text:** Handschrift in getippten Text umwandeln.
 - **Stift-Kürzel:** Doppeltipp wechselt Werkzeug oder Radierer.
 
@@ -120,7 +120,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Benachrichtigungen:** Erinnerungen an Aufgaben und Berichtsheft auch außerhalb der App, einzeln einstellbar.
 - **Direkte Google-Drive-Anbindung:** Seiten ohne Umweg über Dateien aus Drive holen und dorthin sichern (braucht Google-Anmeldung per OAuth).
 - **Smart-Ordner:** Gespeicherte Suchen, Tag-Hierarchie, Wissens-Graph.
-- **Zeichnen: Zeitraffer und Wiedergabe:** Die Zeichnung Schritt für Schritt abspielen.
+- **Zeichnen: Zeitraffer (erledigt, 1.0.36):** Blattmenü → „Zeitraffer abspielen“: die Zeichnung baut sich Objekt für Objekt auf, mit Regler und Geschwindigkeit.
 
 ## V1.6 — Sync und Sicherheit (geplant)
 - **Cloud-Sync:** Mehrere Geräte, Ende-zu-Ende-verschlüsselt, lokal bleibt die Grundlage.

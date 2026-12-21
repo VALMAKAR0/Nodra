@@ -341,28 +341,28 @@ function LookRows() {
       )}
       <Head>Oberfläche</Head>
       <Row title="Helligkeit im Dunkelmodus" desc="Heller hebt Flächen und Linien an. Sonnenlicht ist für draußen gedacht: deutlich hellere Flächen, kräftige Linien und weiße Schrift, damit nichts verschwimmt. Im hellen Modus ohne Wirkung. Die Zeichnung bleibt, wie sie ist.">
-        <Pick value={l.lift} data-testid="lift" onChange={(e) => put({ lift: e.target.value as Lift })}>
+        <Pick aria-label="Helligkeit im Dunkelmodus" value={l.lift} data-testid="lift" onChange={(e) => put({ lift: e.target.value as Lift })}>
           {LIFTS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
         </Pick>
       </Row>
       <Row title="Hintergrund" desc="Gilt für Startseite, Bibliothek und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben immer fast schwarz.">
-        <Pick value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
+        <Pick aria-label="Hintergrund" value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
           {BACKDROPS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
         </Pick>
       </Row>
       <Row title="Glas" desc="Wie stark Seitenleiste, Kopfzeile, Menüs und Fenster den Hintergrund durchscheinen lassen. Aus ist am schonendsten für den Akku.">
-        <Pick value={l.glass} data-testid="glass" onChange={(e) => put({ glass: e.target.value as Glass })}>
+        <Pick aria-label="Glas" value={l.glass} data-testid="glass" onChange={(e) => put({ glass: e.target.value as Glass })}>
           {GLASSES.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
         </Pick>
       </Row>
       <Row title="Rundungen" desc="Ecken von Knöpfen, Karten und Fenstern.">
-        <Pick value={l.radius} data-testid="radius" onChange={(e) => put({ radius: e.target.value as Radius })}>
+        <Pick aria-label="Rundungen" value={l.radius} data-testid="radius" onChange={(e) => put({ radius: e.target.value as Radius })}>
           {RADII.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
@@ -376,7 +376,7 @@ function LookRows() {
       </Row>
       <Head>Bewegung</Head>
       <Row title="Animationen" desc="Dezent blendet Seiten, Karten und Fenster weich ein. Lebendig staffelt die Einblendungen, lässt Leisten nachgeben, das Knotennetz langsam wandern und das Licht atmen, ohne Wippen. Das Zeichnen ist davon nicht betroffen.">
-        <Pick value={l.motion} data-testid="motion" onChange={(e) => put({ motion: e.target.value as Motion })}>
+        <Pick aria-label="Animationen" value={l.motion} data-testid="motion" onChange={(e) => put({ motion: e.target.value as Motion })}>
           {MOTIONS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
@@ -738,6 +738,7 @@ function TrashDays() {
   useEffect(() => setD(trashDays()), []);
   return (
     <Pick
+      aria-label="Papierkorb leeren nach"
       value={String(d)}
       data-testid="trash-days"
       onChange={(e) => {
@@ -1050,10 +1051,10 @@ export function SettingsDialog() {
         </nav>
         <div className="min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-6" role="tabpanel">
           <div key={settingsTab} className="s-panel">
-            <header className="mb-1">
+            <div className="mb-1">
               <h3 className="font-display text-2xl font-semibold tracking-tight">{cur.label}</h3>
               <p className="mt-1 text-sm text-muted">{cur.desc}</p>
-            </header>
+            </div>
             {settingsTab === "erscheinung" && <Erscheinung />}
             {settingsTab === "editor" && <EditorTab />}
             {settingsTab === "tasten" && <KeysTab />}

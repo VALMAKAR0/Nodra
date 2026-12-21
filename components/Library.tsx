@@ -450,7 +450,7 @@ export function Library() {
                 </button>
               ))}
             </div>
-            <Menu label="Sortieren" className={chip} trigger={<><ArrowUpDown size={13} /> {SORTS.find(([k]) => k === sort)?.[1]}</>} items={sortItems} align="right" />
+            <Menu label={`Sortieren: ${SORTS.find(([k]) => k === sort)?.[1] ?? ""}`} className={chip} trigger={<><ArrowUpDown size={13} /> {SORTS.find(([k]) => k === sort)?.[1]}</>} items={sortItems} align="right" />
             <div className="flex rounded-md border border-line bg-surface p-0.5" role="group" aria-label="Ansicht">
               <button
                 type="button"

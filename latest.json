@@ -1,17 +1,9 @@
 {
-  "version": "1.0.37",
-  "build": 89,
+  "version": "1.0.36",
+  "build": 88,
   "date": "2026-12-21",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.37/nodra-1.0.37.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.36/nodra-1.0.36.apk",
   "history": [
-    {
-      "version": "1.0.37",
-      "date": "2026-12-21",
-      "notes": [
-        "Neu: Karte – Seitenleiste → Karte zeigt deine Seiten als Netz mit Verweisen (und auf Wunsch Tags). Antippen öffnet die Seite, Ziehen verschiebt, Zoomen per Pinch oder Knöpfen.",
-        "Karte auch in der Befehlspalette (Strg K)."
-      ]
-    },
     {
       "version": "1.0.36",
       "date": "2026-12-21",
@@ -147,6 +139,17 @@
         "Markiermenü öffnet erst, wenn du loslässt bzw. kurz ruhig bist – nicht mehr mitten im Ziehen der Griffe (Android-App meldet das Loslassen direkt)",
         "Nur der markierte Teil einer Überschrift wird zu Text oder anderer Ebene – der Rest bleibt Überschrift",
         "Markiermenü ausgebaut (über „Mehr“): Code, Aufzählung, Nummerierung, Aufgabe, Zitat, Hinweiskasten, Schriftfarbe, Markerfarbe, Als Formel, Format löschen, In Seite suchen"
+      ]
+    },
+    {
+      "version": "1.0.22",
+      "date": "2026-12-14",
+      "notes": [
+        "Markieren: Das Menü öffnet sich jetzt zuverlässig, auch nach Halten zum Markieren, nach dem Ziehen der Griffe und beim Halten auf einer leeren Stelle (Einfügen, Alles auswählen). Es ist neu gestaltet: Formatieren oben, darunter Text / H1 / H2 / H3, um den markierten Text in eine Überschrift oder zurück in normalen Text zu wandeln, unten Kopieren, Schneiden, Einfügen, Alles, KI.",
+        "Markieren: Die eigene Lupe ist wieder entfernt, damit nicht zwei Lupen zugleich erscheinen. Das Menü verschwindet beim Ziehen der Griffe und kommt danach zurück.",
+        "Tabellen: Die Einstellung für Kopfzeile und Inhalt gilt jetzt auch für vorhandene Tabellen, in denen Zellen früher einzeln ausgerichtet wurden.",
+        "Tabellen: Aufzählungspunkte stehen in zentrierten und rechtsbündigen Zellen direkt vor dem Text, rund wie links.",
+        "Überschriften: Enter hinter einer Überschrift wechselt auch mit Bildschirmtastaturen zu normalem Text."
       ]
     }
   ]

@@ -70,6 +70,16 @@ export const tests = {
     await page.keyboard.press("Escape");
     assert.equal(await count(page), 3);
   },
+  "PDF-Import: ein PDF lässt sich als weiteres Blatt in eine offene Zeichnung einfügen": async (page, base) => {
+    await newDrawing(page, base);
+    assert.equal(await page.locator("button[data-sheet]").count(), 1);
+    await page.locator("button[data-sheet]").first().click();
+    await page.getByRole("menuitem", { name: /PDF als Blatt/ }).click();
+    await page.getByTestId("sheet-pdf-input").setInputFiles([{ name: "Fremd.pdf", mimeType: "application/pdf", buffer: plainPdf() }]);
+    await page.waitForFunction(() => document.querySelectorAll("button[data-sheet]").length === 2, null, { timeout: 8000 });
+    await page.waitForTimeout(400);
+    assert.equal(await count(page), 3, "das neue Blatt zeigt Linie, Rechteck und gestrichelte Linie");
+  },
   "PDF-Import: ein PDF ohne Linien wird mit Erklärung abgelehnt": async (page, base) => {
     await open(page, base);
     const empty = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Length 0 >>\nstream\n\nendstream\nendobj\n%%EOF\n", "latin1");

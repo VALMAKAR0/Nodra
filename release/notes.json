@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.0.34",
+    "date": "2026-12-21",
+    "notes": [
+      "Neu: PDF als Blatt einfügen – im geöffneten Blatt oben auf den Blattnamen tippen, „PDF als Blatt einfügen …“. Ein PDF aus Nodra bringt alle seine Blätter mit, ein fremdes PDF kommt als Linien; danach kannst du wie gewohnt weiterzeichnen"
+    ]
+  },
+  {
     "version": "1.0.33",
     "date": "2026-12-21",
     "notes": [

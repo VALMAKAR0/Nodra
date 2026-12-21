@@ -237,6 +237,8 @@ type Actions = {
   /** Blatt wechseln; mit `off` (Lage des neuen Blatts auf dem Feld, relativ zum alten) bleibt die Ansicht stehen */
   switchSheet: (i: number, off?: P) => void;
   addSheet: (dup?: boolean) => void;
+  /** fertige Blätter (zum Beispiel aus einem PDF) hinter das aktuelle Blatt setzen und das erste öffnen */
+  addSheets: (list: SheetDoc[]) => void;
   delSheet: (i: number) => void;
   renameSheet: (i: number, name: string) => void;
   moveSheet: (i: number, d: -1 | 1) => void;
@@ -375,6 +377,20 @@ export const useDraw = create<DrawState & Actions>((set, get) => ({
     const view = off ? { ...s.view, x: s.view.x + off[0] * s.view.z, y: s.view.y + off[1] * s.view.z } : s.view;
     set({ sheets, active: i, hist, doc: next, past: h.past, future: h.future, sel: [], pts: [], picks: [], chain: null, moveDraw: false, tool: s.tool === "select" ? "select" : s.tool, view });
     if (!off) window.dispatchEvent(new Event("nodra-draw-fit"));
+  },
+  addSheets: (list) => {
+    const s = get();
+    if (!list.length) return;
+    const sheets = get().book().sheets;
+    const cur = sheets[s.active]!;
+    const rid = rootOf(cur);
+    const ri = sheets.findIndex((x) => x.id === rid);
+    const end = ri + sheets.filter((x) => rootOf(x) === rid).length;
+    const added = list.map((d, k) => ({ ...newSheet({ ...d, host: undefined, ents: d.ents.map((e) => ({ ...e, id: eid() })) } as DrawingDoc, d.name || `Blatt ${sheets.filter((x) => !x.host).length + k + 1}`) }));
+    const ns = added[0]!;
+    const all = [...sheets.slice(0, end), ...added, ...sheets.slice(end)];
+    set({ sheets: all, active: end, hist: { ...s.hist, [cur.id]: { past: s.past, future: s.future } }, doc: ns, past: [], future: [], sel: [], pts: [], picks: [], chain: null, moveDraw: false, rev: s.rev + 1 });
+    window.dispatchEvent(new Event("nodra-draw-fit"));
   },
   addSheet: (dup) => {
     const s = get();

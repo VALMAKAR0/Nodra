@@ -2722,6 +2722,18 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
   const active = useDraw((s) => s.active);
   const st = useDraw.getState;
   const [menu, setMenu] = useState<{ i: number; x: number; y: number } | null>(null);
+  const pdfInput = useRef<HTMLInputElement>(null);
+  const takePdf = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const { importPdf } = await import("@/lib/draw/pdfImport");
+      const r = importPdf(new Uint8Array(await f.arrayBuffer()), f.name);
+      st().addSheets(r.book.sheets);
+      st().flash(r.mode === "nodra" ? `${r.book.sheets.length} ${r.book.sheets.length === 1 ? "Blatt" : "Blätter"} aus dem PDF eingefügt.` : "PDF als Linien eingefügt, weiterzeichnen geht wie gewohnt.", 3500, true);
+    } catch (e) {
+      st().flash(e instanceof Error ? e.message : "Das PDF ließ sich nicht lesen.", 5000);
+    }
+  };
   const [rename, setRename] = useState<number | null>(null);
   useEffect(() => {
     if (!menu) return;
@@ -2770,6 +2782,7 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
           </button>
         ),
       )}
+      <input ref={pdfInput} type="file" accept=".pdf,application/pdf" hidden data-testid="sheet-pdf-input" onChange={(e) => void takePdf(e.target.files?.[0]).then(() => (e.target.value = ""))} />
       {!viewOnly && <button type="button" aria-label="Neues Blatt" data-testid="add-sheet" className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-text [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9" onClick={() => st().addSheet()}>
         <Plus size={15} />
       </button>}
@@ -2780,6 +2793,7 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
               [
                 ["Umbenennen", () => setRename(menu.i)],
                 ["Duplizieren", () => st().addSheet(true)],
+                ["PDF als Blatt einfügen …", () => pdfInput.current?.click()],
                 ["Nach links", () => st().moveSheet(menu.i, -1)],
                 ["Nach rechts", () => st().moveSheet(menu.i, 1)],
                 ["Löschen", () => sheets.filter((y) => !y.host).length > 1 && st().delSheet(menu.i)],

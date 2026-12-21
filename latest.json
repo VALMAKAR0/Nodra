@@ -1,9 +1,16 @@
 {
-  "version": "1.0.33",
-  "build": 85,
+  "version": "1.0.34",
+  "build": 86,
   "date": "2026-12-21",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.33/nodra-1.0.33.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.34/nodra-1.0.34.apk",
   "history": [
+    {
+      "version": "1.0.34",
+      "date": "2026-12-21",
+      "notes": [
+        "Neu: PDF als Blatt einfügen – im geöffneten Blatt oben auf den Blattnamen tippen, „PDF als Blatt einfügen …“. Ein PDF aus Nodra bringt alle seine Blätter mit, ein fremdes PDF kommt als Linien; danach kannst du wie gewohnt weiterzeichnen"
+      ]
+    },
     {
       "version": "1.0.33",
       "date": "2026-12-21",
@@ -144,15 +151,6 @@
         "Formeln: a/b wird automatisch ein Bruch (untereinander), * ein Malpunkt, und h\"k\" ergibt ein tiefgestelltes k in gerader Schrift – z. B. für „Höhe des Körpers“. Echtes LaTeX funktioniert weiter, \\/ bleibt ein Schrägstrich.",
         "Formel-Dialog: neue Bausteine für Index und Malpunkt, kurzer Hinweis zur Schreibweise.",
         "Werkzeugleiste: Gruppen, die seitlich verdeckt sind, erscheinen als kleine Symbole am jeweiligen Ende und springen beim Antippen weich dorthin."
-      ]
-    },
-    {
-      "version": "1.0.19",
-      "date": "2026-12-14",
-      "notes": [
-        "Docs: Pfeile werden jetzt sauber ersetzt – <-> ergibt ↔, -> ergibt →, <- ←, => ⇒ und neu L> ergibt ↳ (Unterpunkt). Die Pfeile sind schlanke Linienpfeile in Textfarbe.",
-        "Ausfüllen: Der Textcursor im Textfeld ist deutlich schmaler.",
-        "Ausfüllen: Das Textfeld zeigt jetzt den ganzen Text, ist nicht mehr eingeengt und hat mehr Luft um die Schrift."
       ]
     }
   ]

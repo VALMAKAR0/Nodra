@@ -25,10 +25,12 @@ async function seed(page) {
 /** Mit der Maus ziehen: von der Mitte der Zeile bis zu einem Anteil der Höhe der Zielzeile */
 async function drag(page, from, to, frac) {
   const a = await page.locator(from).boundingBox();
-  const b = await page.locator(to).boundingBox();
   await page.mouse.move(a.x + 60, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + 60, a.y + a.height / 2 + 12, { steps: 4 });
+  await page.waitForTimeout(100);
+  // Die Seitenleiste kann beim Ziehen leicht mitscrollen: Ziel erst jetzt messen
+  const b = await page.locator(to).boundingBox();
   await page.mouse.move(b.x + 60, b.y + b.height * frac, { steps: 10 });
   await page.waitForTimeout(150);
   return async () => {
@@ -41,6 +43,8 @@ const names = async (page, attr) => (await page.locator(`[${attr}]`).evaluateAll
 
 export const tests = {
   "Reihenfolge: Ordner und Seiten lassen sich zwischen andere ziehen, ein Strich zeigt die Stelle": async (page, base) => {
+    // Genug Höhe, damit die Seitenleiste beim Ziehen nicht selbst scrollt
+    await page.setViewportSize({ width: 1400, height: 1100 });
     await open(page, base);
     await seed(page);
     await page.reload();

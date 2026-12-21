@@ -1,9 +1,29 @@
 {
-  "version": "1.0.35",
-  "build": 87,
+  "version": "1.0.37",
+  "build": 89,
   "date": "2026-12-21",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.35/nodra-1.0.35.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.37/nodra-1.0.37.apk",
   "history": [
+    {
+      "version": "1.0.37",
+      "date": "2026-12-21",
+      "notes": [
+        "Neu: Karte – Seitenleiste → Karte zeigt deine Seiten als Netz mit Verweisen (und auf Wunsch Tags). Antippen öffnet die Seite, Ziehen verschiebt, Zoomen per Pinch oder Knöpfen.",
+        "Karte auch in der Befehlspalette (Strg K)."
+      ]
+    },
+    {
+      "version": "1.0.36",
+      "date": "2026-12-21",
+      "notes": [
+        "Neu: PDF zum Beschriften – Bibliothek → Importieren → „PDF zum Beschriften“. Jede Seite wird ein Bild in einer neuen Seite (zum Beispiel ein Aufgabenblatt). Bild antippen und „Ausfüllen“ wählen, dann schreibst und zeichnest du darauf wie auf einem Foto",
+        "Neu: Zeitraffer – im Blattmenü (aktives Blatt antippen) „Zeitraffer abspielen“: die Zeichnung baut sich Objekt für Objekt auf, mit Abspielen, Regler und Geschwindigkeit. Gut zum Vorführen und zum Lernen",
+        "Neu: Termine mit Countdown auf der Startseite (Prüfung, Abgabe, Klassenarbeit). Je näher, desto auffälliger; morgen ist rot",
+        "Neu: Startseite einrichten – unter Einstellungen → Erscheinung → Startseite lässt sich jeder Block (Kacheln, Weitermachen, Termine, Aufgaben, Zuletzt geändert) ein- und ausschalten",
+        "Besser: Ansichten blenden beim Wechsel weich ein (bei „Animationen: Aus“ nicht), Bildschirmleser-Beschriftungen für die Auswahlfelder in den Einstellungen und die Leiste oben, nur noch eine Kopfzeile im Fenster „Einstellungen“",
+        "Befehlspalette (Strg K): neue Befehle für Startseite, Neue Zeichnung, Neue Freihand-Seite, Neue Mindmap und Tastenkürzel"
+      ]
+    },
     {
       "version": "1.0.35",
       "date": "2026-12-21",
@@ -127,32 +147,6 @@
         "Markiermenü öffnet erst, wenn du loslässt bzw. kurz ruhig bist – nicht mehr mitten im Ziehen der Griffe (Android-App meldet das Loslassen direkt)",
         "Nur der markierte Teil einer Überschrift wird zu Text oder anderer Ebene – der Rest bleibt Überschrift",
         "Markiermenü ausgebaut (über „Mehr“): Code, Aufzählung, Nummerierung, Aufgabe, Zitat, Hinweiskasten, Schriftfarbe, Markerfarbe, Als Formel, Format löschen, In Seite suchen"
-      ]
-    },
-    {
-      "version": "1.0.22",
-      "date": "2026-12-14",
-      "notes": [
-        "Markieren: Das Menü öffnet sich jetzt zuverlässig, auch nach Halten zum Markieren, nach dem Ziehen der Griffe und beim Halten auf einer leeren Stelle (Einfügen, Alles auswählen). Es ist neu gestaltet: Formatieren oben, darunter Text / H1 / H2 / H3, um den markierten Text in eine Überschrift oder zurück in normalen Text zu wandeln, unten Kopieren, Schneiden, Einfügen, Alles, KI.",
-        "Markieren: Die eigene Lupe ist wieder entfernt, damit nicht zwei Lupen zugleich erscheinen. Das Menü verschwindet beim Ziehen der Griffe und kommt danach zurück.",
-        "Tabellen: Die Einstellung für Kopfzeile und Inhalt gilt jetzt auch für vorhandene Tabellen, in denen Zellen früher einzeln ausgerichtet wurden.",
-        "Tabellen: Aufzählungspunkte stehen in zentrierten und rechtsbündigen Zellen direkt vor dem Text, rund wie links.",
-        "Überschriften: Enter hinter einer Überschrift wechselt auch mit Bildschirmtastaturen zu normalem Text."
-      ]
-    },
-    {
-      "version": "1.0.21",
-      "date": "2026-12-14",
-      "notes": [
-        "Pfeile in Docs neu gezeichnet: weich gerundete Linienpfeile, sauber auf der Zeilenmitte (-> ← ↔ ⇒ ↳).",
-        "Tag-Eingabe: schönes eigenes Dropdown statt der Browser-Liste, mit Vorschlägen beim Tippen, Tastatur- und Touch-Bedienung.",
-        "Überschriften: Enter nach einer Überschrift wechselt zu Text, eine Überschrift hat höchstens zwei Zeilen (Umschalt+Enter), danach folgt Text. Der Befehl „Text“ im Slash-Menü macht jetzt auch aus Überschriftzeilen wieder Text.",
-        "Umschalt+Enter hängt nur dann an die Zeile darüber an, wenn dort etwas steht. Auf leerer Zeile entsteht eine eigene Zeile ohne Absatzabstand.",
-        "Tabellen: Kopfspalte (zusätzlich zur Kopfzeile), Kopfzeile und Inhalt getrennt ausrichten (z. B. Kopf mittig, Inhalt links), Linien einstellbar: Rahmen, innen waagerecht, innen senkrecht und Kopf-Trennlinie je ein/aus, mit Stärke, Strichart und Farbe, dazu Voreinstellungen.",
-        "Tabellen: Neue Zeilen übernehmen die Ausrichtung der Spalte, Aufzählungspunkte stehen in zentrierten Zellen direkt vor dem Text.",
-        "Markieren: Beim Ziehen der Markierungsgriffe verschwindet das Menü und eine Glas-Lupe zeigt die Stelle vergrößert. Das Systemmenü (Samsung) wird in der Android-App unterdrückt.",
-        "Kopfzeile: Der Pfad zeigt immer den Ordner der Seite, auch wenn sie über die Startseite geöffnet wurde. Suchen in der Seite und Gliederung sitzen jetzt rechts in der Zeile von Schreiben, Freihand, Zeichnen.",
-        "Werkzeugleiste: Die Sprung-Symbole springen jetzt immer ganz bis zum Anfang oder Ende und verschwinden dann."
       ]
     }
   ]

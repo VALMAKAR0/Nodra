@@ -11,6 +11,7 @@ import { Library } from "@/components/Library";
 import { EditorView } from "@/components/editor/EditorView";
 import { SearchView } from "@/components/views/SearchView";
 import { ToolsView } from "@/components/views/ToolsView";
+import { GraphView } from "@/components/views/GraphView";
 import { TrashView, ArchiveView } from "@/components/views/TrashArchive";
 import { SidePanel } from "@/components/panels/SidePanel";
 import { CommandPalette } from "@/components/dialogs/CommandPalette";
@@ -283,6 +284,7 @@ export function Shell() {
             )}
             {active && view === "search" && <SearchView />}
             {active && view === "tools" && <ToolsView />}
+            {active && view === "graph" && <GraphView />}
             {active && view === "trash" && <TrashView />}
             {active && view === "archive" && <ArchiveView />}
           </main>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, Calculator, CalendarDays, Download, FilePlus2, FileUp, FolderPlus, Hash, HelpCircle, Home, Keyboard, ListTree, Maximize2, Network, PenLine, Ruler, Search, Settings, Sparkles, StickyNote, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { Archive, Calculator, CalendarDays, Download, FilePlus2, FileUp, FolderPlus, Hash, HelpCircle, Home, Keyboard, ListTree, Maximize2, Network, PenLine, Ruler, Search, Settings, Sparkles, StickyNote, Trash2, UserRound, Waypoints, type LucideIcon } from "lucide-react";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useAllTags, usePages, useWorkspaces } from "@/lib/hooks";
 import { searchPages } from "@/components/views/SearchView";
@@ -57,6 +57,7 @@ export function CommandPalette() {
         ]
       : []),
     { label: "Volltextsuche", icon: Search, run: () => { setDialog(null); setView("search"); } },
+    { label: "Karte der Seiten (Verweise und Tags)", icon: Waypoints, run: () => { setDialog(null); setView("graph"); } },
     { label: "Rechner (Platte, Teilen, Winkel, Treppe, Zuschnitt, Umrechnen, Noten)", icon: Calculator, run: () => { setDialog(null); setView("tools"); } },
     { label: "KI fragen (Zusammenfassen, Lernkarten, Quiz …)", icon: Sparkles, run: () => { setDialog(null); setPanel("ai"); } },
     { label: "Startseite", icon: Home, run: () => { setDialog(null); useUi.getState().openFolder(null); } },

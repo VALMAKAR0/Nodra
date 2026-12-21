@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import type { PageKind } from "@/lib/db";
 
-export type View = "library" | "notes" | "editor" | "search" | "trash" | "archive" | "tools";
+export type View = "library" | "notes" | "editor" | "search" | "trash" | "archive" | "tools" | "graph";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
 export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit" | "update" | "whatsnew" | "feedback" | "workspace" | "folder" | "tags" | "profile";

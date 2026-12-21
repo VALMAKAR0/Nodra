@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.37",
+    "date": "2026-12-21",
+    "notes": [
+      "Neu: Karte – Seitenleiste → Karte zeigt deine Seiten als Netz mit Verweisen (und auf Wunsch Tags). Antippen öffnet die Seite, Ziehen verschiebt, Zoomen per Pinch oder Knöpfen.",
+      "Karte auch in der Befehlspalette (Strg K)."
+    ]
+  },
+  {
     "version": "1.0.36",
     "date": "2026-12-21",
     "notes": [

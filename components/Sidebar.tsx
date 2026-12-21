@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Archive, ArrowUpDown, Calculator, CalendarDays, ChevronsUpDown, FolderPlus, Home, NotebookPen, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
+  Archive, ArrowUpDown, Calculator, Waypoints, CalendarDays, ChevronsUpDown, FolderPlus, Home, NotebookPen, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
@@ -135,6 +135,9 @@ export function Sidebar() {
           </button>
           <button type="button" onClick={() => setView("search")} className={navBtn + " " + active("search")}>
             <Search size={17} /> Suche
+          </button>
+          <button type="button" data-testid="nav-graph" onClick={() => setView("graph")} className={navBtn + " " + active("graph")}>
+            <Waypoints size={17} /> Karte
           </button>
           <button type="button" data-testid="nav-tools" onClick={() => setView("tools")} className={navBtn + " " + active("tools")}>
             <Calculator size={17} /> Rechner

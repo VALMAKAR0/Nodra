@@ -86,6 +86,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Profil mit Banner, Einleitung mit Vorführungen (erledigt, 1.0.29):** Profilbild und Banner aus der Galerie, persönlichere Einleitung mit animierten Vorschauen, Linien-Fix nach dem Verschieben von Rechtecken.
 - **Unterbrechung im Panel, Feld mit allen Blättern (erledigt, 1.0.30):** Unterbrechung per Größe auf dem Blatt, alle Blätter und die Aufgabe (Notizblätter, Fotos) nebeneinander auf einem Feld.
 - **Direkt zeichnen im Feld, Symmetriezeichen, Bewegen nur Markiertes (erledigt, 1.0.31):** Auf jedem Blatt im Feld direkt zeichnen; Unterbrechung auch mit „Länge behalten“; Symmetriezeichen an Mittellinien; Bewegen nimmt nur das Markierte mit (Schalter „Verbunden“ für Verbundenes); Duplizieren bewegt nur die Kopie.
+- **Rechner für Werkstatt und Schule (erledigt, 1.0.35):** Platte (Fläche, Gewicht, Kosten), Teilen mit Fugen, Gehrung, Rechtwinkligkeit, Pythagoras, Steigung, Treppe, Zuschnitt mit Sägefuge, Umrechnen und Notenschnitt; Eingaben bleiben gespeichert.
 - **PDF importieren (erledigt, 1.0.34):** PDF aus Nodra kommt als volle Zeichnung zurück und lässt sich weiterzeichnen, fremde Vektor-PDFs werden als Linien übernommen; auch als zusätzliches Blatt in eine offene Zeichnung.
 
 ## V1.1 — 3D-Umgebung (jetzt)
@@ -97,13 +98,13 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 ## V1.2 — 3D-Bau (geplant)
 - **Korpus-Assistent:** Breite, Höhe, Tiefe und Plattenstärke eingeben: Zeichnung, 3D, Stückliste und Zuschnitt entstehen zusammen.
 - **Verbindungs-Assistent:** Zinken, Zapfen, Dübel und Schlitz aus Parametern erzeugen.
-- **Zeichnungs-Prüfer:** Hinweise auf fehlende Maße, Maßketten und leeres Schriftfeld, ohne etwas zu ändern.
+- **Zeichnungs-Prüfer (erledigt, 1.0.35):** Reiter „Prüfen“ in der Liste: fehlende Maße, leeres Schriftfeld, Maßketten, doppelte und winzige Linien, Teile ohne Maß oder Nummer. Ändert nichts, „Zeigen“ springt zur Stelle.
 
 ## V1.3 — Schule und Lernen (geplant)
 - **Lernkarten mit Wiederholplan:** Die KI-Karten kommen in sinnvollen Abständen wieder.
 - **Quiz und Prüfungs-Countdown:** Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin.
 - **Vorlagen:** Lernzettel, Projektplanung, Zeichnungsblatt.
-- **Notenrechner, Stundenplan, Glossar:** Kleine Werkzeuge für den Schulalltag.
+- **Notenrechner (erledigt, 1.0.35), Stundenplan, Glossar:** Kleine Werkzeuge für den Schulalltag. Der Notenschnitt steckt im neuen Rechner.
 - **Text aus Fotos:** Tafel oder Skript fotografieren und als Text einfügen.
 
 ## V1.4 — Stift und PDF (geplant)
@@ -114,7 +115,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 ## V1.5 — Anpassen und Organisation (geplant)
 - **Eigene Kürzel:** Tasten und Stift-Aktionen frei belegen.
 - **Eigene Schrift und Farbwelt:** Schriftart per Datei, Farbwelt selbst bauen.
-- **Startseite mit Widgets:** Zuletzt benutzt, Favoriten, Aufgaben, Zeichnen-Schnellstart.
+- **Startseite mit Schnellstart (erledigt, 1.0.35):** Gruß, Schnellstart-Kacheln und „Weitermachen“ mit der zuletzt bearbeiteten Seite; Aufgaben und Zuletzt-Liste darunter.
 - **Android-Widgets:** Startbildschirm-Widgets: heutige Notiz, Aufgaben und Schnellstart für neue Seite oder Zeichnung.
 - **Benachrichtigungen:** Erinnerungen an Aufgaben und Berichtsheft auch außerhalb der App, einzeln einstellbar.
 - **Direkte Google-Drive-Anbindung:** Seiten ohne Umweg über Dateien aus Drive holen und dorthin sichern (braucht Google-Anmeldung per OAuth).

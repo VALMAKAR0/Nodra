@@ -130,6 +130,7 @@ export const roadmap: RoadmapStep[] = [
       i("Profil mit Banner, Einleitung mit Vorführungen (erledigt, 1.0.29)", "Profilbild und Banner aus der Galerie, persönlichere Einleitung mit animierten Vorschauen, Linien-Fix nach dem Verschieben von Rechtecken."),
       i("Unterbrechung im Panel, Feld mit allen Blättern (erledigt, 1.0.30)", "Unterbrechung per Größe auf dem Blatt, alle Blätter und die Aufgabe (Notizblätter, Fotos) nebeneinander auf einem Feld."),
       i("Direkt zeichnen im Feld, Symmetriezeichen, Bewegen nur Markiertes (erledigt, 1.0.31)", "Auf jedem Blatt im Feld direkt zeichnen; Unterbrechung auch mit „Länge behalten“; Symmetriezeichen an Mittellinien; Bewegen nimmt nur das Markierte mit (Schalter „Verbunden“ für Verbundenes); Duplizieren bewegt nur die Kopie."),
+      i("Rechner für Werkstatt und Schule (erledigt, 1.0.35)", "Platte (Fläche, Gewicht, Kosten), Teilen mit Fugen, Gehrung, Rechtwinkligkeit, Pythagoras, Steigung, Treppe, Zuschnitt mit Sägefuge, Umrechnen und Notenschnitt; Eingaben bleiben gespeichert."),
       i("PDF importieren (erledigt, 1.0.34)", "PDF aus Nodra kommt als volle Zeichnung zurück und lässt sich weiterzeichnen, fremde Vektor-PDFs werden als Linien übernommen; auch als zusätzliches Blatt in eine offene Zeichnung."),
     ],
   },
@@ -151,7 +152,7 @@ export const roadmap: RoadmapStep[] = [
     items: [
       i("Korpus-Assistent", "Breite, Höhe, Tiefe und Plattenstärke eingeben: Zeichnung, 3D, Stückliste und Zuschnitt entstehen zusammen."),
       i("Verbindungs-Assistent", "Zinken, Zapfen, Dübel und Schlitz aus Parametern erzeugen."),
-      i("Zeichnungs-Prüfer", "Hinweise auf fehlende Maße, Maßketten und leeres Schriftfeld, ohne etwas zu ändern."),
+      i("Zeichnungs-Prüfer (erledigt, 1.0.35)", "Reiter „Prüfen“ in der Liste: fehlende Maße, leeres Schriftfeld, Maßketten, doppelte und winzige Linien, Teile ohne Maß oder Nummer. Ändert nichts, „Zeigen“ springt zur Stelle."),
     ],
   },
   {
@@ -162,7 +163,7 @@ export const roadmap: RoadmapStep[] = [
       i("Lernkarten mit Wiederholplan", "Die KI-Karten kommen in sinnvollen Abständen wieder."),
       i("Quiz und Prüfungs-Countdown", "Fragen aus eigenen Notizen, Lernplan rückwärts vom Prüfungstermin."),
       i("Vorlagen", "Lernzettel, Projektplanung, Zeichnungsblatt."),
-      i("Notenrechner, Stundenplan, Glossar", "Kleine Werkzeuge für den Schulalltag."),
+      i("Notenrechner (erledigt, 1.0.35), Stundenplan, Glossar", "Kleine Werkzeuge für den Schulalltag. Der Notenschnitt steckt im neuen Rechner."),
       i("Text aus Fotos", "Tafel oder Skript fotografieren und als Text einfügen."),
     ],
   },
@@ -183,7 +184,7 @@ export const roadmap: RoadmapStep[] = [
     items: [
       i("Eigene Kürzel", "Tasten und Stift-Aktionen frei belegen."),
       i("Eigene Schrift und Farbwelt", "Schriftart per Datei, Farbwelt selbst bauen."),
-      i("Startseite mit Widgets", "Zuletzt benutzt, Favoriten, Aufgaben, Zeichnen-Schnellstart."),
+      i("Startseite mit Schnellstart (erledigt, 1.0.35)", "Gruß, Schnellstart-Kacheln und „Weitermachen“ mit der zuletzt bearbeiteten Seite; Aufgaben und Zuletzt-Liste darunter."),
       i("Android-Widgets", "Startbildschirm-Widgets: heutige Notiz, Aufgaben und Schnellstart für neue Seite oder Zeichnung."),
       i("Benachrichtigungen", "Erinnerungen an Aufgaben und Berichtsheft auch außerhalb der App, einzeln einstellbar."),
       i("Direkte Google-Drive-Anbindung", "Seiten ohne Umweg über Dateien aus Drive holen und dorthin sichern (braucht Google-Anmeldung per OAuth)."),

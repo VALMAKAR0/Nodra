@@ -20,6 +20,7 @@ import { usePhoneView } from "@/lib/phoneView";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { chip, iconBtn, primaryBtn } from "@/components/ui/styles";
 import { TasksCard } from "@/components/TasksCard";
+import { StartPanel } from "@/components/StartPanel";
 import { PageThumb } from "@/components/PageThumb";
 import { KindIcon } from "@/components/kindIcon";
 import { thumbKind, usePageMenu } from "@/components/pageMenu";
@@ -275,8 +276,8 @@ export function Library() {
   );
   const subFolders = tag ? [] : folders.filter((f) => parentOf(f) === fid);
   const countIn = (id: string) => all.filter((p) => folderOf(p) === id).length + folders.filter((f) => parentOf(f) === id).length;
-  const recent = [...all].sort((a, b) => b.updated_at - a.updated_at).slice(0, 4);
-  const showRecent = !fid && !tag && all.length > 4;
+  const recent = [...all].sort((a, b) => b.updated_at - a.updated_at).filter((p) => !p.daily).slice(1, 5);
+  const showRecent = !fid && !tag && recent.length > 0 && (all.length > 5 || recent.some((p) => folderOf(p)));
 
   const showInstall = !installDismissed && !pwa.installed && (pwa.event !== null || pwa.ios);
 
@@ -408,6 +409,8 @@ export function Library() {
           </div>
         )}
 
+        {!fid && !tag && !picking && <StartPanel pages={all} />}
+
         {!fid && !tag && !picking && <TasksCard />}
 
         {showRecent && !picking && (
@@ -432,8 +435,8 @@ export function Library() {
 
         <section className={showRecent || subFolders.length ? "mt-10" : "mt-8"}>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-2 text-sm font-semibold text-muted">{tag ? "Seiten" : fid ? "Seiten in diesem Ordner" : "Seiten"}</h2>
-            <div className="no-scrollbar flex flex-1 gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Art">
+            <h2 className="mr-auto text-sm font-semibold text-muted sm:mr-2">{tag ? "Seiten" : fid ? "Seiten in diesem Ordner" : "Seiten"}</h2>
+            <div className="no-scrollbar order-last flex w-full gap-1.5 overflow-x-auto sm:order-none sm:w-auto sm:flex-1" role="radiogroup" aria-label="Art">
               {KINDS.map(([k, l]) => (
                 <button
                   key={k}
@@ -441,7 +444,7 @@ export function Library() {
                   role="radio"
                   aria-checked={kind === k}
                   onClick={() => setKind(k)}
-                  className={chip + (kind === k ? " !border-accent !bg-accent-soft !text-accent" : "")}
+                  className={chip + " shrink-0" + (kind === k ? " !border-accent !bg-accent-soft !text-accent" : "")}
                 >
                   {l}
                 </button>

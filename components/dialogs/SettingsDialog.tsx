@@ -59,12 +59,12 @@ function Head({ children }: { children: ReactNode }) {
 
 function Row({ title, desc, children }: { title: string; desc?: string; children: ReactNode }) {
   return (
-    <div className="s-card flex items-center justify-between gap-4">
-      <div className="min-w-0">
+    <div className="s-card flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+      <div className="min-w-0 flex-1 basis-44">
         <p className="text-sm font-medium">{title}</p>
         {desc && <p className="mt-0.5 text-xs text-muted">{desc}</p>}
       </div>
-      <div className="shrink-0">{children}</div>
+      <div className="max-w-full shrink-0">{children}</div>
     </div>
   );
 }

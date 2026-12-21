@@ -34,6 +34,7 @@ import { dimText, dimValue, FRAME, sheetSize, sheetXf, tbKind, tbSize } from "@/
 import { SNAP_LABEL } from "@/lib/draw/snap";
 import { TaskPanel } from "@/components/draw/TaskPanel";
 import { NormOverview } from "@/components/draw/NormOverview";
+import { CheckView, useFindings } from "@/components/draw/CheckView";
 import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
 import { arrangeDims, autoPlace, autoPlaceAll, duplicateDims } from "@/lib/draw/place";
 import { coatLabel, edgeLabel, DOWEL_KINDS, EDGES, FAST_DEFAULT, isUmriss, FAST_KINDS, FAST_MATS, FAST_SIZES, fastLabel, fullLabel, HOLZARTEN, mainLabel, matHatch, NAIL_NORMS, SCREW_NORMS, panelFrame, PLATTEN, roundThick, SONST, type Coat, type Edge, type Frame as PFrame, type Mat, type MatKind, type Side } from "@/lib/draw/material";
@@ -3030,14 +3031,15 @@ function BomDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** Reiter „Liste“: Stückliste, Zuschnitt, Material, Kanten und Plattenaufteilung neben der Zeichnung */
-type ListView = "liste" | "zuschnitt" | "material" | "kanten" | "platten";
+type ListView = "liste" | "zuschnitt" | "material" | "kanten" | "platten" | "pruefen";
 function BomPanel({ viewOnly }: { viewOnly?: boolean }) {
   const ctl = useState<string[][]>(initialBomRows);
   const [view, setView] = useState<ListView>("liste");
   const book = useDraw((s) => s.book)();
   const ctx = useCtx(ctl[0], book);
   const title = useDraw((s) => s.doc.sheet.fields.title) || "Zeichnung";
-  const tabs: [ListView, string][] = [["liste", "Stückliste"], ["zuschnitt", "Zuschnitt"], ["material", "Material"], ["kanten", "Kanten"], ["platten", "Platten"]];
+  const nFind = useFindings().length;
+  const tabs: [ListView, string][] = [["liste", "Stückliste"], ["zuschnitt", "Zuschnitt"], ["material", "Material"], ["kanten", "Kanten"], ["platten", "Platten"], ["pruefen", nFind ? `Prüfen (${nFind})` : "Prüfen"]];
   const all = () => listSections(ctx, ["liste", "zuschnitt", "material", "kanten", "platten"]);
   return (
     <aside data-testid="bom-panel" aria-label="Listen zur Zeichnung" className={"scroll-thin overflow-y-auto bg-surface p-3 " + (viewOnly ? "absolute inset-0 z-20" : "w-[min(620px,62vw)] shrink-0 border-l border-line")}>
@@ -3056,6 +3058,7 @@ function BomPanel({ viewOnly }: { viewOnly?: boolean }) {
       {view === "material" && <MaterialView ctx={ctx} setDb={ctx.setDb} pdf={() => listSections(ctx, ["material"])} />}
       {view === "kanten" && <EdgesView ctx={ctx} pdf={() => listSections(ctx, ["kanten"])} />}
       {view === "platten" && <PlatesView ctx={ctx} setOpts={ctx.setOpts} pdf={() => listSections(ctx, ["platten"])} />}
+      {view === "pruefen" && <CheckView />}
     </aside>
   );
 }

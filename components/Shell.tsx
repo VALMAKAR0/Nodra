@@ -10,6 +10,7 @@ import { Topbar } from "@/components/Topbar";
 import { Library } from "@/components/Library";
 import { EditorView } from "@/components/editor/EditorView";
 import { SearchView } from "@/components/views/SearchView";
+import { ToolsView } from "@/components/views/ToolsView";
 import { TrashView, ArchiveView } from "@/components/views/TrashArchive";
 import { SidePanel } from "@/components/panels/SidePanel";
 import { CommandPalette } from "@/components/dialogs/CommandPalette";
@@ -281,6 +282,7 @@ export function Shell() {
               </SplitView>
             )}
             {active && view === "search" && <SearchView />}
+            {active && view === "tools" && <ToolsView />}
             {active && view === "trash" && <TrashView />}
             {active && view === "archive" && <ArchiveView />}
           </main>

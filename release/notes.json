@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.35",
+    "date": "2026-12-21",
+    "notes": [
+      "Neu: Startseite mit Gruß, Schnellstart-Kacheln (Heute, Notiz, Zeichnung, Freihand, Mindmap, Berichtsheft, Rechner) und „Weitermachen“ mit der zuletzt bearbeiteten Seite",
+      "Neu: Rechner für Werkstatt und Schule – Platte (Fläche, Volumen, Gewicht, Kosten), Teilen mit Fugen, Gehrung, Rechtwinkligkeit, Pythagoras, Steigung, Treppe, Zuschnitt mit Sägefuge, Umrechnen (mm, Zoll, Fuß) und Notenschnitt. Die Eingaben bleiben gespeichert",
+      "Neu: Zeichnungs-Prüfer – im Reiter „Liste“ der neue Punkt „Prüfen“: fehlende Maße, leeres Schriftfeld, Maßketten, die sich nicht aufaddieren, doppelte oder winzige Linien, Teile ohne Maß oder Nummer. Er ändert nichts, „Zeigen“ springt zur Stelle",
+      "Besser am Handy: aufgeräumte Kopfleiste (kein abgeschnittenes Such-Symbol mehr), Einstellungen brechen nicht mehr aus dem Rahmen, Filter in der Bibliothek in eigener Zeile, größere Tippflächen",
+      "Besser: Sonnenlicht-Knopf hat ein eigenes Symbol und lässt sich vom Hell-/Dunkel-Knopf unterscheiden"
+    ]
+  },
+  {
     "version": "1.0.34",
     "date": "2026-12-21",
     "notes": [

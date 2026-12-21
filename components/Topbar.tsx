@@ -2,7 +2,7 @@
 
 import { SyncChip } from "@/components/sync/SyncChip";
 import { useEffect, useState } from "react";
-import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun, SunMedium } from "lucide-react";
+import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun, Contrast } from "lucide-react";
 import { loadLook, saveLook, type Lift } from "@/lib/appearance";
 import { useFolders, usePage } from "@/lib/hooks";
 import type { Folder } from "@/lib/db";
@@ -12,7 +12,7 @@ import { usePageMenu } from "@/components/pageMenu";
 import { SplitButton } from "@/components/SplitView";
 import { iconBtn } from "@/components/ui/styles";
 
-const viewNames = { library: "Bibliothek", notes: "Notizen", search: "Suche", trash: "Papierkorb", archive: "Archiv", editor: "" } as const;
+const viewNames = { library: "Bibliothek", notes: "Notizen", search: "Suche", trash: "Papierkorb", archive: "Archiv", tools: "Rechner", editor: "" } as const;
 
 export function Topbar() {
   const { view, pageId, theme, setTheme, setView, setDialog, setPanel, panel, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed } = useUi();
@@ -53,7 +53,7 @@ export function Topbar() {
         <MenuIcon size={20} />
       </button>
 
-      <nav aria-label="Pfad" className="flex min-w-0 items-center gap-1.5 text-sm">
+      <nav aria-label="Pfad" className="flex min-w-0 items-center gap-1.5 overflow-hidden text-sm">
         {view !== "library" && (
           <button type="button" aria-label="Zur Bibliothek" onClick={() => setView("library")} className={iconBtn + " sm:hidden"}>
             <ChevronLeft size={20} />
@@ -71,15 +71,15 @@ export function Topbar() {
         </button>
         {view !== "library" && (
           <>
-            {path.map((f, i) => (
-              <span key={f.id} className={"flex min-w-0 items-center gap-1.5 " + (i < path.length - 1 ? "hidden sm:flex" : "")} data-testid="topbar-folder">
+            {path.map((f) => (
+              <span key={f.id} className="hidden min-w-0 items-center gap-1.5 sm:flex" data-testid="topbar-folder">
                 <span className="hidden text-muted sm:inline">/</span>
                 <button type="button" title={`Ordner ${f.name} öffnen`} onClick={() => openFolder(f.id)} className="max-w-[10rem] truncate rounded-md px-2 py-1 text-muted hover:bg-surface2 hover:text-text">
                   {f.name}
                 </button>
               </span>
             ))}
-            <span className={"text-muted " + (path.length ? "" : "hidden sm:inline")}>/</span>
+            <span className="hidden text-muted sm:inline">/</span>
             <span className="truncate px-1 font-semibold">{view === "editor" ? page?.title || "Ohne Titel" : viewNames[view]}</span>
           </>
         )}
@@ -112,7 +112,7 @@ export function Topbar() {
       </button>
       {view === "editor" && page && <SplitButton />}
       {view === "editor" && page?.kind === "text" && (
-        <button type="button" aria-label="Fokusmodus" title="Fokusmodus (Strg Umschalt F)" data-testid="focus-on" onClick={() => useUi.getState().setFocus(true)} className={iconBtn + " hidden sm:inline-flex"}>
+        <button type="button" aria-label="Fokusmodus" title="Fokusmodus (Strg Umschalt F)" data-testid="focus-on" onClick={() => useUi.getState().setFocus(true)} className={iconBtn}>
           <Maximize2 size={18} />
         </button>
       )}
@@ -127,7 +127,7 @@ export function Topbar() {
         type="button"
         aria-label={dark ? "Helles Design" : "Dunkles Design"}
         onClick={() => setTheme(dark ? "light" : "dark")}
-        className={iconBtn + " hidden sm:inline-flex"}
+        className={iconBtn + " max-sm:hidden"}
         data-theme-pref={theme}
       >
         {dark ? <Sun size={19} /> : <Moon size={19} />}
@@ -154,9 +154,9 @@ function LiftButton() {
       title={on ? "Sonnenlicht-Ansicht aus" : "Sonnenlicht-Ansicht: hellere Flächen und Linien für draußen"}
       data-testid="lift-toggle"
       onClick={() => saveLook({ ...loadLook(), lift: on ? "normal" : "sonne" })}
-      className={iconBtn + " hidden sm:inline-flex" + (on ? " !bg-accent-soft !text-accent" : "")}
+      className={iconBtn + " max-sm:hidden" + (on ? " !bg-accent-soft !text-accent" : "")}
     >
-      <SunMedium size={19} />
+      <Contrast size={19} />
     </button>
   );
 }

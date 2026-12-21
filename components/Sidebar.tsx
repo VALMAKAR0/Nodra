@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Archive, ArrowUpDown, CalendarDays, ChevronsUpDown, FolderPlus, Home, NotebookPen, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
+  Archive, ArrowUpDown, Calculator, CalendarDays, ChevronsUpDown, FolderPlus, Home, NotebookPen, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
 import { newPageAndOpen } from "@/lib/uiActions";
@@ -117,7 +117,7 @@ export function Sidebar() {
             aria-label="Seitenleiste einklappen"
             title="Seitenleiste einklappen"
             onClick={() => setSidebarCollapsed(true)}
-            className={iconBtn + " hidden lg:inline-flex"}
+            className={iconBtn + " max-lg:hidden"}
           >
             <PanelLeftClose size={18} />
           </button>
@@ -135,6 +135,9 @@ export function Sidebar() {
           </button>
           <button type="button" onClick={() => setView("search")} className={navBtn + " " + active("search")}>
             <Search size={17} /> Suche
+          </button>
+          <button type="button" data-testid="nav-tools" onClick={() => setView("tools")} className={navBtn + " " + active("tools")}>
+            <Calculator size={17} /> Rechner
           </button>
 
           <SectionTitle>Favoriten</SectionTitle>

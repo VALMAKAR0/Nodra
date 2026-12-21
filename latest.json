@@ -1,9 +1,20 @@
 {
-  "version": "1.0.34",
-  "build": 86,
+  "version": "1.0.35",
+  "build": 87,
   "date": "2026-12-21",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.34/nodra-1.0.34.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.35/nodra-1.0.35.apk",
   "history": [
+    {
+      "version": "1.0.35",
+      "date": "2026-12-21",
+      "notes": [
+        "Neu: Startseite mit Gruß, Schnellstart-Kacheln (Heute, Notiz, Zeichnung, Freihand, Mindmap, Berichtsheft, Rechner) und „Weitermachen“ mit der zuletzt bearbeiteten Seite",
+        "Neu: Rechner für Werkstatt und Schule – Platte (Fläche, Volumen, Gewicht, Kosten), Teilen mit Fugen, Gehrung, Rechtwinkligkeit, Pythagoras, Steigung, Treppe, Zuschnitt mit Sägefuge, Umrechnen (mm, Zoll, Fuß) und Notenschnitt. Die Eingaben bleiben gespeichert",
+        "Neu: Zeichnungs-Prüfer – im Reiter „Liste“ der neue Punkt „Prüfen“: fehlende Maße, leeres Schriftfeld, Maßketten, die sich nicht aufaddieren, doppelte oder winzige Linien, Teile ohne Maß oder Nummer. Er ändert nichts, „Zeigen“ springt zur Stelle",
+        "Besser am Handy: aufgeräumte Kopfleiste (kein abgeschnittenes Such-Symbol mehr), Einstellungen brechen nicht mehr aus dem Rahmen, Filter in der Bibliothek in eigener Zeile, größere Tippflächen",
+        "Besser: Sonnenlicht-Knopf hat ein eigenes Symbol und lässt sich vom Hell-/Dunkel-Knopf unterscheiden"
+      ]
+    },
     {
       "version": "1.0.34",
       "date": "2026-12-21",
@@ -142,15 +153,6 @@
         "Markieren: Beim Ziehen der Markierungsgriffe verschwindet das Menü und eine Glas-Lupe zeigt die Stelle vergrößert. Das Systemmenü (Samsung) wird in der Android-App unterdrückt.",
         "Kopfzeile: Der Pfad zeigt immer den Ordner der Seite, auch wenn sie über die Startseite geöffnet wurde. Suchen in der Seite und Gliederung sitzen jetzt rechts in der Zeile von Schreiben, Freihand, Zeichnen.",
         "Werkzeugleiste: Die Sprung-Symbole springen jetzt immer ganz bis zum Anfang oder Ende und verschwinden dann."
-      ]
-    },
-    {
-      "version": "1.0.20",
-      "date": "2026-12-14",
-      "notes": [
-        "Formeln: a/b wird automatisch ein Bruch (untereinander), * ein Malpunkt, und h\"k\" ergibt ein tiefgestelltes k in gerader Schrift – z. B. für „Höhe des Körpers“. Echtes LaTeX funktioniert weiter, \\/ bleibt ein Schrägstrich.",
-        "Formel-Dialog: neue Bausteine für Index und Malpunkt, kurzer Hinweis zur Schreibweise.",
-        "Werkzeugleiste: Gruppen, die seitlich verdeckt sind, erscheinen als kleine Symbole am jeweiligen Ende und springen beim Antippen weich dorthin."
       ]
     }
   ]

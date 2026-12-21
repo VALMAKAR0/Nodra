@@ -13,6 +13,7 @@ import { PageThumb } from "@/components/PageThumb";
 import { Termine } from "@/components/Termine";
 import { KindIcon } from "@/components/kindIcon";
 import { thumbKind } from "@/components/pageMenu";
+import { useStartPrefs } from "@/lib/startPrefs";
 import { useUi } from "@/store/ui";
 
 const DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
@@ -46,6 +47,7 @@ function Tile({ icon, label, hint, onClick, testid }: { icon: ReactNode; label: 
 export function StartPanel({ pages }: { pages: Page[] }) {
   const { active } = useWorkspaces();
   const profile = useProfile();
+  const prefs = useStartPrefs();
   const phone = usePhoneView();
   const openPage = useUi((s) => s.openPage);
   const setView = useUi((s) => s.setView);
@@ -72,6 +74,7 @@ export function StartPanel({ pages }: { pages: Page[] }) {
           · {hi.date}
         </p>
       )}
+      {prefs.quick && (
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-7">
         <Tile testid="quick-today" icon={<CalendarDays size={18} />} label="Heute" hint="Tagesnotiz" onClick={() => ws && void openDay(ws)} />
         <Tile testid="quick-note" icon={<StickyNote size={18} />} label="Notiz" hint="Kurz festhalten" onClick={() => ws && void newNoteAndOpen(ws, null)} />
@@ -87,10 +90,11 @@ export function StartPanel({ pages }: { pages: Page[] }) {
         />
         <Tile testid="quick-tools" icon={<Calculator size={18} />} label="Rechner" hint="Platte, Teilen, Treppe" onClick={() => setView("tools")} />
       </div>
+      )}
 
-      <Termine />
+      {prefs.termine && <Termine />}
 
-      {last && (
+      {prefs.resume && last && (
         <button
           type="button"
           data-testid="resume-card"

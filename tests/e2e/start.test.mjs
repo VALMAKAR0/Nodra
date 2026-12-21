@@ -82,4 +82,22 @@ export const tests = {
     await page.getByRole("button", { name: "Gesellenprüfung entfernen" }).click({ force: true });
     assert.equal(await page.locator('[data-termin="Gesellenprüfung"]').count(), 0);
   },
+  "Startseite: Blöcke lassen sich in den Einstellungen ausblenden": async (page, base) => {
+    await open(page, base);
+    await page.getByRole("button", { name: "Startseite" }).first().click();
+    await page.getByTestId("quick-today").waitFor();
+    await openSettings(page, /Erscheinung/);
+    await page.getByRole("switch", { name: "Schnellstart-Kacheln" }).click();
+    await page.getByRole("switch", { name: "Weitermachen" }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    assert.equal(await page.getByTestId("quick-today").count(), 0, "Kacheln weg");
+    assert.equal(await page.getByTestId("resume-card").count(), 0, "Weitermachen weg");
+    assert.equal(await page.getByTestId("start-greeting").count(), 1, "Gruß bleibt");
+    await openSettings(page, /Erscheinung/);
+    await page.getByRole("switch", { name: "Schnellstart-Kacheln" }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    assert.equal(await page.getByTestId("quick-today").count(), 1, "Kacheln wieder da");
+  },
 };

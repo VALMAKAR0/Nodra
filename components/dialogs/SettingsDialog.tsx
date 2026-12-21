@@ -17,6 +17,7 @@ import { CleanupPanel } from "@/components/dialogs/Cleanup";
 import { ACCENTS, BACKDROPS, GLASSES, LIFTS, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Lift, type Look, type Motion, type Radius } from "@/lib/appearance";
 import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
 import { useWorkspaces } from "@/lib/hooks";
+import { START_LABELS, saveStartPrefs, useStartPrefs } from "@/lib/startPrefs";
 import { ghostBtn, iconBtn, primaryBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
 import { Planned } from "@/components/ui/Planned";
@@ -244,7 +245,23 @@ function Erscheinung() {
       <PaperRow />
       <SheetRow />
       <TopGapRow />
+      <StartRows />
       <LookRows />
+    </>
+  );
+}
+
+/** Was auf der Startseite steht: jeden Block einzeln an- oder abschalten */
+function StartRows() {
+  const p = useStartPrefs();
+  return (
+    <>
+      <Head>Startseite</Head>
+      {START_LABELS.map(([k, title, desc]) => (
+        <Row key={k} title={title} desc={desc}>
+          <Toggle on={p[k]} label={title} onClick={() => saveStartPrefs({ [k]: !p[k] })} />
+        </Row>
+      ))}
     </>
   );
 }

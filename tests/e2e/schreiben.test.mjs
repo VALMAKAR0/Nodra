@@ -263,9 +263,10 @@ export const tests = {
     await page.getByRole("button", { name: /Pfadseite/ }).first().click();
     await page.getByTestId("topbar-folder").first().waitFor();
     assert.match(await page.locator("header nav[aria-label=Pfad]").innerText(), /Bibliothek\s*\/\s*Pfadordner\s*\/\s*Pfadseite/);
-    const tabs = page.getByRole("tablist", { name: "Werkzeug-Modus" });
-    await tabs.getByRole("button", { name: "Gliederung" }).waitFor();
-    await tabs.getByRole("button", { name: "In der Seite suchen" }).waitFor();
+    // Gliederung und Suche stehen in derselben Zeile wie die Reiter (neben der Tab-Gruppe)
+    const row = page.getByRole("tablist", { name: "Werkzeug-Modus" }).locator("xpath=..");
+    await row.getByRole("button", { name: "Gliederung" }).waitFor();
+    await row.getByRole("button", { name: "In der Seite suchen" }).waitFor();
   },
   "Tag-Eingabe: eigenes Dropdown schlägt vorhandene Tags vor": async (page, base) => {
     await open(page, base);

@@ -21,6 +21,7 @@ import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { chip, iconBtn, primaryBtn } from "@/components/ui/styles";
 import { TasksCard } from "@/components/TasksCard";
 import { StartPanel } from "@/components/StartPanel";
+import { useStartPrefs } from "@/lib/startPrefs";
 import { PageThumb } from "@/components/PageThumb";
 import { KindIcon } from "@/components/kindIcon";
 import { thumbKind, usePageMenu } from "@/components/pageMenu";
@@ -248,6 +249,7 @@ export function Library() {
   const installDismissed = useUi((s) => s.installDismissed);
   const dismissInstall = useUi((s) => s.dismissInstall);
   const pwa = usePwa();
+  const startPrefs = useStartPrefs();
   const { active } = useWorkspaces();
   const all = (usePages() ?? []).filter((p) => !isOwnArea(p));
   const folders = useFolders() ?? [];
@@ -277,7 +279,7 @@ export function Library() {
   const subFolders = tag ? [] : folders.filter((f) => parentOf(f) === fid);
   const countIn = (id: string) => all.filter((p) => folderOf(p) === id).length + folders.filter((f) => parentOf(f) === id).length;
   const recent = [...all].sort((a, b) => b.updated_at - a.updated_at).filter((p) => !p.daily).slice(1, 5);
-  const showRecent = !fid && !tag && recent.length > 0 && (all.length > 5 || recent.some((p) => folderOf(p)));
+  const showRecent = startPrefs.recent && !fid && !tag && recent.length > 0 && (all.length > 5 || recent.some((p) => folderOf(p)));
 
   const showInstall = !installDismissed && !pwa.installed && (pwa.event !== null || pwa.ios);
 
@@ -411,7 +413,7 @@ export function Library() {
 
         {!fid && !tag && !picking && <StartPanel pages={all} />}
 
-        {!fid && !tag && !picking && <TasksCard />}
+        {!fid && !tag && !picking && startPrefs.tasks && <TasksCard />}
 
         {showRecent && !picking && (
           <section className="mt-8">

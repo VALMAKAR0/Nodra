@@ -1,9 +1,17 @@
 {
-  "version": "1.0.32",
-  "build": 84,
-  "date": "2026-12-18",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.32/nodra-1.0.32.apk",
+  "version": "1.0.33",
+  "build": 85,
+  "date": "2026-12-21",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.33/nodra-1.0.33.apk",
   "history": [
+    {
+      "version": "1.0.33",
+      "date": "2026-12-21",
+      "notes": [
+        "Neu: PDF importieren (Bibliothek → Importieren). Ein PDF aus Nodra kommt als Zeichnung mit allem zurück – Maße, Schraffuren, Dübel, alle Blätter – und lässt sich weiterzeichnen. Andere PDFs mit Vektorlinien (auch ältere Nodra-PDFs) werden als Linien und Polylinien übernommen, Blattformat und Strichstärken werden erkannt",
+        "Der PDF-Export aus dem Zeichner legt dafür die Zeichnung im PDF ab, das PDF bleibt ganz normal les- und druckbar"
+      ]
+    },
     {
       "version": "1.0.32",
       "date": "2026-12-18",
@@ -145,14 +153,6 @@
         "Docs: Pfeile werden jetzt sauber ersetzt – <-> ergibt ↔, -> ergibt →, <- ←, => ⇒ und neu L> ergibt ↳ (Unterpunkt). Die Pfeile sind schlanke Linienpfeile in Textfarbe.",
         "Ausfüllen: Der Textcursor im Textfeld ist deutlich schmaler.",
         "Ausfüllen: Das Textfeld zeigt jetzt den ganzen Text, ist nicht mehr eingeengt und hat mehr Luft um die Schrift."
-      ]
-    },
-    {
-      "version": "1.0.18",
-      "date": "2026-12-14",
-      "notes": [
-        "Docs: Beim Tippen wird „->“ zu einem Pfeil →, „<-“ zu ←, „<->“ zu ↔ und „=>“ zu ⇒. Die Rücktaste direkt danach macht es wieder rückgängig.",
-        "Ausfüllen: Im Textfeld zeigt ein blinkender blauer Cursor mit Punkt oben, wo man gerade schreibt; „->“ und „<-“ werden auch dort zu Pfeilen."
       ]
     }
   ]

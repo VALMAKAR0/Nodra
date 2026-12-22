@@ -718,7 +718,7 @@ function Ribbon({ children }: { children: React.ReactNode }) {
         data-fade={(edge.l ? "l" : "") + (edge.r ? "r" : "") || undefined}
         onScroll={measure}
         style={edge.l || edge.r ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
-        className="scroll-thin relative flex gap-3 overflow-x-auto border-t border-line bg-bg/40 px-3 py-2 sm:px-5"
+        className="scroll-thin relative mx-2 mb-1.5 mt-1 flex gap-3 overflow-x-auto rounded-2xl bg-chrome px-3 py-2 sm:px-4"
       >
         {children}
       </div>
@@ -744,8 +744,8 @@ export function ModeBar() {
   }, [phone, mode]);
 
   return (
-    <div className="shrink-0 border-b border-line bg-surface">
-      <div className="flex items-center gap-1 px-2 pt-1.5 sm:px-4">
+    <div className="shrink-0">
+      <div className="flex items-center gap-1 px-2 sm:px-4">
         <div className="flex items-center gap-1" role="tablist" aria-label="Werkzeug-Modus">
         {shown.map(({ id, label, icon: Icon }) => {
           const on = mode === id;
@@ -758,8 +758,8 @@ export function ModeBar() {
               aria-expanded={on ? ribbonOpen : undefined}
               onClick={() => setMode(id)}
               className={
-                "flex items-center gap-2 rounded-t-lg border-b-2 px-3.5 py-2 text-sm font-medium transition-colors " +
-                (on ? "border-accent text-accent" : "border-transparent text-muted hover:bg-surface2 hover:text-text")
+                "flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium transition-colors " +
+                (on ? "bg-surface2 text-accent" : "text-muted hover:bg-surface2 hover:text-text")
               }
             >
               <Icon size={16} /> {label}

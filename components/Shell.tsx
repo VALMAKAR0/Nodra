@@ -1,7 +1,8 @@
 "use client";
 
 import { TagsDialog } from "@/components/dialogs/TagsDialog";
-import { useEffect, useRef, useState } from "react";
+import { AreaDialog } from "@/components/dialogs/AreaDialog";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prefetchExport } from "@/lib/export";
 import { Capacitor } from "@capacitor/core";
 import { useUi } from "@/store/ui";
@@ -52,6 +53,8 @@ import { useAppLinks } from "@/lib/appLinks";
 import { initSync } from "@/lib/sync/engine";
 import { useShareInbox } from "@/lib/share";
 import { OnlineToast } from "@/components/OfflineStatus";
+import { ToastHost } from "@/components/Toast";
+import { growInto, watchTaps } from "@/lib/motion";
 import { installBack, runBack, setBackFallback, useBack } from "@/lib/back";
 import { useEditorStore } from "@/store/editor";
 
@@ -178,6 +181,9 @@ export function Shell() {
   }, []);
 
   useEffect(() => setupInsets(), []);
+  useEffect(() => watchTaps(), []);
+  // Auswahl gilt nur für die Ansicht, in der sie begonnen wurde
+  useEffect(() => useUi.getState().clearPick(), [view]);
   useEffect(() => applyLook(loadLook()), []);
   useEffect(() => applyTypo(loadTypo()), []);
   useEffect(() => initErrorLog(), []);
@@ -194,13 +200,17 @@ export function Shell() {
   }, []);
   const pageKey = useUi((s) => s.view);
   const activeId = (active as { id?: string } | null | undefined)?.id;
-  useEffect(() => {
+  const openedPage = useUi((s) => s.pageId);
+  const openedFolder = useUi((s) => s.folderId);
+  useLayoutEffect(() => {
     const el = mainRef.current;
     if (!el) return;
     el.classList.remove("nodra-view");
+    // aus einer Karte geöffnet: das Fenster wächst aus ihr heraus, sonst blendet es weich ein
+    if (growInto(el)) return;
     void el.offsetWidth;
     el.classList.add("nodra-view");
-  }, [pageKey, activeId]);
+  }, [pageKey, activeId, openedPage, openedFolder]);
 
   useEffect(() => {
     const t = setTimeout(() => void useUpdate.getState().check(), 1500);
@@ -311,9 +321,11 @@ export function Shell() {
       {dialog === "newWorkspace" && <NewWorkspaceDialog />}
       {dialog === "workspace" && <WorkspaceDialog />}
       {dialog === "folder" && <FolderDialog />}
+      {dialog === "area" && <AreaDialog />}
       {dialog === "tags" && <TagsDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}
       <FeaturePopoverHost />
+      <ToastHost />
       {intro && <Intro onClose={() => setIntro(false)} />}
     </div>
   );

@@ -5,9 +5,9 @@ import type { PageKind } from "@/lib/db";
 export type View = "library" | "notes" | "editor" | "search" | "trash" | "archive" | "tools" | "graph";
 export type Mode = "schreiben" | "freihand" | "zeichnen";
 export type Theme = "light" | "dark" | "system";
-export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit" | "update" | "whatsnew" | "feedback" | "workspace" | "folder" | "tags" | "profile";
+export type Dialog = null | "palette" | "settings" | "export" | "import" | "share" | "rename" | "move" | "newWorkspace" | "emptyTrash" | "link" | "formula" | "imageEdit" | "update" | "whatsnew" | "feedback" | "workspace" | "folder" | "tags" | "profile" | "area";
 export type Panel = null | "ai" | "history" | "outline";
-export type SettingsTab = "erscheinung" | "editor" | "ki" | "daten" | "ueber" | "tasten";
+export type SettingsTab = "erscheinung" | "start" | "ordnung" | "editor" | "ki" | "daten" | "ueber" | "tasten";
 
 type UiState = {
   view: View;
@@ -43,6 +43,8 @@ type UiState = {
   panel: Panel;
   query: string;
   settingsTab: SettingsTab;
+  /** wahr, wenn ein bestimmter Bereich gewünscht wurde (am Handy direkt dorthin) */
+  settingsJump: boolean;
   installDismissed: boolean;
   feature: { key: FeatureKey; trigger: HTMLElement | null } | null;
   setView: (v: View) => void;
@@ -99,6 +101,7 @@ export const useUi = create<UiState>((set) => ({
   panel: null,
   query: "",
   settingsTab: "erscheinung",
+  settingsJump: false,
   installDismissed: false,
   feature: null,
   setView: (view) => set({ view, sidebarOpen: false, panel: null, focus: false }),
@@ -159,7 +162,7 @@ export const useUi = create<UiState>((set) => ({
   setDialog: (dialog, target = null) => set({ dialog, dialogTarget: target, feature: null }),
   setPanel: (panel) => set({ panel, sidebarOpen: false }),
   setQuery: (query) => set({ query }),
-  setSettingsTab: (settingsTab) => set({ settingsTab }),
+  setSettingsTab: (settingsTab) => set({ settingsTab, settingsJump: true }),
   dismissInstall: () => set({ installDismissed: true }),
   clearFocusTitle: () => set({ focusTitle: false }),
   openFeature: (key, trigger) => set({ feature: { key, trigger } }),

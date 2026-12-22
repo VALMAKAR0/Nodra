@@ -64,18 +64,30 @@ export const tests = {
     await up();
     { const n = await names(page, "data-folder-row"); assert.equal(n.join("|"), "Ordner C|Ordner B|Ordner A", "2: " + n.join("|")); }
 
-    // Seite 3 vor Seite 1, dann Seite 1 hinter Seite 2
-    up = await drag(page, '[data-page-row="pg-2"]', '[data-page-row="pg-0"]', 0.1);
-    await up();
-    const p1 = (await names(page, "data-page-row")).filter((n) => /^Seite [123]$/.test(n));
-    assert.equal(p1.join("|"), "Seite 3|Seite 1|Seite 2", "3: " + p1.join("|"));
-    up = await drag(page, '[data-page-row="pg-2"]', '[data-page-row="pg-1"]', 0.1);
-    await up();
-    // Mitte einer Ordner-Zeile bleibt „hinein“
-    up = await drag(page, '[data-page-row="pg-0"]', '[data-folder-row="fo-1"]', 0.5);
-    assert.equal(await page.locator("[data-drop-line]").count(), 0, "Mitte = hinein, kein Strich");
-    await up();
-    await page.waitForTimeout(300);
+    // Seiten werden auf der Startseite umsortiert (Sortierung „Eigene Reihenfolge“)
+    await page.getByTestId("nav-home").click();
+    await page.getByRole("button", { name: /^Sortieren/ }).click();
+    await page.getByRole("menuitem", { name: "Eigene Reihenfolge" }).click();
+    await page.waitForTimeout(400);
+    const cards = async () => (await page.locator("main article[data-page-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-page-card")))).filter((id) => /^pg-/.test(id));
+    assert.deepEqual(await cards(), ["pg-0", "pg-1", "pg-2"]);
+    await page.locator('article[data-page-card="pg-2"]').scrollIntoViewIfNeeded();
+    const drop = async (from, to) => {
+      const a = await page.locator(from).boundingBox();
+      await page.mouse.move(a.x + a.width / 2, a.y + 40);
+      await page.mouse.down();
+      await page.mouse.move(a.x + a.width / 2 - 14, a.y + 40, { steps: 4 });
+      await page.waitForTimeout(100);
+      const b = await page.locator(to).boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+      await page.waitForTimeout(200);
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+    };
+    await drop('article[data-page-card="pg-2"]', 'article[data-page-card="pg-0"]');
+    assert.deepEqual(await cards(), ["pg-2", "pg-0", "pg-1"], "Seite 3 nach vorn gezogen");
+    // Karte auf eine Ordnerkachel legt sie hinein
+    await drop('article[data-page-card="pg-0"]', '[data-folder-tile="fo-1"]');
     const inB = await page.evaluate(async () => {
       const req = indexedDB.open("nodra");
       return await new Promise((res) => {

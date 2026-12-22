@@ -1,4 +1,4 @@
-import { createNote, createPage, trashPage, movePage } from "@/lib/actions";
+import { createNote, createPage, movePage } from "@/lib/actions";
 import { db, type PageKind } from "@/lib/db";
 import { useUi } from "@/store/ui";
 
@@ -18,11 +18,6 @@ export async function newNoteAndOpen(workspaceId: string, folderId: string | nul
 function leaveIfOpen(id: string) {
   const s = useUi.getState();
   if (s.view === "editor" && s.pageId === id) s.setView("library");
-}
-
-export async function trashAndLeave(id: string) {
-  await trashPage(id);
-  leaveIfOpen(id);
 }
 
 export async function moveAndLeave(id: string, workspaceId: string, folderId: string | null = null) {

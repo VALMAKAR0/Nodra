@@ -45,7 +45,7 @@ export function TasksCard() {
   if (!tasks.length) return null;
   const shown = all ? rows : rows.slice(0, LIMIT);
   return (
-    <section className="mt-8" data-testid="tasks-card" aria-label="Aufgaben">
+    <section className="min-w-0" data-testid="tasks-card" aria-label="Aufgaben">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-2 flex items-center gap-1.5 text-sm font-semibold text-muted">
           <ListChecks size={15} /> Aufgaben
@@ -70,15 +70,15 @@ export function TasksCard() {
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-line px-4 py-5 text-sm text-muted">
+        <p className="rounded-3xl bg-chrome px-4 py-5 text-sm text-muted">
           {filter === "faellig" ? "Nichts fällig. Schreib „@morgen“ oder „@fr“ hinter einen Punkt einer Checkliste, dann taucht er hier auf." : filter === "offen" ? "Keine offenen Aufgaben." : "Noch nichts erledigt."}
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line" data-testid="task-list">
+        <ul className="rounded-3xl bg-chrome p-2" data-testid="task-list">
           {shown.map((t) => {
             const g = groupOf(t, today);
             return (
-              <li key={t.page.id + ":" + t.i} data-testid="task-row" data-group={g} className="flex items-center gap-2 px-2 py-1.5">
+              <li key={t.page.id + ":" + t.i} data-testid="task-row" data-group={g} className="flex items-center gap-2 rounded-2xl px-1 py-0.5 transition-colors hover:bg-surface2">
                 <button
                   type="button"
                   role="checkbox"

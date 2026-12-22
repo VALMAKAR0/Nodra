@@ -201,7 +201,7 @@ export function NotesView() {
             </button>
           }
         >
-          {pages === undefined ? <Empty>Lädt …</Empty> : !notes.length ? <Empty>Noch keine Notizen. „Neue Notiz“ legt eine an, die erste Zeile wird zum Titel. Normale Seiten findest du links unter „Seiten“.</Empty> : shown.map((p) => <PageLine key={p.id} page={p} />)}
+          {pages === undefined ? <Empty>Lädt …</Empty> : !notes.length ? <Empty>Noch keine Notizen. „Neue Notiz“ legt eine an, die erste Zeile wird zum Titel. Normale Seiten findest du auf der Startseite und in deinen Bereichen.</Empty> : shown.map((p) => <PageLine key={p.id} page={p} />)}
           {notes.length > SHOW_PAGES && (
             <button type="button" onClick={() => setAllPages(!allPages)} className="w-full px-4 py-2.5 text-center text-xs font-medium text-muted hover:bg-surface2 hover:text-text">
               {allPages ? "Weniger anzeigen" : `Alle ${notes.length} anzeigen`}

@@ -7,6 +7,7 @@
   --bg:#f0f1f2;--page:#fdfdfd;--chrome:#f7f7f8;--surface:#ffffff;--surface-2:#eaebed;--raised:#ffffff;--line:#d8dade;--muted:#5d6065;--text:#18191b;--accent:#2b3340;--accent-soft:#ebecf0;--accent-contrast:#ffffff;--accent-2:#2f5fd0;--glow-1:rgba(43,51,64,0.035);--glow-2:rgba(47,95,208,0.03);--paper:#ffffff;--ink:#18191b;--accent-l:#2b3340;--accent-soft-l:#ebecf0;--net-op:.1;
   --danger: #d62839;
   --shadow: 0 1px 2px rgba(20, 22, 28, 0.06), 0 12px 32px rgba(20, 22, 28, 0.14);
+  --shadow-soft: 0 1px 2px rgba(20, 22, 28, 0.07), 0 2px 8px rgba(20, 22, 28, 0.05);
   --r-md: 10px;
   --r-lg: 14px;
   --r-xl: 20px;
@@ -17,6 +18,7 @@
 .dark {
   --bg:#101011;--page:#09090a;--chrome:#151618;--surface:#1c1d1f;--surface-2:#25272a;--raised:#2e2f33;--line:#37393e;--muted:#a2a6af;--text:#efeff1;--accent:#e8eaf0;--accent-soft:#30343b;--accent-contrast:#101216;--accent-2:#8fb0ff;--glow-1:rgba(232,234,240,0.085);--glow-2:rgba(143,176,255,0.06);--paper:#1c1d1f;--ink:#efeff1;--accent-l:#2b3340;--accent-soft-l:#ebecf0;--net-op:.12;
   --danger: #ff7a8a;
+  --shadow-soft: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 44px rgba(0, 0, 0, 0.6);
 }
 
@@ -85,12 +87,70 @@ h3,
 
 .scroll-thin::-webkit-scrollbar {
   height: 6px;
-  width: 8px;
+  width: 6px;
+}
+/* auf Touch-Geräten gar keine Balken: gewischt wird ohnehin */
+@media (pointer: coarse) {
+  .scroll-thin { scrollbar-width: none; }
+  .scroll-thin::-webkit-scrollbar { display: none; }
 }
 .scroll-thin::-webkit-scrollbar-thumb {
   background: var(--line);
   border-radius: 8px;
 }
+
+/* Obere Leiste ohne harte Kante: der Inhalt verschwindet weich darunter */
+.nd-topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 14px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 85%, transparent), transparent);
+}
+/* Karten: heben sich beim Zeigen leicht, geben beim Drücken nach */
+.nd-card {
+  box-shadow: var(--shadow-soft);
+  transition: translate 0.2s cubic-bezier(0.2, 0.85, 0.25, 1), box-shadow 0.2s ease, background-color 0.2s ease;
+}
+@media (hover: hover) { .nd-card:hover { translate: 0 -2px; box-shadow: var(--shadow); } }
+/* Drücken: alles Antippbare gibt kurz nach. `scale` überschreibt keine transform-Angaben. */
+button, [role="button"], [role="menuitem"] { transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate; transition-duration: 0.15s; }
+:where(button, [role="menuitem"]):active:not(:disabled) { scale: 0.97; }
+[data-motion="aus"] :where(button, .nd-card):active { scale: none; }
+/* Von unten hereinschieben: Auswahlleiste, Meldungen */
+@keyframes nd-rise { from { opacity: 0; translate: 0 18px; scale: 0.96; } to { opacity: 1; translate: 0 0; scale: 1; } }
+.nd-rise { animation: nd-rise 0.32s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+[data-motion="aus"] .nd-rise { animation: none; }
+@media (prefers-reduced-motion: reduce) { .nd-rise { animation: none; } .nd-card, :where(button):active { transition: none; scale: none; } }
+/* Inhalt baut sich nacheinander auf */
+.nd-stagger > * { animation: nd-rise 0.45s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+.nd-stagger > :nth-child(1) { animation-delay: 0.08s; }
+.nd-stagger > :nth-child(2) { animation-delay: 0.14s; }
+.nd-stagger > :nth-child(3) { animation-delay: 0.2s; }
+.nd-stagger > :nth-child(n + 4) { animation-delay: 0.26s; }
+[data-motion="aus"] .nd-stagger > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .nd-stagger > * { animation: none; } }
+/* Listen, die ohne Scrollbalken scrollen: oben und unten weich ausblenden */
+.nd-scrollfade {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+}
+/* Auf- und Zuklappen mit weicher Höhe */
+.nd-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease, visibility 0.26s;
+}
+.nd-fold[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) { .nd-fold { transition: none; } }
+[data-motion="aus"] .nd-fold { transition: none; }
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -578,21 +638,45 @@ button.bg-accent:active:not(:disabled) { transform: scale(0.985); }
 
 
 /* ===== Einstellungen: Navigation, Karten, Umschalter ===== */
-.s-tab { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 0.7rem; height: 2.75rem; padding: 0 0.85rem; border-radius: var(--r-md); color: var(--muted); font-size: 0.9rem; white-space: nowrap; transition: color 0.2s ease, background-color 0.2s ease; }
-.s-tab svg { flex: none; transition: color 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.s-tab { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 0.75rem; height: 3.5rem; padding: 0 0.65rem; border-radius: 18px; color: var(--muted); font-size: 0.925rem; transition: color 0.2s ease, background-color 0.2s ease, scale 0.15s ease; }
 .s-tab:hover { color: var(--text); }
 .s-tab[aria-selected="true"] { color: var(--text); font-weight: 600; }
-.s-tab[aria-selected="true"] svg { color: var(--accent); transform: scale(1.08); }
-.s-indicator { position: absolute; z-index: 0; left: 0.75rem; right: 0.75rem; top: 0.75rem; height: 2.75rem; border-radius: var(--r-md); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line), 0 2px 6px rgba(0, 0, 0, 0.22); transform: translateY(calc(var(--i, 0) * 3rem)); transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.s-indicator::before { content: ""; position: absolute; left: 0; top: 24%; bottom: 24%; width: 3px; border-radius: 3px; background: var(--accent); }
-@media (max-width: 639px) { .s-tab[aria-selected="true"] { background: var(--surface-2); } }
-
-.s-card { border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 72%, transparent); border-radius: var(--r-lg); padding: 0.9rem 1.05rem; transition: border-color 0.2s ease, background-color 0.2s ease; }
-.s-card:hover { border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); background: color-mix(in srgb, var(--surface) 90%, transparent); }
+.s-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 13px; color: #fff; transition: border-radius 0.3s cubic-bezier(0.2, 0.85, 0.25, 1); }
+.s-tab[aria-selected="true"] .s-icon { border-radius: 999px; }
+.s-indicator { position: absolute; z-index: 0; left: 0.75rem; right: 0.75rem; top: 0.75rem; height: 3.5rem; border-radius: 18px; background: var(--surface-2); transform: translateY(calc(var(--i, 0) * 3.75rem)); transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (max-width: 639px) { .s-tab { background: color-mix(in srgb, var(--surface-2) 55%, transparent); height: 4rem; } }
+/* Zeilen ohne Ränder; was zusammengehört, rückt zu einer Gruppe zusammen */
+.s-card { background: color-mix(in srgb, var(--surface-2) 55%, transparent); border-radius: 22px; padding: 0.95rem 1.1rem; transition: background-color 0.2s ease, border-radius 0.2s ease; }
+.s-card:hover { background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
 .s-panel > * + * { margin-top: 0.6rem; }
-.s-panel > .s-head { margin-top: 1.6rem; margin-bottom: 0.15rem; padding-left: 0.2rem; font-family: var(--font-sans); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.s-panel > .s-card + .s-card { margin-top: 3px; border-top-left-radius: 7px; border-top-right-radius: 7px; }
+.s-panel > .s-card:has(+ .s-card) { border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
+.s-panel > .s-head { margin-top: 1.5rem; margin-bottom: 0.15rem; padding-left: 0.4rem; font-family: var(--font-sans); font-size: 0.85rem; font-weight: 600; color: var(--muted); }
 .s-panel > header + * { margin-top: 1.1rem; }
-
+/* Vorschau bleibt beim Scrollen stehen, damit man jede Änderung sieht */
+@media (min-width: 640px) and (min-height: 640px) { .s-preview { position: sticky; top: 0; z-index: 5; background: var(--surface); border-radius: 22px; box-shadow: 0 10px 18px -8px var(--surface); } }
+.nd-demo { position: relative; overflow: hidden; border-radius: 22px; background: color-mix(in srgb, var(--surface-2) 40%, transparent); }
+@keyframes nd-demo-card { 0%, 100% { translate: 0 0; } 8% { translate: 0 -5px; } 16% { translate: 0 0; } }
+.nd-demo-card { animation: nd-demo-card 4s ease-in-out infinite; }
+@keyframes nd-demo-drop { 0%, 12% { translate: 3rem 3.5rem; opacity: 0; } 30%, 88% { translate: 0 0; opacity: 1; } 100% { translate: 0 0; opacity: 0; } }
+.nd-demo-drop { animation: nd-demo-drop 5s cubic-bezier(0.2, 0.85, 0.25, 1) infinite both; }
+@keyframes nd-demo-key { 0%, 20%, 40%, 100% { translate: 0 0; background: var(--surface-2); } 28% { translate: 0 3px; background: var(--accent-soft); } }
+.nd-demo-key { animation: nd-demo-key 3.2s ease infinite both; }
+@keyframes nd-demo-bold { 0%, 30% { font-weight: 400; } 36%, 90% { font-weight: 800; } 100% { font-weight: 400; } }
+.nd-demo-bold { animation: nd-demo-bold 3.2s ease infinite; }
+@keyframes nd-demo-mark { 0%, 8% { background: color-mix(in srgb, var(--muted) 45%, transparent); } 20%, 80% { background: color-mix(in srgb, var(--accent) 55%, transparent); } 95%, 100% { background: color-mix(in srgb, var(--muted) 45%, transparent); } }
+.nd-demo-mark { animation: nd-demo-mark 5s ease infinite both; }
+@keyframes nd-demo-spark { 0%, 22%, 42%, 100% { scale: 1; rotate: 0deg; } 32% { scale: 1.18; rotate: 12deg; } }
+.nd-demo-spark { animation: nd-demo-spark 5s ease infinite; }
+@keyframes nd-demo-write { 0% { clip-path: inset(0 100% 0 0); } 14%, 55% { clip-path: inset(0 0 0 0); opacity: 1; } 62%, 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+.nd-demo-write { animation: nd-demo-write 5s ease infinite both; }
+@keyframes nd-demo-dot { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: calc(100% - 0.5rem); opacity: 0; } }
+.nd-demo-dot { animation: nd-demo-dot 2.1s linear infinite both; }
+[data-motion="aus"] .nd-demo * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .nd-demo * { animation: none !important; } }
+@keyframes nd-slide-in { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
+.nd-slide-in { animation: nd-slide-in 0.3s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+[data-motion="aus"] .nd-slide-in { animation: none; }
 .seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: var(--r-md); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 3px rgba(0, 0, 0, 0.3); }
 .seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 1)); border-radius: calc(var(--r-md) - 2px); background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .seg-btn { position: relative; z-index: 1; padding: 0.4rem 0.85rem; font-size: 0.875rem; white-space: nowrap; color: var(--muted); transition: color 0.2s ease; }
@@ -605,7 +689,7 @@ button.bg-accent:active:not(:disabled) { transform: scale(0.985); }
 .s-switch { position: relative; flex: none; width: 3rem; height: 1.75rem; border-radius: 999px; background: var(--line); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35); transition: background-color 0.25s ease; }
 .s-switch[aria-checked="true"] { background: var(--accent); }
 .s-knob { position: absolute; top: 2px; left: 2px; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.s-switch[aria-checked="true"] .s-knob { transform: translateX(1.25rem); }
+.s-switch[aria-checked="true"] .s-knob { transform: translateX(1.25rem); background: var(--accent-contrast); }
 .s-switch:active .s-knob { width: 1.75rem; }
 .s-switch[aria-checked="true"]:active .s-knob { transform: translateX(1rem); }
 

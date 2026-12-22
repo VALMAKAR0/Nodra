@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { SearchX, Search as SearchIcon, X } from "lucide-react";
+import { Hash, SearchX, Search as SearchIcon, X } from "lucide-react";
 import type { Page } from "@/lib/db";
 import { formatWhen } from "@/lib/format";
 import { pageTags, useAllTags, usePages } from "@/lib/hooks";
@@ -98,6 +98,8 @@ export function SearchView() {
   const tagItems: MenuItem[] = [
     { label: "Alle Tags", checked: !tag, onSelect: () => setTag(null) },
     ...tags.map((t) => ({ label: `#${t.tag}`, checked: tag === t.tag, onSelect: () => setTag(t.tag) })),
+    { divider: true },
+    { label: "Tags verwalten", icon: Hash, onSelect: () => useUi.getState().setDialog("tags") },
   ];
   const kindItems: MenuItem[] = (
     [

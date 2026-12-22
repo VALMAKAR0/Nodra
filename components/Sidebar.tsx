@@ -1,67 +1,34 @@
 "use client";
 
 import {
-  Archive, ArrowUpDown, Calculator, Waypoints, CalendarDays, ChevronsUpDown, FolderPlus, Home, NotebookPen, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
+  Archive, Calculator, Waypoints, CalendarDays, ChevronsUpDown, Home, NotebookPen, PanelLeftClose, Plus, Search, Settings, Settings2, Sparkles, Trash2, X,
 } from "lucide-react";
 import { setActiveWorkspace } from "@/lib/actions";
-import { newPageAndOpen } from "@/lib/uiActions";
-import { isOwnArea, tagStyle, useAllTags, useFolders, usePages, useTagColors, useWorkspaces } from "@/lib/hooks";
-import { colorOf } from "@/lib/tags";
+import { useFolders, usePages, useWorkspaces } from "@/lib/hooks";
 import { APP_VERSION } from "@/lib/version";
 import { useUi } from "@/store/ui";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Logo } from "@/components/ui/Logo";
-import { chip, iconBtn } from "@/components/ui/styles";
-import { KindIcon } from "@/components/kindIcon";
+import { iconBtn } from "@/components/ui/styles";
 import { openDay } from "@/lib/daily";
 import { todayIso } from "@/lib/report";
-import { PageTree } from "@/components/PageTree";
-import { TREE_SORTS, type TreeSort } from "@/lib/order";
+import { newPageAndOpen } from "@/lib/uiActions";
+import { AreaTree } from "@/components/AreaTree";
+import { mark } from "@/lib/motion";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { useProfile } from "@/lib/profile";
 import { useSync } from "@/lib/sync/engine";
 
-function useTreeSort(): [TreeSort, (s: TreeSort) => void] {
-  const [v, setV] = useState<TreeSort>("own");
-  useEffect(() => {
-    try {
-      const s = localStorage.getItem("nodra-tree-sort") as TreeSort | null;
-      if (s && TREE_SORTS.some(([k]) => k === s)) setV(s);
-    } catch {}
-  }, []);
-  return [
-    v,
-    (n) => {
-      setV(n);
-      try {
-        localStorage.setItem("nodra-tree-sort", n);
-      } catch {}
-    },
-  ];
-}
-
 const navBtn =
-  "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-text transition-colors hover:bg-surface2";
-
-function SectionTitle({ children, actions }: { children: string; actions?: React.ReactNode }) {
-  return (
-    <div className="mb-1 mt-5 flex items-center justify-between px-2.5">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted">{children}</h3>
-      <div className="flex gap-0.5">{actions}</div>
-    </div>
-  );
-}
+  "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm text-text transition-colors hover:bg-surface2 [@media(pointer:coarse)]:py-2.5";
 
 export function Sidebar() {
-  const { view, pageId, sidebarOpen, sidebarCollapsed, setSidebarOpen, setSidebarCollapsed, setView, openPage, setPanel, setDialog, openFolder, setTag, tag } = useUi();
+  const { view, pageId, sidebarOpen, sidebarCollapsed, setSidebarOpen, setSidebarCollapsed, setView, openPage, setPanel, setDialog, openFolder, folderId } = useUi();
 
   const { workspaces, active: activeWs } = useWorkspaces();
   const pages = usePages();
   const folders = useFolders();
-  const tags = useAllTags();
-  const tagColors = useTagColors();
-  const [treeSort, setTreeSort] = useTreeSort();
 
   const workspaceItems: MenuItem[] = [
     ...(workspaces ?? []).map((w): MenuItem => ({
@@ -77,18 +44,31 @@ export function Sidebar() {
     { label: "Workspaces bearbeiten", icon: Settings2, onSelect: () => setDialog("workspace") },
   ];
 
-  const active = (v: string) => (view === v ? "!bg-accent-soft !text-accent font-medium" : "");
+  const active = (v: string) => (view === v ? "!bg-raised font-semibold shadow-[var(--shadow-soft)]" : "");
+  const home = view === "library" && !folderId;
+  const todayOpen = view === "editor" && pages?.find((p) => p.id === pageId)?.daily === todayIso();
+  const dock = (v: "graph" | "tools" | "archive" | "trash", label: string, Icon: typeof Home, testid?: string) => (
+    <button
+      type="button"
+      data-testid={testid}
+      onClick={() => setView(v)}
+      className={"flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] text-muted transition-colors hover:bg-surface2 hover:text-text " + (view === v ? "!bg-raised !text-text shadow-[var(--shadow-soft)]" : "")}
+    >
+      <Icon size={18} />
+      <span className="max-w-full truncate">{label}</span>
+    </button>
+  );
 
   return (
     <>
       {sidebarOpen && (
-        <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
+        <div className="nodra-fade fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
       )}
       <aside
         aria-label="Seitenleiste"
         className={
-          "fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col border-r border-line glass pt-[var(--top-gap)] transition-transform duration-200 lg:static lg:translate-x-0 lg:pt-0 " +
-          (sidebarOpen ? "translate-x-0" : "-translate-x-full") +
+          "nd-sidebar fixed inset-y-0 left-0 z-40 flex w-[280px] flex-col overflow-hidden rounded-r-[26px] bg-chrome pt-[var(--top-gap)] transition-transform duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] lg:static lg:my-2 lg:ml-2 lg:w-[272px] lg:translate-x-0 lg:rounded-[26px] lg:pt-0 " +
+          (sidebarOpen ? "translate-x-0 shadow-[var(--shadow)]" : "-translate-x-[105%]") +
           (sidebarCollapsed ? " lg:hidden" : "")
         }
       >
@@ -96,7 +76,7 @@ export function Sidebar() {
           <Logo size={30} />
           <Menu
             label={`Nodra ${activeWs?.name ?? ""}, Workspace wechseln`}
-            className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-1.5 text-left hover:bg-surface2"
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-xl px-2 py-1.5 text-left hover:bg-surface2"
             trigger={
               <>
                 <span className="min-w-0 flex-1 leading-tight">
@@ -123,152 +103,64 @@ export function Sidebar() {
           </button>
         </div>
 
-        <nav className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          <button type="button" onClick={() => openFolder(null)} className={navBtn + " " + active("library")}>
-            <Home size={17} /> Startseite
-          </button>
+        <nav className="shrink-0 space-y-0.5 px-2">
+          <div className="flex items-center gap-1">
+            <button type="button" data-testid="nav-home" onClick={() => openFolder(null)} className={navBtn + " min-w-0 flex-1 " + (home ? active("library") : "")}>
+              <Home size={17} /> Startseite
+            </button>
+            <button
+              type="button"
+              aria-label="Neue Seite"
+              title="Neue Seite"
+              data-grow
+              onClick={() => activeWs && void newPageAndOpen(activeWs.id, "text", "Neue Seite", null)}
+              className={iconBtn + " !h-9 !w-9 shrink-0 !rounded-full bg-surface2 !text-accent [@media(pointer:coarse)]:!h-11 [@media(pointer:coarse)]:!w-11"}
+            >
+              <Plus size={17} />
+            </button>
+          </div>
           <button type="button" data-testid="nav-notes" onClick={() => setView("notes")} className={navBtn + " " + active("notes")}>
             <NotebookPen size={17} /> Notizen
           </button>
-          <button type="button" data-testid="nav-today" onClick={() => activeWs && void openDay(activeWs.id)} className={navBtn + (view === "editor" && pages?.find((p) => p.id === pageId)?.daily === todayIso() ? " !bg-accent-soft !text-accent font-medium" : "")}>
+          <button type="button" data-testid="nav-today" onClick={() => activeWs && void openDay(activeWs.id)} className={navBtn + (todayOpen ? " !bg-raised font-semibold shadow-[var(--shadow-soft)]" : "")}>
             <CalendarDays size={17} /> Heute
           </button>
           <button type="button" onClick={() => setView("search")} className={navBtn + " " + active("search")}>
             <Search size={17} /> Suche
           </button>
-          <button type="button" data-testid="nav-graph" onClick={() => setView("graph")} className={navBtn + " " + active("graph")}>
-            <Waypoints size={17} /> Karte
-          </button>
-          <button type="button" data-testid="nav-tools" onClick={() => setView("tools")} className={navBtn + " " + active("tools")}>
-            <Calculator size={17} /> Rechner
-          </button>
-
-          <SectionTitle>Favoriten</SectionTitle>
-          {(pages ?? []).filter((p) => p.favorite).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => openPage(p.id, p.kind)}
-              className={navBtn + (view === "editor" && pageId === p.id ? " !bg-accent-soft !text-accent" : "")}
-            >
-              <KindIcon kind={p.kind} note={p.note} className="shrink-0 text-muted" />
-              <span className="truncate">{p.title}</span>
-            </button>
-          ))}
-
-          {pages && !pages.some((p) => p.favorite) && (
-            <p className="px-2.5 py-1 text-xs text-muted">Seiten mit Stern erscheinen hier.</p>
-          )}
-
-          {activeWs && (
-            <PageTree
-              pages={(pages ?? []).filter((p) => !isOwnArea(p))}
-              folders={folders ?? []}
-              workspaceId={activeWs.id}
-              sort={treeSort}
-              header={
-                <SectionTitle
-                  actions={
-                    <>
-                      <Menu
-                        label="Seiten sortieren"
-                        width={200}
-                        className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10 " + (treeSort !== "own" ? "!text-accent" : "")}
-                        trigger={<ArrowUpDown size={14} />}
-                        items={TREE_SORTS.map(([k, l]) => ({ label: l, checked: treeSort === k, onSelect: () => setTreeSort(k) }))}
-                        align="right"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Neuer Ordner"
-                        title="Neuer Ordner"
-                        onClick={() => setDialog("folder", "new:root")}
-                        className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}
-                      >
-                        <FolderPlus size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Neue Seite"
-                        title="Neue Seite"
-                        onClick={() => void newPageAndOpen(activeWs.id, "text", "Neue Seite", null)}
-                        className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}
-                      >
-                        <Plus size={15} />
-                      </button>
-                    </>
-                  }
-                >
-                  Seiten
-                </SectionTitle>
-              }
-            />
-          )}
-          {pages?.filter((p) => !isOwnArea(p)).length === 0 && !folders?.length && <p className="px-2.5 py-1 text-xs text-muted">Noch keine Seiten.</p>}
-
-          <SectionTitle
-            actions={
-              <button type="button" aria-label="Tags verwalten" title="Tags verwalten" data-testid="tags-manage" onClick={() => setDialog("tags")} className={iconBtn + " !h-6 !w-6 [@media(pointer:coarse)]:!h-10 [@media(pointer:coarse)]:!w-10"}>
-                <Settings2 size={14} />
-              </button>
-            }
-          >
-            Tags
-          </SectionTitle>
-          {tags.length ? (
-            <div className="flex flex-wrap gap-1.5 px-2.5">
-              {tags.slice(0, 30).map((t) => (
-                <button
-                  key={t.tag}
-                  type="button"
-                  style={tag === t.tag ? undefined : tagStyle(colorOf(tagColors, t.tag))}
-                  aria-pressed={tag === t.tag}
-                  onClick={() => setTag(tag === t.tag ? null : t.tag)}
-                  className={chip + " !px-2.5 !py-0.5 [@media(pointer:coarse)]:!py-1.5 " + (tag === t.tag ? "!border-accent !bg-accent-soft !text-accent" : "")}
-                >
-                  #{t.tag} <span className="opacity-60">{t.n}</span>
-                </button>
-              ))}
-              {tags.length > 30 && (
-                <button type="button" onClick={() => setDialog("tags")} className={chip + " !px-2.5 !py-0.5"}>
-                  +{tags.length - 30} weitere
-                </button>
-              )}
-            </div>
-          ) : (
-            <p className="px-2.5 py-1 text-xs text-muted">Tags vergibst du unter dem Seitentitel oder mit #wort im Text.</p>
-          )}
-
-          <div className="mt-5 border-t border-line pt-3">
-            <button type="button" onClick={() => setView("trash")} className={navBtn + " " + active("trash")}>
-              <Trash2 size={17} /> Papierkorb
-            </button>
-            <button type="button" onClick={() => setView("archive")} className={navBtn + " " + active("archive")}>
-              <Archive size={17} /> Archiv
-            </button>
-          </div>
         </nav>
 
+        <div className="nd-scrollfade no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-2">
+          {activeWs && <AreaTree folders={folders ?? []} workspaceId={activeWs.id} />}
+        </div>
+
+        <div className="flex gap-1 px-2 pb-1">
+          {dock("graph", "Karte", Waypoints, "nav-graph")}
+          {dock("tools", "Rechner", Calculator, "nav-tools")}
+          {dock("archive", "Archiv", Archive)}
+          {dock("trash", "Papierkorb", Trash2)}
+        </div>
+
         <ProfileRow />
-        <div className="flex gap-1 p-2 pb-1 pt-0">
-          <button type="button" onClick={() => setPanel("ai")} className={navBtn + " flex-1"}>
+        <div className="flex items-center gap-1 px-2 pb-[max(0.5rem,var(--sab))]">
+          <button type="button" onClick={() => setPanel("ai")} className={navBtn + " !w-auto"}>
             <Sparkles size={17} className="text-accent" /> KI
           </button>
-          <button type="button" onClick={() => setDialog("settings")} className={navBtn + " flex-1"}>
+          <button type="button" onClick={() => setDialog("settings")} className={navBtn + " !w-auto flex-1"}>
             <Settings size={17} /> Einstellungen
           </button>
+          <button
+            type="button"
+            data-testid="app-version"
+            onClick={() => {
+              useUi.getState().setSettingsTab("ueber");
+              setDialog("settings");
+            }}
+            className="shrink-0 rounded-lg px-2 py-2 text-[10.5px] text-muted hover:bg-surface2 hover:text-text"
+          >
+            {APP_VERSION}
+          </button>
         </div>
-        <button
-          type="button"
-          data-testid="app-version"
-          onClick={() => {
-            useUi.getState().setSettingsTab("ueber");
-            setDialog("settings");
-          }}
-          className="-mt-1 px-4 pb-[max(0.4rem,var(--sab))] text-left text-[10.5px] text-muted hover:text-text"
-        >
-          Nodra {APP_VERSION}
-        </button>
       </aside>
     </>
   );
@@ -284,7 +176,7 @@ function ProfileRow() {
   const name = profile.name.trim() || (email ? email.split("@")[0] : "") || "Profil";
   const sub = !signedIn ? "Anmelden und synchronisieren" : phase === "syncing" ? "Gleicht ab …" : phase === "offline" ? "Offline" : phase === "error" || phase === "locked" || phase === "login" ? "Braucht dich" : "Synchron";
   return (
-    <div className="relative border-t border-line p-2 pb-1">
+    <div className="relative mx-2 mb-1 mt-1 overflow-hidden rounded-2xl bg-surface/70 p-1">
       {profile.banner && (
         // Banner aus dem Profil schimmert leise durch und blendet nach oben aus
         <span
@@ -296,8 +188,11 @@ function ProfileRow() {
       <button
         type="button"
         data-testid="profile-open"
-        onClick={() => setDialog("profile")}
-        className="relative flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface2/70"
+        onClick={(e) => {
+          mark("avatar", e.currentTarget.querySelector("[data-testid=avatar]"));
+          setDialog("profile");
+        }}
+        className="relative flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-surface2/70"
       >
         <Avatar name={profile.name} email={email} color={profile.color} src={profile.avatar} size={34} />
         <span className="min-w-0 flex-1">

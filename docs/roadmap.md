@@ -120,6 +120,7 @@ Leitregeln: Zeichnen-Logik, DIN und das Aussehen der Zeichnungen bleiben unanget
 - **Benachrichtigungen:** Erinnerungen an Aufgaben und Berichtsheft auch außerhalb der App, einzeln einstellbar.
 - **Direkte Google-Drive-Anbindung:** Seiten ohne Umweg über Dateien aus Drive holen und dorthin sichern (braucht Google-Anmeldung per OAuth).
 - **Wissens-Graph (erledigt, 1.0.37):** Karte der Seiten mit Verweisen und Tags, ziehen, zoomen, antippen öffnet.
+- **Bereiche und neue Startseite (erledigt, 1.0.38):** Ordner in Bereichen, neue Startseite, lange halten zum Auswählen, fließende Übergänge und aufgeräumte Einstellungen mit bewegten Vorschauen.
 - **Smart-Ordner:** Gespeicherte Suchen, Tag-Hierarchie.
 - **Zeichnen: Zeitraffer (erledigt, 1.0.36):** Blattmenü → „Zeitraffer abspielen“: die Zeichnung baut sich Objekt für Objekt auf, mit Regler und Geschwindigkeit.
 

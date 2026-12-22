@@ -12,7 +12,16 @@ type Base = {
 
 export type Workspace = Base & { name: string; order: number };
 
-export type Folder = Base & { workspace_id: string; parent_id: string | null; name: string; order?: number };
+export type Folder = Base & {
+  workspace_id: string;
+  parent_id: string | null;
+  name: string;
+  order?: number;
+  /** Bereich: oberste Ebene, fasst Ordner zusammen (Seitenleiste, Startseite) */
+  area?: boolean;
+  /** Farbe des Bereichs */
+  color?: string;
+};
 
 /** Aufgabe aus einer Checkliste (i = Reihenfolge im Text, raw = Text mit @-Fälligkeit, due = aufgelöstes Datum) */
 export type TaskRef = { i: number; raw: string; done: boolean; due?: string };

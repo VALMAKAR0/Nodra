@@ -35,6 +35,13 @@ async function sync(p) {
 
 const text = (p) => p.locator(".ProseMirror").first().innerText();
 
+const home = async (page) => {
+  await page.getByTestId("nav-home").click();
+  await page.getByTestId("start-panel").waitFor();
+};
+/** Seitenkarte auf der Startseite (unter „Seiten ohne Ordner“) */
+const card = (page, title) => page.locator("main article[data-page-card]").filter({ hasText: title });
+
 export const tests = {
   "Sync: zwei Geräte, Ende-zu-Ende verschlüsselt, Änderungen laufen zusammen": async (page, base) => {
     const f = newFake();
@@ -96,7 +103,8 @@ export const tests = {
     await sync(b);
     await b.keyboard.press("Escape");
     await b.waitForTimeout(400);
-    assert.equal(await b.getByRole("button", { name: /^Leimplan$/ }).count(), 1, "Seite kam an");
+    await home(b);
+    await card(b, "Leimplan").waitFor();
     assert.equal(await b.getByText("Willkommen in Nodra").count() <= 2, true);
     const welcomeCount = await b.evaluate(async () => {
       const req = indexedDB.open("nodra");
@@ -108,14 +116,15 @@ export const tests = {
       });
     });
     assert.equal(welcomeCount, 1, "Beispielseite nicht doppelt");
-    await b.getByRole("button", { name: /^Leimplan$/ }).click();
+    await card(b, "Leimplan").locator("button").first().click();
     await b.waitForTimeout(700);
     assert.match(await text(b), /Zuerst D3 verleimen\./);
 
     // Gleichzeitig an beiden Geräten schreiben, dann abgleichen: beides bleibt
     await a.keyboard.press("Escape");
     await a.waitForTimeout(400);
-    await a.getByRole("button", { name: /^Leimplan$/ }).first().click().catch(() => {});
+    await home(a);
+    await card(a, "Leimplan").locator("button").first().click();
     await a.waitForTimeout(500);
     await a.locator(".ProseMirror").first().click({ force: true });
     await a.keyboard.press("Control+End");
@@ -142,7 +151,6 @@ export const tests = {
     }
 
     // Umbenennen auf B kommt bei A an, auch wenn A zwischendurch nur Text geändert hat
-    await b.getByRole("button", { name: /^Leimplan$/ }).first().click({ button: "right" }).catch(() => {});
     await b.evaluate(async () => {
       const req = indexedDB.open("nodra");
       await new Promise((res) => {
@@ -162,7 +170,8 @@ export const tests = {
     await sync(b);
     await sync(a);
     await a.waitForTimeout(600);
-    assert.equal(await a.getByRole("button", { name: /^Leimplan Küche$/ }).count(), 1, "neuer Titel kam an");
+    await home(a);
+    await card(a, "Leimplan Küche").waitFor();
 
     // Dritte Anmeldung mit Wiederherstellungsschlüssel
     const c = await device(page, f);

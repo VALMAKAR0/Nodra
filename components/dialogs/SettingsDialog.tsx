@@ -7,7 +7,7 @@ import { loadQuickTime, saveQuickTime } from "@/lib/quickNote";
 import { comboLabel, comboOf, KEY_ACTIONS, keyOf, loadKeys, saveKeys } from "@/components/editor/textExtras";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Check, ChevronDown, Database, Download, Eye, EyeOff, Info, Keyboard, Loader2, Palette, Plus, Sparkles, Trash2, Type, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Database, Download, Eye, EyeOff, FolderTree, Home, Info, Keyboard, Loader2, Palette, Plus, Sparkles, Trash2, Type, type LucideIcon } from "lucide-react";
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { roadmap } from "@/lib/roadmap";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
@@ -16,7 +16,13 @@ import { db } from "@/lib/db";
 import { CleanupPanel } from "@/components/dialogs/Cleanup";
 import { ACCENTS, BACKDROPS, GLASSES, LIFTS, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Lift, type Look, type Motion, type Radius } from "@/lib/appearance";
 import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
-import { useWorkspaces } from "@/lib/hooks";
+import { tagStyle, useAllTags, useFolders, useTagColors, useWorkspaces } from "@/lib/hooks";
+import { colorOf } from "@/lib/tags";
+import { areaColor, isArea } from "@/lib/areas";
+import { folderCmp } from "@/lib/order";
+import { usePhoneView } from "@/lib/phoneView";
+import { useBack } from "@/lib/back";
+import { AiDemo, AppDemo, KeysDemo, OrderDemo, StartDemo, SyncDemo } from "@/components/dialogs/SettingsDemos";
 import { START_LABELS, saveStartPrefs, useStartPrefs } from "@/lib/startPrefs";
 import { ghostBtn, iconBtn, primaryBtn } from "@/components/ui/styles";
 import { Dialog } from "@/components/ui/Dialog";
@@ -30,13 +36,15 @@ import { canShare, saveFile, shareFile } from "@/lib/saveFile";
 import { API_MODELS, apiKey, LOCAL_MODELS, loadAi, PROVIDERS, saveAi, setApiKey, type AiSettings, type ApiModel, type LocalSize } from "@/lib/ai/settings";
 import { gpuInfo, localCached, localDelete, localEngine, runApi, type GpuInfo } from "@/lib/ai/run";
 
-const tabs: { id: SettingsTab; label: string; desc: string; icon: LucideIcon }[] = [
-  { id: "erscheinung", label: "Erscheinung", desc: "Farben, Glas, Bewegung und Aussehen der App.", icon: Palette },
-  { id: "editor", label: "Editor", desc: "Schrift, Blatt und Schreiben.", icon: Type },
-  { id: "tasten", label: "Tasten", desc: "Tastenkürzel im Editor selbst belegen.", icon: Keyboard },
-  { id: "ki", label: "KI", desc: "Assistent, Modell und Kosten.", icon: Sparkles },
-  { id: "daten", label: "Daten & Sync", desc: "Speicher, Sicherung und Papierkorb.", icon: Database },
-  { id: "ueber", label: "Über", desc: "Version, Updates und Beispieldaten.", icon: Info },
+const tabs: { id: SettingsTab; label: string; desc: string; icon: LucideIcon; color: string }[] = [
+  { id: "erscheinung", label: "Erscheinung", desc: "Farben, Licht, Bewegung", icon: Palette, color: "#8466e8" },
+  { id: "start", label: "Startseite", desc: "Was oben zuerst steht", icon: Home, color: "#4f7cff" },
+  { id: "ordnung", label: "Ordnung", desc: "Bereiche und Tags", icon: FolderTree, color: "#c4861c" },
+  { id: "editor", label: "Editor", desc: "Schrift und Blatt", icon: Type, color: "#139e8b" },
+  { id: "tasten", label: "Tasten", desc: "Kürzel selbst belegen", icon: Keyboard, color: "#7c8799" },
+  { id: "ki", label: "KI", desc: "Assistent und Modell", icon: Sparkles, color: "#b455c4" },
+  { id: "daten", label: "Daten & Sync", desc: "Sicherung und Speicher", icon: Database, color: "#3f9e5a" },
+  { id: "ueber", label: "Über", desc: "Version und Neues", icon: Info, color: "#d5574f" },
 ];
 
 /** Umschalter mit gleitendem Daumen; attr setzt zusätzlich ein data-Attribut je Knopf (für Tests) */
@@ -198,6 +206,7 @@ function KeysTab() {
   }
   return (
     <>
+      <KeysDemo />
       <p className="mb-3 text-sm text-muted">Feld antippen und die neue Taste drücken (auch F1 bis F12). Entf löscht die Belegung, Esc bricht ab. Gilt beim Schreiben im Text.</p>
       <div className="flex flex-col gap-1" data-testid="keys">
         {KEY_ACTIONS.map((a) => {
@@ -238,30 +247,79 @@ function Erscheinung() {
   ];
   return (
     <>
-      <Head>Grundlage</Head>
+      <div className="s-preview">
+        <AppDemo />
+      </div>
+      <Head>Design</Head>
       <Row title="Design" desc="Hell, Dunkel oder wie dein Gerät.">
         <Seg label="Design" value={theme} options={opts.map((o) => [o.id, o.label] as [Theme, string])} onChange={(v) => setTheme(v)} />
       </Row>
-      <PaperRow />
-      <SheetRow />
-      <TopGapRow />
-      <StartRows />
       <LookRows />
     </>
   );
 }
 
 /** Was auf der Startseite steht: jeden Block einzeln an- oder abschalten */
-function StartRows() {
+function StartTab() {
   const p = useStartPrefs();
   return (
     <>
-      <Head>Startseite</Head>
+      <div className="s-preview">
+        <StartDemo prefs={p} />
+      </div>
+      <Head>Blöcke</Head>
       {START_LABELS.map(([k, title, desc]) => (
         <Row key={k} title={title} desc={desc}>
           <Toggle on={p[k]} label={title} onClick={() => saveStartPrefs({ [k]: !p[k] })} />
         </Row>
       ))}
+    </>
+  );
+}
+
+/** Bereiche und Tags an einem Ort */
+function OrderTab() {
+  const setDialog = useUi((s) => s.setDialog);
+  const tags = useAllTags();
+  const colors = useTagColors();
+  const areas = (useFolders() ?? []).filter(isArea).sort(folderCmp);
+  return (
+    <>
+      <OrderDemo />
+      <Head>Bereiche</Head>
+      <div className="s-card space-y-3">
+        <p className="text-xs text-muted">Ein Bereich bündelt Ordner, zum Beispiel alles für die Berufsschule. Ordner lassen sich in der Seitenleiste hineinziehen.</p>
+        <div className="flex flex-wrap gap-2">
+          {areas.map((a) => (
+            <button key={a.id} type="button" onClick={() => setDialog("area", "edit:" + a.id)} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-surface2 px-3.5 text-sm">
+              <span className="h-3 w-3 rounded" style={{ background: areaColor(a) }} />
+              {a.name}
+            </button>
+          ))}
+          <button type="button" data-testid="settings-area-new" onClick={() => setDialog("area", "new")} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-medium text-accent-contrast">
+            <Plus size={15} /> Bereich
+          </button>
+        </div>
+      </div>
+      <Head>Tags</Head>
+      <div className="s-card space-y-3" data-testid="settings-tags">
+        <p className="text-xs text-muted">
+          {tags.length ? `${tags.length === 1 ? "1 Tag" : tags.length + " Tags"}. Umbenennen, zusammenführen, färben und löschen.` : "Noch keine Tags. Schreibe #wort in eine Seite oder lege hier welche an."}
+        </p>
+        {tags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {tags.slice(0, 14).map((t) => (
+              <span key={t.tag} className="rounded-full border border-transparent bg-surface2 px-2.5 py-1 text-xs" style={tagStyle(colorOf(colors, t.tag))}>
+                #{t.tag}
+              </span>
+            ))}
+            {tags.length > 14 && <span className="px-1 py-1 text-xs text-muted">+{tags.length - 14}</span>}
+          </div>
+        )}
+        <button type="button" data-testid="settings-tags-open" className={ghostBtn} onClick={() => setDialog("tags")}>
+          Tags verwalten
+        </button>
+      </div>
     </>
   );
 }
@@ -357,6 +415,7 @@ function LookRows() {
         </Row>
       )}
       <Head>Oberfläche</Head>
+      <TopGapRow />
       <Row title="Helligkeit im Dunkelmodus" desc="Heller hebt Flächen und Linien an. Sonnenlicht ist für draußen gedacht: deutlich hellere Flächen, kräftige Linien und weiße Schrift, damit nichts verschwimmt. Im hellen Modus ohne Wirkung. Die Zeichnung bleibt, wie sie ist.">
         <Pick aria-label="Helligkeit im Dunkelmodus" value={l.lift} data-testid="lift" onChange={(e) => put({ lift: e.target.value as Lift })}>
           {LIFTS.map(([k, t]) => (
@@ -364,7 +423,7 @@ function LookRows() {
           ))}
         </Pick>
       </Row>
-      <Row title="Hintergrund" desc="Gilt für Startseite, Bibliothek und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben immer fast schwarz.">
+      <Row title="Hintergrund" desc="Gilt für Startseite, Ordner und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben immer fast schwarz.">
         <Pick aria-label="Hintergrund" value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
           {BACKDROPS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
@@ -516,6 +575,7 @@ function EditorTab() {
       <TypographyRows />
       <SpellRow />
       <PaperRow />
+      <SheetRow />
       <QuickRow />
       <Row title="Markdown-Kürzel" desc="Zum Beispiel # für Überschriften, ** für Fett."><span className="text-sm text-muted">Immer an</span></Row>
       <SnippetRows />
@@ -567,6 +627,7 @@ function KiTab() {
 
   return (
     <>
+      <AiDemo />
       <div className="s-card space-y-2" role="radiogroup" aria-label="Weg der KI">
         <p className="text-sm font-medium">Welche KI</p>
         {PROVIDERS.map((p) => (
@@ -700,6 +761,7 @@ function DatenTab() {
 
   return (
     <>
+      <SyncDemo />
       <Row title="Speicherort" desc="Alles liegt in der Datenbank dieses Geräts und funktioniert ohne Internet.">
         <span className="text-sm text-muted">Dieses Gerät</span>
       </Row>
@@ -933,7 +995,7 @@ function DemoRow() {
   const openFolder = useUi((s) => s.openFolder);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-3">
+    <div className="s-card flex items-center justify-between gap-3">
       <p className="min-w-0 text-sm">
         Beispielseiten
         <span className="block text-xs text-muted">Legt den Ordner „Willkommen“ mit Anleitung, Lernzettel und Beispiel-Zeichnung neu an.</span>
@@ -961,7 +1023,7 @@ function UpdateRow() {
   const u = useUpdate();
   const setDialog = useUi((s) => s.setDialog);
   return (
-    <div className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-line px-3.5 py-3">
+    <div className="s-card flex items-center justify-between gap-3">
       <p className="min-w-0 text-sm">
         {u.status === "checking"
           ? "Suche nach Updates …"
@@ -1049,37 +1111,80 @@ export function SettingsDialog() {
   const { setDialog, settingsTab, setSettingsTab } = useUi();
   const idx = Math.max(0, tabs.findIndex((t) => t.id === settingsTab));
   const cur = tabs[idx]!;
+  const phone = usePhoneView();
+  // am Handy erst die Liste, außer jemand hat gezielt einen Bereich geöffnet
+  const [inside, setInside] = useState(() => useUi.getState().settingsJump);
+  useEffect(() => () => useUi.setState({ settingsJump: false }), []);
+  useBack(phone && inside, () => {
+    setInside(false);
+    return true;
+  });
+  const showList = !phone || !inside;
+  const showPanel = !phone || inside;
   return (
     <Dialog title="Einstellungen" size="xl" flush tall onClose={() => setDialog(null)}>
       <div className="flex min-h-full flex-col sm:flex-row">
-        <nav className="shrink-0 border-b border-line bg-surface/40 sm:w-60 sm:border-b-0 sm:border-r" aria-label="Bereiche">
-          <div role="tablist" aria-label="Bereiche" className="no-scrollbar relative flex gap-1 overflow-x-auto p-2 sm:sticky sm:top-0 sm:flex-col sm:overflow-visible sm:p-3" style={{ "--i": idx } as CSSProperties}>
-            <span className="s-indicator hidden sm:block" aria-hidden="true" />
-            {tabs.map((t) => {
-              const Icon = t.icon;
-              return (
-                <button key={t.id} type="button" role="tab" aria-selected={settingsTab === t.id} onClick={() => setSettingsTab(t.id)} className="s-tab">
-                  <Icon size={18} />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-        <div className="min-w-0 flex-1 px-4 py-5 sm:px-7 sm:py-6" role="tabpanel">
-          <div key={settingsTab} className="s-panel">
-            <div className="mb-1">
-              <h3 className="font-display text-2xl font-semibold tracking-tight">{cur.label}</h3>
-              <p className="mt-1 text-sm text-muted">{cur.desc}</p>
+        {showList && (
+          <nav className="shrink-0 sm:w-64" aria-label="Kategorien">
+            <div role="tablist" aria-label="Kategorien" aria-orientation="vertical" className="relative flex flex-col gap-1 p-3 sm:sticky sm:top-0" style={{ "--i": idx } as CSSProperties}>
+              <span className="s-indicator hidden sm:block" aria-hidden="true" />
+              {tabs.map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-label={t.label}
+                    aria-selected={!phone && settingsTab === t.id}
+                    onClick={() => {
+                      setSettingsTab(t.id);
+                      setInside(true);
+                    }}
+                    className="s-tab"
+                  >
+                    <span className="s-icon" style={{ background: t.color }}>
+                      <Icon size={17} />
+                    </span>
+                    <span className="min-w-0 flex-1 text-left leading-tight">
+                      <span className="block truncate">{t.label}</span>
+                      <span className="block truncate text-xs font-normal text-muted">{t.desc}</span>
+                    </span>
+                    <ChevronRight size={17} className="shrink-0 text-muted sm:hidden" />
+                  </button>
+                );
+              })}
             </div>
-            {settingsTab === "erscheinung" && <Erscheinung />}
-            {settingsTab === "editor" && <EditorTab />}
-            {settingsTab === "tasten" && <KeysTab />}
-            {settingsTab === "ki" && <KiTab />}
-            {settingsTab === "daten" && <DatenTab />}
-            {settingsTab === "ueber" && <UeberTab />}
+          </nav>
+        )}
+        {showPanel && (
+          <div className={"min-w-0 flex-1 px-4 pb-6 pt-1 sm:px-6 sm:pt-3 " + (phone ? "nd-slide-in" : "")} role="tabpanel" aria-label={cur.label}>
+            {phone && (
+              <button type="button" data-testid="settings-back" onClick={() => setInside(false)} className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1 rounded-full px-2 text-sm text-muted">
+                <ChevronLeft size={18} /> Alle Kategorien
+              </button>
+            )}
+            <div key={settingsTab} className="s-panel">
+              <header className="flex items-center gap-3">
+                <span className="s-icon !h-12 !w-12 !rounded-2xl" style={{ background: cur.color }}>
+                  <cur.icon size={23} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-display text-2xl font-semibold tracking-tight">{cur.label}</h3>
+                  <p className="text-sm text-muted">{cur.desc}</p>
+                </div>
+              </header>
+              {settingsTab === "erscheinung" && <Erscheinung />}
+              {settingsTab === "start" && <StartTab />}
+              {settingsTab === "ordnung" && <OrderTab />}
+              {settingsTab === "editor" && <EditorTab />}
+              {settingsTab === "tasten" && <KeysTab />}
+              {settingsTab === "ki" && <KiTab />}
+              {settingsTab === "daten" && <DatenTab />}
+              {settingsTab === "ueber" && <UeberTab />}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </Dialog>
   );

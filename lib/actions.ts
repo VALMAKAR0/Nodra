@@ -301,6 +301,8 @@ export async function moveFolder(id: string, parentId: string | null, workspaceI
   if (!f) return;
   const all = await folderTree(f.workspace_id);
   if (parentId === id || (parentId && descendants(all, id).includes(parentId))) return;
+  // Bereiche stehen immer ganz oben
+  if (f.area && parentId) return;
   const t = now();
   if (workspaceId && workspaceId !== f.workspace_id) {
     const ids = [id, ...descendants(all, id)];
@@ -343,6 +345,7 @@ export async function placeFolder(id: string, parentId: string | null, beforeId?
   if (!f) return;
   const all = await folderTree(f.workspace_id);
   if (parentId === id || (parentId && descendants(all, id).includes(parentId))) return;
+  if (f.area && parentId) return;
   const sibs = all.filter((x) => x.id !== id && (x.parent_id ?? null) === parentId).sort(folderCmp);
   // Reihenfolge der Geschwister fest vergeben, damit „davor“ eindeutig ist
   const list = sibs.map((x) => x.id);

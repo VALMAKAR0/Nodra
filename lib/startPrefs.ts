@@ -4,14 +4,15 @@ import { useEffect, useState } from "react";
 
 // Was auf der Startseite steht. Jeder Block lässt sich ausblenden (Einstellungen → Erscheinung → Startseite).
 
-export type StartPrefs = { quick: boolean; resume: boolean; termine: boolean; tasks: boolean; recent: boolean };
-export const START_DEFAULT: StartPrefs = { quick: true, resume: true, termine: true, tasks: true, recent: true };
+export type StartPrefs = { quick: boolean; resume: boolean; termine: boolean; tasks: boolean; favorites: boolean; areas: boolean };
+export const START_DEFAULT: StartPrefs = { quick: true, resume: true, termine: true, tasks: true, favorites: true, areas: true };
 export const START_LABELS: [keyof StartPrefs, string, string][] = [
-  ["quick", "Schnellstart-Kacheln", "Heute, Notiz, Zeichnung, Freihand, Mindmap, Berichtsheft, Rechner."],
-  ["resume", "Weitermachen", "Die zuletzt bearbeitete Seite als große Karte."],
+  ["quick", "Schnellstart", "Heute, Notiz, Zeichnung, Freihand, Mindmap, Berichtsheft, Rechner, Karte."],
+  ["resume", "Weitermachen", "Die drei zuletzt bearbeiteten Seiten mit Vorschau."],
   ["termine", "Termine", "Prüfungen und Abgaben mit Countdown."],
   ["tasks", "Aufgaben", "Offene Aufgaben aus allen Seiten."],
-  ["recent", "Zuletzt geändert", "Die nächsten vier Seiten als Karten."],
+  ["favorites", "Favoriten", "Seiten mit Stern, immer griffbereit."],
+  ["areas", "Bereiche", "Deine Bereiche mit ihren Ordnern."],
 ];
 
 const KEY = "nodra-start";

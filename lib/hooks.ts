@@ -120,5 +120,5 @@ export function useTagColors(): Record<string, string> {
 export const tagStyle = (c?: string): React.CSSProperties | undefined =>
   c ? { color: c, backgroundColor: `color-mix(in srgb, ${c} 15%, transparent)`, borderColor: `color-mix(in srgb, ${c} 45%, transparent)` } : undefined;
 
-/** Notizen und Berichtshefte haben ihren eigenen Bereich („Notizen“), nicht in Seitenleiste und Bibliothek */
+/** Notizen und Berichtshefte haben ihren eigenen Bereich („Notizen“), nicht auf der Startseite und in Ordnern */
 export const isOwnArea = (p: { kind: string; note?: boolean }) => p.kind === "report" || (p.kind === "text" && !!p.note);

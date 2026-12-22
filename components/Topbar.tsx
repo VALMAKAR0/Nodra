@@ -12,7 +12,7 @@ import { usePageMenu } from "@/components/pageMenu";
 import { SplitButton } from "@/components/SplitView";
 import { iconBtn } from "@/components/ui/styles";
 
-const viewNames = { library: "Bibliothek", notes: "Notizen", search: "Suche", trash: "Papierkorb", archive: "Archiv", tools: "Rechner", graph: "Karte", editor: "" } as const;
+const viewNames = { library: "Start", notes: "Notizen", search: "Suche", trash: "Papierkorb", archive: "Archiv", tools: "Rechner", graph: "Karte", editor: "" } as const;
 
 export function Topbar() {
   const { view, pageId, theme, setTheme, setView, setDialog, setPanel, panel, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed } = useUi();
@@ -31,7 +31,7 @@ export function Topbar() {
   const menuFor = usePageMenu();
   const folders = useFolders();
   const openFolder = useUi((s) => s.openFolder);
-  // Ordnerpfad der geöffneten Seite, egal ob sie über Bibliothek, Startseite oder Suche geöffnet wurde
+  // Ordnerpfad der geöffneten Seite, egal ob sie über Startseite oder Suche geöffnet wurde
   const path: Folder[] = [];
   if (view === "editor" && page?.folder_id && folders) {
     let cur = folders.find((f) => f.id === page.folder_id);
@@ -42,7 +42,7 @@ export function Topbar() {
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line glass px-2 sm:px-4">
+    <header className="nd-topbar relative z-10 flex h-14 shrink-0 items-center gap-2 px-2 sm:px-4">
       <button
         type="button"
         aria-label="Seitenleiste öffnen"
@@ -55,7 +55,7 @@ export function Topbar() {
 
       <nav aria-label="Pfad" className="flex min-w-0 items-center gap-1.5 overflow-hidden text-sm">
         {view !== "library" && (
-          <button type="button" aria-label="Zur Bibliothek" onClick={() => setView("library")} className={iconBtn + " sm:hidden"}>
+          <button type="button" aria-label="Zur Startseite" onClick={() => setView("library")} className={iconBtn + " sm:hidden"}>
             <ChevronLeft size={20} />
           </button>
         )}
@@ -67,7 +67,7 @@ export function Topbar() {
             (view === "library" ? "font-semibold" : "hidden text-muted sm:inline")
           }
         >
-          Bibliothek
+          Start
         </button>
         {view !== "library" && (
           <>
@@ -90,11 +90,11 @@ export function Topbar() {
       <button
         type="button"
         onClick={() => setDialog("palette")}
-        className="hidden h-9 w-64 min-w-0 shrink items-center gap-2 rounded-md border border-line bg-bg px-3 text-sm text-muted hover:border-accent md:flex"
+        className="hidden h-10 w-64 min-w-0 shrink items-center gap-2 rounded-full bg-chrome px-4 text-sm text-muted transition-colors hover:bg-surface2 md:flex"
       >
         <Search size={15} />
         <span className="min-w-0 flex-1 truncate whitespace-nowrap text-left">Suchen oder Befehl</span>
-        <kbd className="hidden rounded border border-line px-1.5 text-[11px] xl:inline">Strg K</kbd>
+        <kbd className="hidden rounded-md bg-surface2 px-1.5 text-[11px] xl:inline">Strg K</kbd>
       </button>
       <button type="button" aria-label="Suchen oder Befehl" onClick={() => setDialog("palette")} className={iconBtn + " md:hidden"}>
         <Search size={19} />

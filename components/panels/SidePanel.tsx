@@ -17,7 +17,7 @@ function Shell({ title, icon, children }: { title: string; icon: React.ReactNode
   return (
     <aside
       aria-label={title}
-      className="fixed inset-0 z-40 flex flex-col bg-surface lg:static lg:inset-auto lg:z-auto lg:w-[360px] lg:shrink-0 lg:border-l lg:border-line"
+      className="fixed inset-0 z-40 flex flex-col bg-surface lg:static lg:inset-auto lg:z-auto lg:my-2 lg:mr-2 lg:w-[360px] lg:shrink-0 lg:overflow-hidden lg:rounded-[26px]"
     >
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
         {icon}

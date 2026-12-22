@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.0.38",
+    "date": "2026-12-22",
+    "notes": [
+      "Neu: Bereiche. Du legst Bereiche an (zum Beispiel Berufsschule und Werkstatt) und ordnest deine Ordner hinein. Die Seitenleiste zeigt nur noch Bereiche und Ordner, keine einzelnen Seiten und keine Tags mehr, ohne Scrollbalken und ohne harte Kanten.",
+      "Neue Startseite statt „Bibliothek“: Gruß mit nächstem Termin, Schnellstart, die drei letzten Seiten, deine Bereiche, Aufgaben, Termine und Favoriten.",
+      "Lange halten wählt aus. Unten erscheint eine Leiste zum Verschieben, Löschen und für Favoriten. Beim Löschen gibt es „Rückgängig“.",
+      "Bewegung: Fenster wachsen aus der angetippten Stelle, das Profilbild fliegt an seinen Platz, Ordner und Seiten öffnen sich aus ihrer Karte, Karten rücken beim Löschen und Verschieben nach.",
+      "Einstellungen neu: farbige Kategorien, am Handy zum Reintippen, bewegte Vorschauen. Neu sind „Startseite“ und „Ordnung“ (Bereiche und Tags)."
+    ]
+  },
+  {
     "version": "1.0.37",
     "date": "2026-12-21",
     "notes": [

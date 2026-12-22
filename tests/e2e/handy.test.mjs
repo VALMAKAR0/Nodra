@@ -68,7 +68,7 @@ export const tests = {
     assert.deepEqual(tabs.map((t) => t.trim()), ["Schreiben", "Freihand"]);
     assert.equal(await page.getByRole("button", { name: "Zeichenblatt einfügen" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: "Freihand-Fläche einfügen" }).count(), 1);
-    await page.getByRole("button", { name: "Zur Bibliothek" }).click();
+    await page.getByRole("button", { name: "Zur Startseite" }).click();
     await page.getByRole("button", { name: "Neu", exact: true }).click();
     await page.getByRole("menuitem", { name: "Neue Seite" }).waitFor();
     assert.equal(await page.getByRole("menuitem", { name: "Zeichnung" }).count(), 0);

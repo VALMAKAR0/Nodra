@@ -112,7 +112,7 @@ export const tests = {
   "Freihand-Seite: Vollbild-Button öffnet den Editor und speichert": async (page, base) => {
     await page.setViewportSize({ width: 390, height: 780 });
     await open(page, base);
-    await page.getByRole("button", { name: "Zur Bibliothek" }).click();
+    await page.getByRole("button", { name: "Zur Startseite" }).click();
     await page.getByRole("button", { name: "Neu", exact: true }).click();
     await page.getByRole("menuitem", { name: "Freihand-Seite" }).click();
     await page.getByTestId("freehand-page").waitFor();

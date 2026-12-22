@@ -4,7 +4,7 @@ import type { MenuItem } from "@/components/ui/Menu";
 import type { Page, PageKind } from "@/lib/db";
 import { archivePage, duplicatePage, setNote, toggleFavorite } from "@/lib/actions";
 import { useWide } from "@/lib/wide";
-import { trashAndLeave } from "@/lib/uiActions";
+import { trashPagesWithUndo } from "@/lib/removal";
 import { useUi } from "@/store/ui";
 
 export function usePageMenu() {
@@ -50,7 +50,7 @@ export function usePageMenu() {
             },
           },
       { divider: true },
-      { label: "Löschen", icon: Trash2, onSelect: () => void trashAndLeave(page.id), danger: true },
+      { label: "Löschen", icon: Trash2, onSelect: () => void trashPagesWithUndo([page.id]), danger: true },
     ],
     [setDialog, setPanel, paper, setPaper, wide, setSplit],
   );

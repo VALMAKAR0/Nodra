@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpDown, BookOpenCheck, ChevronRight, StickyNote, Download, FileText, FileUp, Folder as FolderIcon, FolderPlus, Hash, LayoutGrid, List, MoreHorizontal, Network, PenLine, Plus,
   Ruler, Star, X,
@@ -19,13 +19,19 @@ import { useUi } from "@/store/ui";
 import { usePhoneView } from "@/lib/phoneView";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { chip, iconBtn, primaryBtn } from "@/components/ui/styles";
-import { TasksCard } from "@/components/TasksCard";
 import { StartPanel } from "@/components/StartPanel";
-import { useStartPrefs } from "@/lib/startPrefs";
+import { PickBar } from "@/components/PickBar";
+import { PickBox } from "@/components/PickBox";
+import { usePagePick } from "@/components/usePick";
+import { areaColor, isArea } from "@/lib/areas";
+import { useProfile } from "@/lib/profile";
+import { loadTermine, upcoming, whenText, daysUntil } from "@/lib/termine";
+import { useFlip, vanish } from "@/lib/motion";
+import { useLongPress, buzz } from "@/lib/longpress";
 import { PageThumb } from "@/components/PageThumb";
 import { KindIcon } from "@/components/kindIcon";
 import { thumbKind, usePageMenu } from "@/components/pageMenu";
-import { useFolderMenu } from "@/components/PageTree";
+import { useFolderMenu } from "@/components/folderMenu";
 
 type KindFilter = "all" | "text" | "drawing" | "freehand" | "mindmap";
 type Sort = "updated" | "created" | "name" | "own";
@@ -106,14 +112,6 @@ function Draggable({ id, children }: { id: string; children: React.ReactNode }) 
   );
 }
 
-function PickBox({ on }: { on: boolean }) {
-  return (
-    <span className="nd-box" data-on={on}>
-      <Check size={13} strokeWidth={3.2} />
-    </span>
-  );
-}
-
 function FolderTile({ folder, count, workspaceId }: { folder: Folder; count: number; workspaceId: string }) {
   const { setNodeRef: dropRef, isOver } = useDroppable({ id: "f:" + folder.id });
   const picking = useUi((s) => s.picking);
@@ -122,8 +120,12 @@ function FolderTile({ folder, count, workspaceId }: { folder: Folder; count: num
   const { setNodeRef: dragRef, listeners, transform, isDragging } = useDraggable({ id: "d:" + folder.id, disabled: picking });
   const openFolder = useUi((s) => s.openFolder);
   const menu = useFolderMenu();
+  const press = useLongPress(() => togglePick("folder", folder.id), { touch: false });
   return (
     <div
+      {...press}
+      data-flip={"d" + folder.id}
+      data-grow
       ref={(el) => {
         dropRef(el);
         dragRef(el);
@@ -133,8 +135,8 @@ function FolderTile({ folder, count, workspaceId }: { folder: Folder; count: num
       data-picked={picked ? "1" : undefined}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
       className={
-        "group relative flex touch-manipulation items-center gap-1 rounded-xl border bg-surface transition-colors " +
-        (isOver ? "border-accent bg-accent-soft" : picked ? "border-accent ring-1 ring-accent" : "border-line hover:border-accent") +
+        "nd-card group relative flex touch-manipulation select-none items-center gap-1 rounded-2xl bg-chrome " +
+        (isOver ? "bg-accent-soft ring-2 ring-accent" : picked ? "ring-2 ring-accent" : "") +
         (isDragging ? " z-20 opacity-80 shadow-[var(--shadow)]" : "")
       }
     >
@@ -179,27 +181,19 @@ function FavButton({ page, className }: { page: Page; className: string }) {
   );
 }
 
-function usePagePick(page: Page) {
-  const open = useUi((s) => s.openPage);
-  const picking = useUi((s) => s.picking);
-  const picked = useUi((s) => s.pickPages.includes(page.id));
-  const togglePick = useUi((s) => s.togglePick);
-  return { picking, picked, onOpen: () => (picking ? togglePick("page", page.id) : open(page.id, page.kind)) };
-}
-
-function PageCard({ page, pickable }: { page: Page; pickable?: boolean }) {
-  const pk = usePagePick(page);
-  const picking = pickable && pk.picking;
+function PageCard({ page }: { page: Page }) {
+  const pk = usePagePick(page, { touch: false });
+  const picking = pk.picking;
   const menuFor = usePageMenu();
   return (
-    <article data-page-card={page.id} data-picked={picking && pk.picked ? "1" : undefined} className={"group relative overflow-hidden rounded-xl border bg-surface transition-shadow hover:shadow-[var(--shadow)] " + (picking && pk.picked ? "border-accent ring-1 ring-accent" : "border-line")}>
+    <article data-page-card={page.id} data-flip={"p" + page.id} data-grow data-picked={picking && pk.picked ? "1" : undefined} {...pk.press} className={"nd-card group relative select-none overflow-hidden rounded-2xl bg-chrome " + (picking && pk.picked ? "ring-2 ring-accent" : "")}>
       {picking && (
         <span className="pointer-events-none absolute left-2 top-2 z-10 rounded-md bg-surface/90 p-0.5">
           <PickBox on={pk.picked} />
         </span>
       )}
-      <button type="button" onClick={pickable ? pk.onOpen : () => useUi.getState().openPage(page.id, page.kind)} className="block w-full text-left">
-        <div className="aspect-[5/3] w-full overflow-hidden border-b border-line">
+      <button type="button" onClick={pk.onOpen} className="block w-full text-left">
+        <div className="m-2 mb-0 aspect-[5/3] overflow-hidden rounded-xl">
           <PageThumb kind={thumbKind(page)} src={page.kind === "drawing" || page.kind === "freehand" ? page.thumb : undefined} />
         </div>
         <div className="space-y-1 p-3">
@@ -219,10 +213,10 @@ function PageCard({ page, pickable }: { page: Page; pickable?: boolean }) {
 }
 
 function PageRow({ page }: { page: Page }) {
-  const pk = usePagePick(page);
+  const pk = usePagePick(page, { touch: false });
   const menuFor = usePageMenu();
   return (
-    <div data-page-card={page.id} data-picked={pk.picking && pk.picked ? "1" : undefined} className={"flex items-center gap-1 border-b border-line last:border-0 hover:bg-surface2 " + (pk.picking && pk.picked ? "bg-accent-soft" : "")}>
+    <div data-page-card={page.id} data-flip={"r" + page.id} data-grow data-picked={pk.picking && pk.picked ? "1" : undefined} {...pk.press} className={"flex select-none items-center gap-1 rounded-2xl hover:bg-surface2 " + (pk.picking && pk.picked ? "bg-accent-soft" : "")}>
       <button type="button" onClick={pk.onOpen} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left">
         {pk.picking ? <PickBox on={pk.picked} /> : <KindIcon kind={page.kind} note={page.note} className="shrink-0 text-accent" />}
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{page.title}</span>
@@ -238,6 +232,20 @@ function PageRow({ page }: { page: Page }) {
   );
 }
 
+const DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
+const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+/** Gruß nach Tageszeit; darunter das Datum und, falls eingetragen, der nächste Termin */
+function greeting(name: string): { greet: string; date: string } {
+  const d = new Date();
+  const h = d.getHours();
+  const word = h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Guten Tag" : "Guten Abend";
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  const next = upcoming(loadTermine()).find((t) => daysUntil(t.date) >= 0);
+  const date = `${DAYS[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]}` + (next ? `. Nächster Termin: ${next.title}, ${whenText(daysUntil(next.date))}.` : "");
+  return { greet: first ? `${word}, ${first}` : word, date };
+}
+
 export function Library() {
   const layout = useUi((s) => s.layout);
   const setLayout = useUi((s) => s.setLayout);
@@ -249,16 +257,17 @@ export function Library() {
   const installDismissed = useUi((s) => s.installDismissed);
   const dismissInstall = useUi((s) => s.dismissInstall);
   const pwa = usePwa();
-  const startPrefs = useStartPrefs();
   const { active } = useWorkspaces();
-  const all = (usePages() ?? []).filter((p) => !isOwnArea(p));
+  const every = usePages() ?? [];
+  const all = every.filter((p) => !isOwnArea(p));
+  const profile = useProfile();
   const folders = useFolders() ?? [];
   const [kind, setKind] = usePref<KindFilter>("nodra-lib-kind", "all");
   const [sort, setSort] = usePref<Sort>("nodra-lib-sort", "updated");
   const folderMenu = useFolderMenu();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 350, tolerance: 8 } }),
   );
 
   const known = new Set(folders.map((f) => f.id));
@@ -276,11 +285,8 @@ export function Library() {
     all.filter((p) => byKind(p) && (tl ? pageTags(p).some((t) => t.toLowerCase() === tl) : folderOf(p) === fid)),
     sort,
   );
-  const subFolders = tag ? [] : folders.filter((f) => parentOf(f) === fid);
+  const subFolders = tag ? [] : folders.filter((f) => parentOf(f) === fid && !isArea(f));
   const countIn = (id: string) => all.filter((p) => folderOf(p) === id).length + folders.filter((f) => parentOf(f) === id).length;
-  const recent = [...all].sort((a, b) => b.updated_at - a.updated_at).filter((p) => !p.daily).slice(1, 5);
-  const showRecent = startPrefs.recent && !fid && !tag && recent.length > 0 && (all.length > 5 || recent.some((p) => folderOf(p)));
-
   const showInstall = !installDismissed && !pwa.installed && (pwa.event !== null || pwa.ios);
 
   const phone = usePhoneView();
@@ -299,6 +305,11 @@ export function Library() {
 
   const onDragEnd = (e: DragEndEvent) => {
     const id = String(e.active.id);
+    // am Tablet: halten und ohne Bewegen loslassen wählt aus
+    if (e.activatorEvent.type.startsWith("touch") && Math.hypot(e.delta.x, e.delta.y) < 10) {
+      const ui = useUi.getState();
+      return ui.togglePick(id.startsWith("d:") ? "folder" : "page", id.replace(/^d:/, ""));
+    }
     const over = e.over ? String(e.over.id) : null;
     if (!over) return;
     // Ordner gezogen: auf einen Ordner = hinein, an dessen linken Rand = davor
@@ -317,7 +328,7 @@ export function Library() {
     if (!p) return;
     if (over.startsWith("f:")) {
       const target = over === "f:root" ? null : over.slice(2);
-      if (folderOf(p) !== target) void movePageToFolder(id, target);
+      if (folderOf(p) !== target) void vanish([id], target ? document.querySelector(`[data-folder-tile="${target}"]`) : null).then(() => movePageToFolder(id, target));
       return;
     }
     // eigene Reihenfolge: Seite auf Seite
@@ -335,7 +346,6 @@ export function Library() {
   const pickPages = useUi((s) => s.pickPages);
   const pickFolders = useUi((s) => s.pickFolders);
   const setPicking = useUi((s) => s.setPicking);
-  const nPick = pickPages.length + pickFolders.length;
   const allHere = pages.length + subFolders.length > 0 && pages.every((p) => pickPages.includes(p.id)) && subFolders.every((f) => pickFolders.includes(f.id));
   const pickAll = () =>
     useUi.setState(
@@ -345,15 +355,18 @@ export function Library() {
     );
   const Wrap = sort === "own" && !picking ? Sortable : Draggable;
 
-  const title = tag ? `#${tag}` : (cur?.name ?? "Bibliothek");
+  const gridRef = useRef<HTMLDivElement>(null);
+  useFlip(gridRef);
+  const atStart = !fid && !tag;
+  const hi = greeting(profile.name);
 
   return (
-    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragEnd={onDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={() => buzz()} onDragEnd={onDragEnd}>
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
+      <div ref={gridRef} className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-7">
         {(cur || tag) && (
           <nav aria-label="Ordnerpfad" className="mb-1 flex flex-wrap items-center gap-0.5 text-sm" data-testid="breadcrumb">
-            <Crumb id="f:root" label="Bibliothek" last={false} onClick={() => openFolder(null)} />
+            <Crumb id="f:root" label="Start" last={false} onClick={() => openFolder(null)} />
             {path.map((f, i) => (
               <span key={f.id} className="flex items-center gap-0.5">
                 <ChevronRight size={14} className="text-muted" />
@@ -362,12 +375,28 @@ export function Library() {
             ))}
           </nav>
         )}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            {tag && <Hash size={22} className="shrink-0 text-accent" />}
-            <div className="min-w-0">
-              <h1 className="truncate text-2xl font-semibold tracking-tight">{tag ? tag : title}</h1>
-              <p className="mt-0.5 truncate text-sm text-muted">{tag ? `Alle Seiten mit diesem Tag in ${active?.name ?? ""}` : active?.name}</p>
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+            {tag && <Hash size={24} className="shrink-0 text-accent" />}
+            {cur && isArea(cur) && (
+              <span aria-hidden="true" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl font-display text-xl font-semibold text-white" style={{ background: areaColor(cur) }}>
+                {cur.name.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0" data-testid="page-head">
+              {atStart ? (
+                <>
+                  <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-4xl" data-testid="start-greeting">
+                    {hi.greet}
+                  </h1>
+                  <p className="mt-1 text-sm text-muted">{hi.date}</p>
+                </>
+              ) : (
+                <>
+                  <h1 className="truncate text-3xl font-semibold tracking-tight">{tag ?? cur?.name}</h1>
+                  <p className="mt-0.5 truncate text-sm text-muted">{tag ? `Alle Seiten mit diesem Tag in ${active?.name ?? ""}` : cur && isArea(cur) ? "Bereich" : active?.name}</p>
+                </>
+              )}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -377,18 +406,18 @@ export function Library() {
               </button>
             )}
             {cur && active && (
-              <Menu label="Ordnermenü" className={iconBtn} trigger={<MoreHorizontal size={18} />} items={folderMenu(cur, active.id)} align="right" />
+              <Menu label={isArea(cur) ? "Bereichsmenü" : "Ordnermenü"} className={iconBtn} trigger={<MoreHorizontal size={18} />} items={folderMenu(cur, active.id)} align="right" />
             )}
             <button
               type="button"
               aria-pressed={picking}
               data-testid="pick-toggle"
               onClick={() => setPicking(!picking)}
-              className={chip + " !py-1.5 " + (picking ? "!border-accent !bg-accent-soft !text-accent" : "")}
+              className={"inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors " + (picking ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface2 hover:text-text")}
             >
-              <CheckSquare size={14} /> {picking ? "Fertig" : "Auswählen"}
+              <CheckSquare size={16} /> {picking ? "Fertig" : "Auswählen"}
             </button>
-            <Menu label="Neu" className={primaryBtn} trigger={<><Plus size={16} /> Neu</>} items={newItems} align="right" />
+            <Menu label="Neu" className={primaryBtn + " !rounded-full !px-5 min-h-10"} trigger={<><Plus size={16} /> Neu</>} items={newItems} align="right" />
           </div>
         </div>
 
@@ -411,33 +440,20 @@ export function Library() {
           </div>
         )}
 
-        {!fid && !tag && !picking && <StartPanel pages={all} />}
-
-        {!fid && !tag && !picking && startPrefs.tasks && <TasksCard />}
-
-        {showRecent && !picking && (
-          <section className="mt-8">
-            <h2 className="mb-3 text-sm font-semibold text-muted">Zuletzt geändert</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {recent.map((p) => (
-                <PageCard key={p.id} page={p} />
-              ))}
-            </div>
-          </section>
-        )}
+        {atStart && <StartPanel pages={all} all={every} folders={folders} count={countIn} />}
 
         {subFolders.length > 0 && (
-          <section className={showRecent ? "mt-10" : "mt-8"} data-testid="folder-grid">
-            <h2 className="mb-3 text-sm font-semibold text-muted">Ordner</h2>
+          <section className="mt-8" data-testid="folder-grid">
+            <h2 className="mb-3 text-sm font-semibold text-muted">{atStart && folders.some(isArea) ? "Ordner ohne Bereich" : "Ordner"}</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
               {subFolders.map((f) => active && <FolderTile key={f.id} folder={f} count={countIn(f.id)} workspaceId={active.id} />)}
             </div>
           </section>
         )}
 
-        <section className={showRecent || subFolders.length ? "mt-10" : "mt-8"}>
+        <section className={subFolders.length ? "mt-10" : "mt-8"}>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto text-sm font-semibold text-muted sm:mr-2">{tag ? "Seiten" : fid ? "Seiten in diesem Ordner" : "Seiten"}</h2>
+            <h2 className="mr-auto text-sm font-semibold text-muted sm:mr-2">{tag ? "Seiten" : fid ? "Seiten hier" : "Seiten ohne Ordner"}</h2>
             <div className="no-scrollbar order-last flex w-full gap-1.5 overflow-x-auto sm:order-none sm:w-auto sm:flex-1" role="radiogroup" aria-label="Art">
               {KINDS.map(([k, l]) => (
                 <button
@@ -476,7 +492,7 @@ export function Library() {
           </div>
 
           {pages.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center">
+            <div className="rounded-3xl bg-chrome px-6 py-12 text-center">
               <p className="font-medium">{tag ? "Keine Seiten mit diesem Tag" : all.length === 0 && !fid ? "Noch keine Seiten in diesem Workspace" : fid ? "Dieser Ordner ist leer" : "Keine Seiten auf dieser Ebene"}</p>
               <p className="mt-1 text-sm text-muted">
                 {tag ? "Tags vergibst du unter dem Seitentitel oder mit #wort im Text." : fid ? "Lege hier eine Seite an oder zieh eine Seite auf den Ordner." : "Lege eine Seite an, sie wird lokal gespeichert."}
@@ -493,12 +509,12 @@ export function Library() {
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
                   {pages.map((p) => (
                     <Wrap key={p.id} id={p.id}>
-                      <PageCard page={p} pickable />
+                      <PageCard page={p} />
                     </Wrap>
                   ))}
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-line bg-surface">
+                <div className="rounded-3xl bg-chrome p-2">
                   {pages.map((p) => (
                     <Wrap key={p.id} id={p.id}>
                       <PageRow page={p} />
@@ -510,26 +526,7 @@ export function Library() {
           )}
           {sort === "own" && !picking && pages.length > 1 && <p className="mt-2 text-xs text-muted">Eigene Reihenfolge: Karte gedrückt halten und an die neue Stelle ziehen. Auf einen Ordner ziehen legt sie hinein.</p>}
         </section>
-        {picking && (
-          <div className="sticky bottom-3 z-30 mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow)]" data-testid="pick-bar">
-            <span className="px-2 text-sm font-medium" data-testid="pick-count">
-              {nPick} ausgewählt
-            </span>
-            <button type="button" className={chip + " !py-1.5"} onClick={pickAll}>
-              {allHere ? "Keine hier" : "Alle hier"}
-            </button>
-            <span className="flex-1" />
-            <button type="button" disabled={!nPick} data-testid="pick-move" className={chip + " !py-1.5 disabled:opacity-40"} onClick={() => setDialog("move", `many:${pickPages.join(",")}|${pickFolders.join(",")}`)}>
-              <FolderInput size={14} /> Verschieben
-            </button>
-            <button type="button" disabled={!nPick} data-testid="pick-delete" className={chip + " !py-1.5 !text-danger disabled:opacity-40"} onClick={() => setDialog("folder", `many:${pickPages.join(",")}|${pickFolders.join(",")}`)}>
-              <Trash2 size={14} /> Löschen
-            </button>
-            <button type="button" className={chip + " !py-1.5"} onClick={() => setPicking(false)}>
-              Abbrechen
-            </button>
-          </div>
-        )}
+        {picking && <PickBar allHere={allHere} onPickAll={pickAll} />}
       </div>
     </div>
     </DndContext>

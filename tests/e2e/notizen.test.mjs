@@ -25,8 +25,8 @@ export const tests = {
     assert.match(row, /Zehn Stück, 600 mm/);
     assert.equal(await page.locator("[data-page-row] svg.lucide-sticky-note").count(), 0, "Notizen stehen nicht unter den normalen Seiten in der Seitenleiste");
     await page.getByRole("button", { name: "Startseite" }).first().click();
-    await page.getByText("Bibliothek").first().waitFor();
-    assert.equal(await page.getByText("Zwingen holen").count(), 0, "Notizen stehen nicht in der Bibliothek");
+    await page.getByTestId("start-panel").waitFor();
+    assert.equal(await page.getByText("Zwingen holen").count(), 0, "Notizen stehen nicht auf der Startseite");
     await page.getByTestId("nav-notes").click();
     await page.getByTestId("note-row").first().waitFor();
     // eigenen Titel setzen

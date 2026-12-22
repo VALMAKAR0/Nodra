@@ -102,10 +102,13 @@ export async function shrinkPhoto(file: File, opt: { w: number; maxH?: number; s
 export const setAvatarPhoto = async (f: File) => saveProfile({ avatar: await shrinkPhoto(f, { w: 320, square: true, quality: 0.88 }) });
 export const setBannerPhoto = async (f: File) => saveProfile({ banner: await shrinkPhoto(f, { w: 1200, maxH: 800, quality: 0.82 }), bannerY: 50 });
 
+// einmal gelesen, steht das Profil in jedem weiteren Fenster sofort da (wichtig für den Flug des Profilbilds)
+let cache: Profile | null = null;
+
 export function useProfile(): Profile {
-  const [p, setP] = useState<Profile>(DEFAULT);
+  const [p, setP] = useState<Profile>(() => cache ?? DEFAULT);
   useEffect(() => {
-    const r = () => setP(loadProfile());
+    const r = () => setP((cache = loadProfile()));
     r();
     window.addEventListener("nodra-profile", r);
     return () => window.removeEventListener("nodra-profile", r);

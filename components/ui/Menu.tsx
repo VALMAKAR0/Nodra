@@ -31,7 +31,7 @@ type Props = {
 
 export function Menu({ trigger, items, label, className, align = "left", width = 220, keepFocus }: Props) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; origin: string } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const openFeature = useUi((s) => s.openFeature);
@@ -48,7 +48,7 @@ export function Menu({ trigger, items, label, className, align = "left", width =
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
     let left = align === "right" ? r.right - width : r.left;
     left = Math.min(Math.max(8, left), window.innerWidth - width - 8);
-    setPos({ top, left });
+    setPos({ top, left, origin: `${align === "right" ? "right" : "left"} ${top < r.top ? "bottom" : "top"}` });
   }, [open, align, width]);
 
   useEffect(() => {
@@ -114,8 +114,8 @@ export function Menu({ trigger, items, label, className, align = "left", width =
             if (keepFocus) e.preventDefault();
           }}
           onTouchStart={(e) => e.stopPropagation()}
-          style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width }}
-          className="pop fixed z-[80] rounded-xl border border-line glass-raised p-1.5 shadow-[var(--shadow)]"
+          style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, transformOrigin: pos?.origin }}
+          className="pop fixed z-[80] rounded-2xl glass-raised p-1.5 shadow-[var(--shadow)]"
         >
           {items.map((item, i) =>
             "divider" in item ? (
@@ -127,7 +127,7 @@ export function Menu({ trigger, items, label, className, align = "left", width =
                 role="menuitem"
                 onClick={() => select(item)}
                 className={
-                  "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface2 [@media(pointer:coarse)]:py-3 " +
+                  "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-surface2 [@media(pointer:coarse)]:py-3 " +
                   (item.danger ? "text-danger" : "text-text")
                 }
               >

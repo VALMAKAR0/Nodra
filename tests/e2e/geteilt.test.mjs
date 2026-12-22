@@ -40,7 +40,8 @@ export const tests = {
     await page.reload();
     await page.getByRole("button", { name: "Einstellungen" }).waitFor();
     await page.waitForTimeout(1500);
-    await page.getByRole("button", { name: /^Linke Seite$/ }).first().click();
+    await page.getByTestId("nav-home").click();
+    await page.locator('article[data-page-card="pg-l"] button').first().click();
     await page.locator(".ProseMirror").first().waitFor();
     assert.equal(await page.getByTestId("split-view").count(), 0, "zuerst nur eine Seite");
 

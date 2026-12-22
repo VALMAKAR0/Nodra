@@ -28,7 +28,7 @@ export function Termine() {
   const shown = upcoming(list);
   if (!shown.length && !adding) {
     return (
-      <div className="mt-4">
+      <div>
         <button type="button" data-testid="termin-add" onClick={() => setAdding(true)} className={chip + " !py-1.5"}>
           <Plus size={13} /> Termin eintragen (Prüfung, Abgabe …)
         </button>
@@ -45,7 +45,7 @@ export function Termine() {
   };
   const remove = (id: string) => saveTermine(loadTermine().filter((t) => t.id !== id));
   return (
-    <div className="mt-4" data-testid="termine">
+    <div data-testid="termine">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-muted">Termine</h2>
         {!adding && (
@@ -58,9 +58,9 @@ export function Termine() {
         {shown.map((t) => {
           const d = daysUntil(t.date);
           const Icon = ICON[t.kind];
-          const tone = d < 0 ? "border-line text-muted" : d <= 1 ? "border-danger/60 bg-danger/10 text-danger" : d <= 7 ? "border-accent bg-accent-soft text-accent" : "border-line text-text";
+          const tone = d < 0 ? "bg-chrome text-muted" : d <= 1 ? "bg-danger/10 text-danger" : d <= 7 ? "bg-accent-soft text-accent" : "bg-chrome text-text";
           return (
-            <li key={t.id} data-termin={t.title} data-days={d} className={"group flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm " + tone}>
+            <li key={t.id} data-termin={t.title} data-days={d} className={"group flex min-w-0 items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm shadow-[var(--shadow-soft)] " + tone}>
               <Icon size={16} className="shrink-0" />
               <span className="min-w-0">
                 <span className="block truncate font-medium">{t.title}</span>
@@ -82,7 +82,7 @@ export function Termine() {
       </ul>
       {adding && (
         <form
-          className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface p-3"
+          className="nd-rise mt-3 flex flex-wrap items-end gap-2 rounded-3xl bg-chrome p-4"
           onSubmit={(e) => {
             e.preventDefault();
             save();

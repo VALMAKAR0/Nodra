@@ -50,7 +50,7 @@ export const tests = {
   },
   "Umschalter und Schalter reagieren": async (page, base) => {
     await open(page, base);
-    await openSettings(page, /Erscheinung/);
+    await openSettings(page, /Editor/);
     assert.equal(await page.locator("[data-testid=sheet-default] [data-bg]").count(), 4);
     await page.locator("[data-testid=sheet-default] [data-bg=grid]").click();
     assert.equal(await page.locator("[data-testid=sheet-default] [data-bg=grid]").getAttribute("aria-checked"), "true");

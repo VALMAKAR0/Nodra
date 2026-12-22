@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { AVATAR_COLORS, saveProfile, setAvatarPhoto, setBannerPhoto, useProfile } from "@/lib/profile";
 import { useSync } from "@/lib/sync/engine";
 import { useUi } from "@/store/ui";
+import { flyClone, marked, useFlyIn } from "@/lib/motion";
 
 /** Status des Cloud-Kontos als kleine Pille */
 function State({ phase }: { phase: string }) {
@@ -68,12 +69,14 @@ export function ProfileDialog() {
   const [imgErr, setImgErr] = useState<string | null>(null);
   const avatarIn = useRef<HTMLInputElement>(null);
   const bannerIn = useRef<HTMLInputElement>(null);
+  // das Profilbild fliegt aus der Seitenleiste an seinen Platz und beim Schließen zurück
+  const hero = useFlyIn<HTMLSpanElement>("avatar");
   useEffect(() => {
     let alive = true;
     void (async () => {
       const [pages, folders, files] = await Promise.all([
         db.pages.filter((p) => !p.deleted_at).count(),
-        db.folders.filter((f) => !f.deleted_at).count(),
+        db.folders.filter((f) => !f.deleted_at && !f.area).count(),
         db.attachments.filter((a) => !a.deleted_at).count(),
       ]);
       if (alive) setCounts({ pages, folders, files });
@@ -91,7 +94,7 @@ export function ProfileDialog() {
     void set(f).catch((e) => setImgErr(e instanceof Error ? e.message : "Das Bild ließ sich nicht laden."));
   };
   return (
-    <Dialog title="Profil" size="lg" flush onClose={close}>
+    <Dialog title="Profil" size="lg" flush onClose={close} onLeave={() => { const from = marked("avatar"); if (hero.current && from) void flyClone(hero.current, from, { reverse: true }); }}>
       <div data-testid="profile">
         {/* Banner: Bild aus der Galerie, blendet nach unten in den Hintergrund aus */}
         <div className="relative h-40 overflow-hidden sm:h-52">
@@ -140,7 +143,7 @@ export function ProfileDialog() {
         <div className="relative -mt-16 px-5 sm:-mt-20">
           <div className="flex items-end gap-4">
             <div className="relative shrink-0">
-              <span className="block rounded-full ring-4 ring-[color:var(--surface)]">
+              <span ref={hero} className="block rounded-full ring-4 ring-[color:var(--surface)]">
                 <Avatar name={profile.name} email={s.email} color={profile.color} src={profile.avatar} size={96} />
               </span>
               <button
@@ -198,7 +201,7 @@ export function ProfileDialog() {
           )}
         </div>
 
-        <div className="space-y-6 px-5 pb-6 pt-6">
+        <div className="nd-stagger space-y-6 px-5 pb-6 pt-6">
           <section aria-label="Überblick">
             <div className="grid grid-cols-3 gap-2.5">
               <Stat icon={FileText} n={counts?.pages ?? null} label="Seiten" />

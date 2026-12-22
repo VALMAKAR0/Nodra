@@ -1,14 +1,16 @@
 import { assert, open, openSettings } from "./helpers.mjs";
 
 export const tests = {
-  "App startet ohne Fehler und zeigt die Bibliothek": async (page, base) => {
+  "App startet ohne Fehler und zeigt die Startseite": async (page, base) => {
     await open(page, base);
-    assert.ok(await page.getByText("Bibliothek").first().isVisible());
+    await page.getByTestId("nav-home").click();
+    await page.getByTestId("start-panel").waitFor();
+    assert.equal(await page.getByText("Bibliothek").count(), 0, "der alte Name ist weg");
   },
   "Alle Einstellungs-Bereiche lassen sich öffnen": async (page, base) => {
     await open(page, base);
     await openSettings(page);
-    for (const t of ["Erscheinung", "Editor", "Tasten", "KI", "Daten", "Über"]) {
+    for (const t of ["Erscheinung", "Startseite", "Ordnung", "Editor", "Tasten", "KI", "Daten", "Über"]) {
       await page.getByRole("tab", { name: new RegExp(t) }).click();
       await page.waitForTimeout(250);
       assert.equal(await page.getByRole("tab", { name: new RegExp(t) }).getAttribute("aria-selected"), "true", t);
@@ -24,7 +26,7 @@ export const tests = {
     await open(page, base);
     await page.getByRole("button", { name: "Startseite" }).first().click();
     await page.getByTestId("start-panel").waitFor();
-    assert.match(await page.getByTestId("start-greeting").innerText(), /(Guten Morgen|Guten Tag|Guten Abend|Gute Nacht).*\d+\. /);
+    assert.match(await page.getByTestId("page-head").innerText(), /(Guten Morgen|Guten Tag|Guten Abend|Gute Nacht)[\s\S]*\d+\. /);
     for (const id of ["quick-today", "quick-note", "quick-drawing", "quick-freehand", "quick-mindmap", "quick-report"]) assert.equal(await page.getByTestId(id).count(), 1, id);
     // Weitermachen öffnet die zuletzt bearbeitete Seite
     const title = await page.getByTestId("resume-card").locator("span.truncate").innerText();
@@ -86,16 +88,16 @@ export const tests = {
     await open(page, base);
     await page.getByRole("button", { name: "Startseite" }).first().click();
     await page.getByTestId("quick-today").waitFor();
-    await openSettings(page, /Erscheinung/);
-    await page.getByRole("switch", { name: "Schnellstart-Kacheln" }).click();
+    await openSettings(page, "Startseite");
+    await page.getByRole("switch", { name: "Schnellstart", exact: true }).click();
     await page.getByRole("switch", { name: "Weitermachen" }).click();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
     assert.equal(await page.getByTestId("quick-today").count(), 0, "Kacheln weg");
     assert.equal(await page.getByTestId("resume-card").count(), 0, "Weitermachen weg");
     assert.equal(await page.getByTestId("start-greeting").count(), 1, "Gruß bleibt");
-    await openSettings(page, /Erscheinung/);
-    await page.getByRole("switch", { name: "Schnellstart-Kacheln" }).click();
+    await openSettings(page, "Startseite");
+    await page.getByRole("switch", { name: "Schnellstart", exact: true }).click();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
     assert.equal(await page.getByTestId("quick-today").count(), 1, "Kacheln wieder da");

@@ -262,7 +262,7 @@ export const tests = {
     await page.getByText("Pfadordner").first().click();
     await page.getByRole("button", { name: /Pfadseite/ }).first().click();
     await page.getByTestId("topbar-folder").first().waitFor();
-    assert.match(await page.locator("header nav[aria-label=Pfad]").innerText(), /Bibliothek\s*\/\s*Pfadordner\s*\/\s*Pfadseite/);
+    assert.match(await page.locator("header nav[aria-label=Pfad]").innerText(), /Start\s*\/\s*Pfadordner\s*\/\s*Pfadseite/);
     // Gliederung und Suche stehen in derselben Zeile wie die Reiter (neben der Tab-Gruppe)
     const row = page.getByRole("tablist", { name: "Werkzeug-Modus" }).locator("xpath=..");
     await row.getByRole("button", { name: "Gliederung" }).waitFor();

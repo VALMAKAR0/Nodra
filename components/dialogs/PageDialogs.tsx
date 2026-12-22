@@ -13,6 +13,8 @@ import { db, type Folder } from "@/lib/db";
 import { moveAndLeave } from "@/lib/uiActions";
 import { usePage, useTrashed, useWorkspaces } from "@/lib/hooks";
 import { useUi } from "@/store/ui";
+import { vanish } from "@/lib/motion";
+import { toast } from "@/lib/toast";
 
 const field =
   "h-11 w-full rounded-md border border-line bg-bg px-3 text-sm outline-none placeholder:text-muted focus:border-accent";
@@ -116,9 +118,21 @@ export function MoveDialog() {
   const go = async () => {
     if (!wsId) return;
     if (isMany) {
-      await moveMany(manyP ?? [], manyF ?? [], chosen ?? null);
-      useUi.getState().clearPick();
+      const ids = manyP ?? [];
+      const before = await db.pages.bulkGet(ids);
+      // erst das Fenster schließen, dann sieht man die Karten gehen
       setDialog(null);
+      await vanish([...ids, ...(manyF ?? [])], chosen ? document.querySelector(`[data-folder-tile="${chosen}"]`) : null);
+      await moveMany(ids, manyF ?? [], chosen ?? null);
+      useUi.getState().setPicking(false);
+      const n = ids.length + (manyF?.length ?? 0);
+      // Rückgängig nur, wenn ausschließlich Seiten bewegt wurden
+      toast(n === 1 ? "1 Eintrag verschoben" : `${n} Einträge verschoben`, manyF?.length ? undefined : {
+        label: "Rückgängig",
+        run: () => void db.transaction("rw", db.pages, async () => {
+          for (const p of before) if (p) await db.pages.update(p.id, { folder_id: p.folder_id ?? null, updated_at: Date.now() });
+        }),
+      });
       return;
     }
     if (isFolder) await moveFolder(id, chosen, wsId);
@@ -211,12 +225,18 @@ export function FolderDialog() {
     }
     if (mode === "rename" && folder) await renameFolder(folder.id, value);
     if (mode === "delete" && folder) {
+      setDialog(null);
+      await vanish([folder.id]);
       await deleteFolder(folder.id);
       if (useUi.getState().folderId === folder.id) openFolder(folder.parent_id);
+      return;
     }
     if (mode === "many") {
+      setDialog(null);
+      await vanish([...(manyP ?? []), ...(manyF ?? [])]);
       await trashMany(manyP ?? [], manyF ?? []);
-      useUi.getState().clearPick();
+      useUi.getState().setPicking(false);
+      return;
     }
     setDialog(null);
   };

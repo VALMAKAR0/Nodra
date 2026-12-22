@@ -20,10 +20,10 @@ export function BottomBar() {
   const { active } = useWorkspaces();
   if (!phone || focus || kb.open) return null;
 
-  const item = "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 text-[11px] font-medium transition-colors active:bg-surface2 ";
+  const item = "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-medium transition-colors active:bg-surface2 ";
   const home = view === "library" && !folderId;
   return (
-    <nav aria-label="Navigation" data-testid="bottom-bar" className="box-content flex h-14 shrink-0 items-stretch gap-1 border-t border-line bg-surface px-2 pb-[var(--sab)] pt-1">
+    <nav aria-label="Navigation" data-testid="bottom-bar" className="nd-bottombar mx-2 mb-[calc(0.5rem+var(--sab))] flex h-16 shrink-0 items-stretch gap-1 rounded-[26px] bg-chrome px-2 py-1 shadow-[var(--shadow-soft)]">
       <button type="button" aria-label="Startseite" data-testid="bb-home" className={item + (home ? "text-accent" : "text-muted")} onClick={() => openFolder(null)}>
         <Home size={21} /> Start
       </button>
@@ -42,8 +42,8 @@ export function BottomBar() {
         </span>
         <span className="sr-only">Schnellnotiz</span>
       </button>
-      <button type="button" aria-label="Seiten" data-testid="bb-pages" className={item + "text-muted"} onClick={() => setSidebarOpen(true)}>
-        <PanelLeft size={21} /> Seiten
+      <button type="button" aria-label="Bereiche" data-testid="bb-pages" className={item + "text-muted"} onClick={() => setSidebarOpen(true)}>
+        <PanelLeft size={21} /> Bereiche
       </button>
     </nav>
   );

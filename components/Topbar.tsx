@@ -1,9 +1,8 @@
 "use client";
 
 import { SyncChip } from "@/components/sync/SyncChip";
-import { useEffect, useState } from "react";
-import { ChevronLeft, Maximize2, Menu as MenuIcon, Moon, MoreHorizontal, Search, Share2, Sparkles, Sun, Contrast } from "lucide-react";
-import { loadLook, saveLook, type Lift } from "@/lib/appearance";
+import { ChevronLeft, Maximize2, Menu as MenuIcon, MoreHorizontal, Search, Share2, Sparkles } from "lucide-react";
+import { AppearanceButton } from "@/components/AppearanceButton";
 import { useFolders, usePage } from "@/lib/hooks";
 import type { Folder } from "@/lib/db";
 import { useUi } from "@/store/ui";
@@ -15,17 +14,7 @@ import { iconBtn } from "@/components/ui/styles";
 const viewNames = { library: "Start", notes: "Notizen", search: "Suche", trash: "Papierkorb", archive: "Archiv", tools: "Rechner", graph: "Karte", editor: "" } as const;
 
 export function Topbar() {
-  const { view, pageId, theme, setTheme, setView, setDialog, setPanel, panel, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed } = useUi();
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    const read = () => setDark(document.documentElement.classList.contains("dark"));
-    read();
-    const mo = new MutationObserver(read);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => mo.disconnect();
-  }, []);
-
+  const { view, pageId, setView, setDialog, setPanel, panel, setSidebarOpen, sidebarCollapsed, setSidebarCollapsed } = useUi();
   const livePage = usePage(view === "editor" ? pageId : null);
   const page = livePage?.id === pageId ? livePage : undefined;
   const menuFor = usePageMenu();
@@ -122,41 +111,7 @@ export function Topbar() {
       {view === "editor" && page && (
         <Menu label="Seitenmenü" className={iconBtn} trigger={<MoreHorizontal size={20} />} items={menuFor(page, "editor")} align="right" />
       )}
-      {dark && <LiftButton />}
-      <button
-        type="button"
-        aria-label={dark ? "Helles Design" : "Dunkles Design"}
-        onClick={() => setTheme(dark ? "light" : "dark")}
-        className={iconBtn + " max-sm:hidden"}
-        data-theme-pref={theme}
-      >
-        {dark ? <Sun size={19} /> : <Moon size={19} />}
-      </button>
+      <AppearanceButton />
     </header>
-  );
-}
-
-/** Schnellschalter für draußen: Dunkelmodus im Sonnenlicht-Look und zurück */
-function LiftButton() {
-  const [lift, setLift] = useState<Lift>("normal");
-  useEffect(() => {
-    const r = () => setLift(loadLook().lift);
-    r();
-    window.addEventListener("nodra-look", r);
-    return () => window.removeEventListener("nodra-look", r);
-  }, []);
-  const on = lift !== "normal";
-  return (
-    <button
-      type="button"
-      aria-label="Sonnenlicht-Ansicht"
-      aria-pressed={on}
-      title={on ? "Sonnenlicht-Ansicht aus" : "Sonnenlicht-Ansicht: hellere Flächen und Linien für draußen"}
-      data-testid="lift-toggle"
-      onClick={() => saveLook({ ...loadLook(), lift: on ? "normal" : "sonne" })}
-      className={iconBtn + " max-sm:hidden" + (on ? " !bg-accent-soft !text-accent" : "")}
-    >
-      <Contrast size={19} />
-    </button>
   );
 }

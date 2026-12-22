@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.0.43",
+    "date": "2026-12-22",
+    "notes": [
+      "Neu: Design „Grau“, eine Stufe zwischen Hell und Dunkel",
+      "Ein Knopf oben für die Darstellung: Hell, Grau, Dunkel, Auto und darunter „Erhellen“, alles mit weicher Blende"
+    ]
+  },
+  {
     "version": "1.0.42",
     "date": "2026-12-22",
     "notes": [

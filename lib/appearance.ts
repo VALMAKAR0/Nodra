@@ -7,8 +7,10 @@ export type Glass = "aus" | "dezent" | "mittel" | "stark";
 export type Motion = "aus" | "dezent" | "lebendig";
 /** Hintergrund von Startseite und Bibliothek: ruhig (flach), Leuchten oder Netz aus Knoten. Dokumente bleiben immer ruhig und fast schwarz. */
 export type Backdrop = "ruhig" | "leuchten" | "netz";
-/** Helligkeit der dunklen Oberfläche: normal, heller (hellere Flächen, klarere Linien) oder Sonnenlicht (für draußen) */
-export type Lift = "normal" | "heller" | "sonne";
+/** Helligkeit der dunklen Oberfläche: normal, heller (hellere Flächen, klarere Linien), Sonnenlicht (für draußen) oder Grau (zwischen Hell und Dunkel) */
+export type Lift = "normal" | "heller" | "sonne" | "grau";
+/** Was im Darstellungs-Knopf gewählt wird; „grau“ ist dunkel mit Lift „grau“ */
+export type Mode = "light" | "grau" | "dark" | "system";
 export type Look = { lift: Lift; theme: Theme; accent: Accent; hue: number; radius: Radius; labels: boolean; glass: Glass; motion: Motion; bg: Backdrop; /** Stand der Voreinstellungen */ v?: number };
 
 /** Farbwelten: Name, Seite (dunkel), Fläche (dunkel), Akzent (dunkel), Zweitakzent (dunkel) für die Vorschau */
@@ -51,11 +53,12 @@ export const MOTIONS: [Motion, string][] = [
   ["dezent", "Dezent"],
   ["lebendig", "Lebendig"],
 ];
-export const LIFTS: [Lift, string][] = [
+export const BRIGHTNESS: [Exclude<Lift, "grau">, string][] = [
   ["normal", "Normal"],
   ["heller", "Heller"],
   ["sonne", "Sonnenlicht"],
 ];
+export const LIFTS: [Lift, string][] = [...BRIGHTNESS, ["grau", "Grau"]];
 export const BACKDROPS: [Backdrop, string][] = [
   ["ruhig", "Ruhig"],
   ["leuchten", "Leuchten"],
@@ -120,13 +123,13 @@ export function applyLook(l: Look) {
 }
 
 let fadeTimer: ReturnType<typeof setTimeout> | undefined;
-export function saveLook(l: Look) {
+export function saveLook(l: Look, fade = true) {
   try {
     localStorage.setItem(KEY, JSON.stringify(l));
   } catch {}
   // Farben gleiten ineinander, statt zu springen
   const root = document.documentElement;
-  if (root.dataset.motion !== "aus") {
+  if (fade && root.dataset.motion !== "aus") {
     root.classList.add("nodra-theme-fade");
     clearTimeout(fadeTimer);
     fadeTimer = setTimeout(() => root.classList.remove("nodra-theme-fade"), 520);
@@ -139,10 +142,10 @@ let lastPoint: { x: number; y: number } | null = null;
 if (typeof window !== "undefined")
   window.addEventListener("pointerdown", (e) => (lastPoint = { x: e.clientX, y: e.clientY }), { capture: true, passive: true });
 
-/** Hell/Dunkel wechseln mit einer Kreisblende vom zuletzt getippten Punkt aus */
+/** Hell, Grau, Dunkel und Helligkeit wechseln mit einer Kreisblende vom zuletzt getippten Punkt aus */
 export function animateTheme(apply: () => void) {
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } };
-  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "aus";
   if (!doc.startViewTransition || reduce) {
     document.documentElement.classList.add("nodra-theme-fade");
     apply();
@@ -151,7 +154,11 @@ export function animateTheme(apply: () => void) {
   }
   const p = lastPoint ?? { x: window.innerWidth - 40, y: 28 };
   const r = Math.hypot(Math.max(p.x, window.innerWidth - p.x), Math.max(p.y, window.innerHeight - p.y));
+  // Knöpfe blenden ihre Farben sonst noch nach, während die Kreisblende schon läuft
+  const root = document.documentElement;
+  root.classList.add("nodra-theme-switch");
   const t = doc.startViewTransition(apply);
+  setTimeout(() => root.classList.remove("nodra-theme-switch"), 260);
   void t.ready
     .then(() =>
       document.documentElement.animate(

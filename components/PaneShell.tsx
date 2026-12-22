@@ -52,6 +52,15 @@ export function PaneShell() {
   }, []);
   useEffect(() => setupInsets(), []);
   useEffect(() => applyLook(loadLook()), []);
+  // Darstellung wurde im Hauptfenster geändert: hier mitziehen
+  useEffect(() => {
+    const on = (e: StorageEvent) => {
+      if (e.key === "nodra-look") applyLook(loadLook());
+      if (e.key === "nodra-theme" && (e.newValue === "light" || e.newValue === "dark" || e.newValue === "system")) useUi.getState().setTheme(e.newValue);
+    };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, []);
   useEffect(() => applyTypo(loadTypo()), []);
   useEffect(() => initErrorLog(), []);
   useEffect(() => {

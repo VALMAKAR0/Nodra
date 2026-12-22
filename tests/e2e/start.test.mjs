@@ -40,8 +40,7 @@ export const tests = {
   "Handy: Kopfleiste ist aufgeräumt (kein Ordnerpfad, kein doppeltes Schließen in der Seitenleiste)": async (page, base) => {
     await page.setViewportSize({ width: 390, height: 780 });
     await open(page, base);
-    assert.equal(await page.getByRole("button", { name: "Sonnenlicht-Ansicht" }).isVisible(), false);
-    assert.equal(await page.getByRole("button", { name: "Helles Design" }).isVisible(), false);
+    assert.equal(await page.getByTestId("appearance").isVisible(), false);
     assert.equal(await page.getByTestId("topbar-folder").first().isVisible(), false);
     const header = await page.evaluate(() => { const h = document.querySelector("header"); return h ? h.scrollWidth <= h.clientWidth : false; });
     assert.ok(header, "Kopfleiste läuft nicht über");

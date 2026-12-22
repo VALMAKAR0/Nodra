@@ -1,6 +1,7 @@
 "use client";
 
 import { busy as busyWith } from "@/store/busy";
+import { useAppearance } from "@/lib/useAppearance";
 import { Select as Pick } from "@/components/ui/Select";
 import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
 import { loadSnippets, saveSnippets, type Snippet } from "@/lib/snippets";
@@ -16,7 +17,7 @@ import { toast } from "@/lib/toast";
 import { FONTS, LINES, SIZES, TYPO_DEFAULT, WIDTHS, loadTypo, saveTypo, type Typo } from "@/lib/typography";
 import { db } from "@/lib/db";
 import { CleanupPanel } from "@/components/dialogs/Cleanup";
-import { ACCENTS, BACKDROPS, GLASSES, LIFTS, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Lift, type Look, type Motion, type Radius } from "@/lib/appearance";
+import { ACCENTS, BACKDROPS, GLASSES, BRIGHTNESS, LOOK_DEFAULT, MOTIONS, RADII, THEMES, loadLook, saveLook, type Backdrop, type Glass, type Lift, type Look, type Motion, type Radius, type Mode } from "@/lib/appearance";
 import { TRASH_KEY, requestPersistentStorage, seedDemo, trashDays } from "@/lib/actions";
 import { tagStyle, useAllTags, useFolders, useTagColors, useWorkspaces } from "@/lib/hooks";
 import { colorOf } from "@/lib/tags";
@@ -240,12 +241,12 @@ function KeysTab() {
 }
 
 function Erscheinung() {
-  const theme = useUi((s) => s.theme);
-  const setTheme = useUi((s) => s.setTheme);
-  const opts: { id: Theme; label: string }[] = [
-    { id: "light", label: "Hell" },
-    { id: "dark", label: "Dunkel" },
-    { id: "system", label: "System" },
+  const { mode, setMode } = useAppearance();
+  const opts: [Mode, string][] = [
+    ["light", "Hell"],
+    ["grau", "Grau"],
+    ["dark", "Dunkel"],
+    ["system", "System"],
   ];
   return (
     <>
@@ -253,8 +254,8 @@ function Erscheinung() {
         <AppDemo />
       </div>
       <Head>Design</Head>
-      <Row title="Design" desc="Hell, Dunkel oder wie dein Gerät.">
-        <Seg label="Design" value={theme} options={opts.map((o) => [o.id, o.label] as [Theme, string])} onChange={(v) => setTheme(v)} />
+      <Row title="Design" desc="Hell, Grau (dazwischen), Dunkel oder wie dein Gerät.">
+        <Seg label="Design" value={mode} options={opts} onChange={setMode} />
       </Row>
       <LookRows />
     </>
@@ -342,7 +343,7 @@ function LookRows() {
       <Head>Farben</Head>
       <div className="s-card">
         <p className="text-sm font-medium">Farbwelt</p>
-        <p className="mb-2.5 text-xs text-muted">Graphit und Kohle sind neutral, die anderen geben nur dem Akzent Farbe. Flächen bleiben abgestufte Grautöne, Dokumente immer fast schwarz.</p>
+        <p className="mb-2.5 text-xs text-muted">Graphit und Kohle sind neutral, die anderen geben nur dem Akzent Farbe. Flächen bleiben abgestufte Grautöne, Dokumente im Dunkelmodus immer fast schwarz.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Farbwelt" data-testid="theme">
           {THEMES.map(([k, name, page, surf, ac, ac2]) => (
             <button
@@ -418,14 +419,16 @@ function LookRows() {
       )}
       <Head>Oberfläche</Head>
       <TopGapRow />
+      {l.lift !== "grau" && (
       <Row title="Helligkeit im Dunkelmodus" desc="Heller hebt Flächen und Linien an. Sonnenlicht ist für draußen gedacht: deutlich hellere Flächen, kräftige Linien und weiße Schrift, damit nichts verschwimmt. Im hellen Modus ohne Wirkung. Die Zeichnung bleibt, wie sie ist.">
         <Pick aria-label="Helligkeit im Dunkelmodus" value={l.lift} data-testid="lift" onChange={(e) => put({ lift: e.target.value as Lift })}>
-          {LIFTS.map(([k, t]) => (
+          {BRIGHTNESS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>
           ))}
         </Pick>
       </Row>
-      <Row title="Hintergrund" desc="Gilt für Startseite, Ordner und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben immer fast schwarz.">
+      )}
+      <Row title="Hintergrund" desc="Gilt für Startseite, Ordner und Suche. Ruhig ist flach, Leuchten legt ein sanftes Licht dahinter, Netz ein feines Knotennetz. Dokumente bleiben davon unberührt.">
         <Pick aria-label="Hintergrund" value={l.bg} data-testid="bg" onChange={(e) => put({ bg: e.target.value as Backdrop })}>
           {BACKDROPS.map(([k, t]) => (
             <option key={k} value={k}>{t}</option>

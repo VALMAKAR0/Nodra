@@ -1,9 +1,18 @@
 {
-  "version": "1.0.42",
-  "build": 94,
+  "version": "1.0.43",
+  "build": 95,
   "date": "2026-12-22",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.42/nodra-1.0.42.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.43/nodra-1.0.43.apk",
   "history": [
+    {
+      "version": "1.0.43",
+      "date": "2026-12-22",
+      "notes": [
+        "Neu: Design „Grau“, eine Stufe zwischen Hell und Dunkel",
+        "Ein Knopf oben für die Darstellung: Hell, Grau, Dunkel, Auto und darunter „Erhellen“, alles mit weicher Blende",
+        "Behoben: Ein aus Nodra exportiertes PDF kam selten nur als lose Linien zurück statt mit allen Objekten"
+      ]
+    },
     {
       "version": "1.0.42",
       "date": "2026-12-22",
@@ -143,17 +152,6 @@
         "Profil überarbeitet: größerer Avatar, Überblick mit Symbolen, Konto und Sync als eigene Karte mit Vorteilen vor der Anmeldung und einer klaren Statusanzeige danach",
         "Einleitung persönlicher: Sie begrüßt dich je nach Tageszeit mit Namen und fragt gleich am Anfang, wie sie dich nennen darf",
         "Einleitung mit Vorführungen: kleine animierte Vorschauen zeigen Schreiben (Schrägstrich-Menü, Liste, Side Note), Freihand (Stift, Einkreisen, Marker), Zeichnen (Linien, Maße, Schraffur, Schriftfeld), den Sync zwischen Geräten und die drei Looks. Bei „weniger Bewegung“ stehen sie als fertiges Bild"
-      ]
-    },
-    {
-      "version": "1.0.28",
-      "date": "2026-12-17",
-      "notes": [
-        "Neu: Word-Dateien (.docx) importieren – Überschriften, Listen (auch verschachtelt), Tabellen, Fett/Kursiv/Unterstrichen/Durchgestrichen, Markierung, Farbe, Links und Bilder kommen mit. So kommen Dokumente aus Google Docs rüber: in Docs Datei → Herunterladen → Microsoft Word (.docx), dann in Nodra importieren",
-        "Neu: auch „Webseite (.html, gezippt)“ aus Google Docs lässt sich als ZIP importieren, Bilder inklusive",
-        "Neu: Export als Word-Datei (.docx) – Überschriften, Listen, Tabellen, Formatierung, Links, Bilder, Side Notes; Zeichnungen, Freihand und Mindmaps stecken als Bild drin. Google Docs und Word öffnen die Datei direkt",
-        "Neu: Knopf „Teilen / in Drive“ im Export-Dialog – in der Android-App erscheint das Teilen-Fenster mit Google Drive, im Browser wird die Datei heruntergeladen",
-        "Die Dateiauswahl beim Import kennt jetzt .docx und .zip; im Dialog steht der Weg aus Google Docs als kurzer Hinweis. Die direkte Drive-Anbindung (ohne Umweg über Dateien), Widgets und Benachrichtigungen stehen auf der Roadmap"
       ]
     }
   ]

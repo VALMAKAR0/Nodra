@@ -7,6 +7,7 @@ import { addAttachment, watchAttachmentUrl } from "@/lib/attachments";
 import { useDraw } from "@/components/draw/store";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
+import { busy } from "@/store/busy";
 import { useBack } from "@/lib/back";
 
 function Thumb({ id, onOpen, onRemove, onEdit, viewOnly }: { id: string; onOpen: () => void; onRemove: () => void; onEdit: () => void; viewOnly?: boolean }) {
@@ -102,13 +103,17 @@ export function TaskPanel({ onClose, viewOnly }: { onClose: () => void; viewOnly
   const add = async (files: File[]) => {
     setErr(null);
     const ids: string[] = [];
-    for (const f of files) {
-      try {
-        ids.push((await addAttachment(f, "image")).id);
-      } catch (e) {
-        setErr(e instanceof Error ? e.message : "Bild ließ sich nicht speichern.");
+    if (!files.length) return;
+    await busy(files.length > 1 ? "Bilder werden eingefügt" : "Bild wird eingefügt", async (update) => {
+      for (const [i, f] of files.entries()) {
+        update({ done: i, total: files.length });
+        try {
+          ids.push((await addAttachment(f, "image")).id);
+        } catch (e) {
+          setErr(e instanceof Error ? e.message : "Bild ließ sich nicht speichern.");
+        }
       }
-    }
+    });
     const cur = useDraw.getState().task;
     if (ids.length) setTask({ ...cur, text: cur?.text ?? text, images: [...(cur?.images ?? []), ...ids] });
   };

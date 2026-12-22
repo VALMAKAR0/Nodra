@@ -9,6 +9,8 @@ import { LinkDialog } from "@/components/dialogs/LinkDialog";
 import { FormulaDialog } from "@/components/dialogs/FormulaDialog";
 import { ImageEditor } from "@/components/dialogs/ImageEditor";
 import { DrawingOverlay } from "@/components/draw/DrawingOverlay";
+import { ChoiceHost } from "@/components/editor/ChoiceHost";
+import { BusyHost } from "@/components/BusyHost";
 import { ExportDialog, ShareDialog } from "@/components/dialogs/ExportImportShare";
 import { FolderDialog, MoveDialog, RenameDialog } from "@/components/dialogs/PageDialogs";
 import { TagsDialog } from "@/components/dialogs/TagsDialog";
@@ -79,6 +81,8 @@ export function PaneShell() {
       {dialog === "tags" && <TagsDialog />}
       <DrawingOverlay />
       <FeaturePopoverHost />
+      <ChoiceHost />
+      <BusyHost />
     </div>
   );
 }

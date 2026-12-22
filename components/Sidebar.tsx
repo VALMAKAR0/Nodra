@@ -17,7 +17,7 @@ import { AreaTree } from "@/components/AreaTree";
 import { mark } from "@/lib/motion";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
-import { useProfile } from "@/lib/profile";
+import { bannerStyle, useProfile } from "@/lib/profile";
 import { useSync } from "@/lib/sync/engine";
 
 const navBtn =
@@ -166,6 +166,8 @@ export function Sidebar() {
   );
 }
 
+const ROW_FADE = "linear-gradient(100deg, rgba(0,0,0,.3) 30%, #000 95%)";
+
 /** Profil unten in der Seitenleiste: Avatar, Name und Stand des Kontos. Antippen öffnet das Profil. */
 function ProfileRow() {
   const profile = useProfile();
@@ -177,14 +179,14 @@ function ProfileRow() {
   const sub = !signedIn ? "Anmelden und synchronisieren" : phase === "syncing" ? "Gleicht ab …" : phase === "offline" ? "Offline" : phase === "error" || phase === "locked" || phase === "login" ? "Braucht dich" : "Synchron";
   return (
     <div className="relative mx-2 mb-1 mt-1 overflow-hidden rounded-2xl bg-surface/70 p-1">
-      {profile.banner && (
-        // Banner aus dem Profil schimmert leise durch und blendet nach oben aus
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-30"
-          style={{ backgroundImage: `url(${profile.banner})`, backgroundSize: "cover", backgroundPosition: `50% ${profile.bannerY}%`, maskImage: "linear-gradient(to top, #000 10%, transparent 95%)", WebkitMaskImage: "linear-gradient(to top, #000 10%, transparent 95%)" }}
-        />
-      )}
+      {/* dasselbe Banner wie im Profil (Bild oder Farbverlauf), zur Schrift hin etwas zurückgenommen */}
+      <span
+        aria-hidden="true"
+        data-testid="sidebar-banner"
+        data-custom={profile.banner ? "1" : "0"}
+        className={"pointer-events-none absolute inset-0 " + (profile.banner ? "opacity-60" : "")}
+        style={{ ...bannerStyle(profile), maskImage: ROW_FADE, WebkitMaskImage: ROW_FADE }}
+      />
       <button
         type="button"
         data-testid="profile-open"
@@ -197,7 +199,7 @@ function ProfileRow() {
         <Avatar name={profile.name} email={email} color={profile.color} src={profile.avatar} size={34} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{name}</span>
-          <span className={"block truncate text-xs " + (phase === "error" || phase === "locked" || phase === "login" || phase === "offline" ? "text-danger" : "text-muted")}>{sub}</span>
+          <span className={"block truncate text-xs " + (phase === "error" || phase === "locked" || phase === "login" || phase === "offline" ? "text-danger" : profile.banner ? "text-text/85" : "text-muted")}>{sub}</span>
         </span>
       </button>
     </div>

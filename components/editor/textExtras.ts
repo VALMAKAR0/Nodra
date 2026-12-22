@@ -191,6 +191,36 @@ export const StyledOrderedList = OrderedList.extend({
   },
 });
 
+// ——— Ausrichtung von Absätzen und Überschriften ———
+
+export type TextAlign = "left" | "center" | "right";
+
+export const BlockAlign = Extension.create({
+  name: "blockAlign",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph", "heading"],
+        attributes: {
+          align: {
+            default: null,
+            parseHTML: (el: HTMLElement) => {
+              const v = el.getAttribute("data-align");
+              return v === "center" || v === "right" ? v : null;
+            },
+            renderHTML: (a: Record<string, unknown>) => (a.align ? { "data-align": a.align, style: `text-align: ${String(a.align)}` } : {}),
+          },
+        },
+      },
+    ];
+  },
+});
+
+export function alignText(ed: Editor, a: TextAlign | null) {
+  const align = a === "left" ? null : a;
+  ed.chain().focus().updateAttributes("paragraph", { align }).updateAttributes("heading", { align }).run();
+}
+
 // ——— Trennlinie: Stärke und Breite ———
 
 export const SizedRule = HorizontalRule.extend({

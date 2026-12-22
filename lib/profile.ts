@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { normalizeHex } from "@/lib/color";
 
 // Eigenes Profil auf diesem Gerät: Anzeigename und Farbe des Avatars. Die E-Mail-Adresse kommt vom Cloud-Konto (Sync), falls angemeldet.
@@ -105,6 +105,14 @@ export const setBannerPhoto = async (f: File) => saveProfile({ banner: await shr
 
 // einmal gelesen, steht das Profil in jedem weiteren Fenster sofort da (wichtig für den Flug des Profilbilds)
 let cache: Profile | null = null;
+
+/** Banner als Hintergrund: eigenes Bild oder ein Verlauf in der Profilfarbe (Profilfenster und Seitenleiste) */
+export function bannerStyle(p: Profile): CSSProperties {
+  const tint = (n: number) => `color-mix(in srgb, ${p.color} ${n}%, transparent)`;
+  return p.banner
+    ? { backgroundImage: `url(${p.banner})`, backgroundSize: "cover", backgroundPosition: `50% ${p.bannerY}%` }
+    : { background: `radial-gradient(70% 90% at 15% 0%, ${tint(55)}, transparent 70%), radial-gradient(60% 80% at 90% 10%, ${tint(28)}, transparent 70%), linear-gradient(180deg, ${tint(26)}, transparent)` };
+}
 
 export function useProfile(): Profile {
   const [p, setP] = useState<Profile>(() => cache ?? DEFAULT);

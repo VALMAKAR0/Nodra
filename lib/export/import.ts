@@ -146,7 +146,7 @@ async function normalize(body: HTMLElement, warn: string[]) {
       const att = await addAttachment(file, "image");
       const el = doc.createElement("img");
       el.setAttribute("data-att", att.id);
-      el.setAttribute("data-width", "100");
+      el.setAttribute("data-width", img.getAttribute("data-width") || "100");
       el.setAttribute("alt", img.getAttribute("alt") ?? "");
       const host = img.closest("figure") ?? img;
       // Bild aus einem Absatz heben, damit es ein eigener Block wird
@@ -196,6 +196,7 @@ function takeHead(body: HTMLElement, fallback: string) {
     first.remove();
     for (const l of [2, 3, 4, 5, 6]) body.querySelectorAll("h" + l).forEach((h) => {
       const n = body.ownerDocument.createElement("h" + (l - 1));
+      for (const a of h.attributes) n.setAttribute(a.name, a.value);
       n.innerHTML = h.innerHTML;
       h.replaceWith(n);
     });
@@ -250,12 +251,12 @@ async function importPdfDrawing(file: File, workspaceId: string, folderId: strin
 }
 
 /** PDF zum Beschriften: jede Seite wird ein Bild in einer neuen Textseite; ein Bild lässt sich dann wie ein Foto ausfüllen */
-export async function importPdfPages(file: File, workspaceId: string, folderId: string | null): Promise<ImportResult> {
+export async function importPdfPages(file: File, workspaceId: string, folderId: string | null, onPage?: (i: number, n: number) => void): Promise<ImportResult> {
   if (file.size > 20 * 1024 * 1024) throw new Error(`„${file.name}“ ist zu groß (höchstens 20 MB).`);
   const { renderPdfPages, MAX_PDF_PAGES } = await import("@/lib/pdfPages");
   let r: Awaited<ReturnType<typeof renderPdfPages>>;
   try {
-    r = await renderPdfPages(new Uint8Array(await file.arrayBuffer()));
+    r = await renderPdfPages(new Uint8Array(await file.arrayBuffer()), { onProgress: onPage });
   } catch (e) {
     throw new Error(`„${file.name}“ ließ sich nicht öffnen${e instanceof Error && e.message ? ` (${e.message.slice(0, 80)})` : ""}.`);
   }

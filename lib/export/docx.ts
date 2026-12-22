@@ -1,4 +1,5 @@
 import { zipSync, strToU8 } from "fflate";
+import { choiceColors, parseOptions } from "@/components/editor/choiceNode";
 import { composite, parseAnn } from "@/lib/annot";
 import { attachmentImage, drawingSvgs, freehandSvg, mindmapSvg, rasterUrl, svgUrl } from "./assets";
 import type { Ctx } from "./html";
@@ -38,6 +39,18 @@ function runProps(m: Marks | undefined, extra = ""): string {
 
 const run = (text: string, m?: Marks, extra = "") => (text ? `<w:r>${runProps(m, extra)}<w:t xml:space="preserve">${x(text)}</w:t></w:r>` : "");
 
+/** Auswahlliste als echtes Word-Dropdown, so bleibt sie auch in Google Docs eine */
+function choiceRun(n: TNode, extra: string): string {
+  const value = String(n.attrs.value ?? "");
+  const options = parseOptions(n.attrs.options);
+  const col = choiceColors(options, value);
+  const hex = (s: string) => s.slice(1).toUpperCase();
+  const look = col ? `<w:color w:val="${hex(col.ink)}"/><w:shd w:val="clear" w:color="auto" w:fill="${hex(col.bg)}"/>` : "";
+  const items = options.map((o) => `<w:listItem w:displayText="${x(o.t)}" w:value="${x(o.t)}"/>`).join("");
+  const rpr = extra + look;
+  return `<w:sdt><w:sdtPr><w:alias w:val="${x(String(n.attrs.name ?? ""))}"/><w:dropDownList w:lastValue="${x(value)}">${items}</w:dropDownList></w:sdtPr><w:sdtContent><w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ""}<w:t xml:space="preserve">${x(value || " ")}</w:t></w:r></w:sdtContent></w:sdt>`;
+}
+
 function inline(ns: TNode[], c: Ctx, st: St, extra = ""): string {
   let out = "";
   for (const n of ns) {
@@ -50,6 +63,7 @@ function inline(ns: TNode[], c: Ctx, st: St, extra = ""): string {
         out += `<w:hyperlink r:id="${rid}">${run(n.text ?? "", { ...n.marks, underline: true, textStyle: { color: "#2563eb" } }, extra)}</w:hyperlink>`;
       } else out += r;
     } else if (n.type === "hardBreak") out += "<w:r><w:br/></w:r>";
+    else if (n.type === "choice") out += choiceRun(n, extra);
     else if (n.type === "inlineMath") out += run(String(n.attrs.latex ?? ""), { italic: true }, extra);
     else if (n.type === "pageLink") out += run(c.titleOf(String(n.attrs.id)) || String(n.attrs.title ?? ""), { bold: true }, extra);
     else out += inline(n.content, c, st, extra);
@@ -57,6 +71,7 @@ function inline(ns: TNode[], c: Ctx, st: St, extra = ""): string {
   return out;
 }
 
+const jc = (n: TNode) => (n.attrs.align === "center" || n.attrs.align === "right" ? `<w:jc w:val="${n.attrs.align}"/>` : "");
 const para = (runs: string, ppr = "") => `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${runs}</w:p>`;
 
 async function imageRun(url: string, w: number, h: number, alt: string, st: St): Promise<string> {
@@ -116,10 +131,10 @@ async function block(n: TNode, c: Ctx, st: St, _ilvl: number, _k: string, _n: nu
   switch (n.type) {
     case "paragraph": {
       const ind = Number(n.attrs.indent) > 0 ? `<w:ind w:left="${Math.min(8, Number(n.attrs.indent)) * 360}"/>` : "";
-      return para(inline(n.content, c, st), ind);
+      return para(inline(n.content, c, st), ind + jc(n));
     }
     case "heading":
-      return para(inline(n.content, c, st), `<w:pStyle w:val="Heading${Math.min(3, Number(n.attrs.level) || 1)}"/>`);
+      return para(inline(n.content, c, st), `<w:pStyle w:val="Heading${Math.min(3, Number(n.attrs.level) || 1)}"/>` + jc(n));
     case "bulletList":
       return listItems(n, c, st, 0, false, false);
     case "orderedList":

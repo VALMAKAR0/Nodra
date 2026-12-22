@@ -47,7 +47,7 @@ export async function pageTree(page: Page): Promise<TNode[]> {
   return t;
 }
 
-export const textOf = (n: TNode): string => (n.type === "text" ? (n.text ?? "") : n.type === "pageLink" ? String(n.attrs.title ?? "") : n.type === "hardBreak" ? "\n" : n.content.map(textOf).join(""));
+export const textOf = (n: TNode): string => (n.type === "text" ? (n.text ?? "") : n.type === "pageLink" ? String(n.attrs.title ?? "") : n.type === "hardBreak" ? "\n" : n.type === "choice" ? String(n.attrs.value ?? "") : n.content.map(textOf).join(""));
 
 /** Überschriften für das Inhaltsverzeichnis */
 export const headings = (t: TNode[]) => t.filter((n) => n.type === "heading").map((n) => ({ level: Number(n.attrs.level) || 1, text: textOf(n) }));

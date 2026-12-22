@@ -1,5 +1,6 @@
 "use client";
 
+import { busy as busyWith } from "@/store/busy";
 import { Select as Pick } from "@/components/ui/Select";
 import { SHEET_BGS, setSheetDefault, sheetDefault, type SheetStyle } from "@/lib/sheetStyle";
 import { loadSnippets, saveSnippets, type Snippet } from "@/lib/snippets";
@@ -909,7 +910,7 @@ function BackupRows() {
     useUi.getState().setView("library");
     await new Promise((r) => setTimeout(r, 400));
     try {
-      await restoreBackup(incoming, mode);
+      await busyWith("Sicherung wird eingespielt …", () => restoreBackup(incoming, mode));
       location.reload();
     } catch (e) {
       setBusy(false);

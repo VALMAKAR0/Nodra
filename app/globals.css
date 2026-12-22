@@ -297,6 +297,18 @@ button, [role="button"], [role="menuitem"] { transition-property: color, backgro
 .nodra-prose [data-bg="blau"] { background: color-mix(in srgb, #93c5fd 45%, var(--page)) !important; }
 .nodra-prose [data-bg="rot"] { background: color-mix(in srgb, #fca5a5 45%, var(--page)) !important; }
 .nodra-prose [data-bg="grau"] { background: color-mix(in srgb, #9ca3af 30%, var(--page)) !important; }
+/* Auswahlliste im Text */
+.nodra-choice { display: inline-flex; align-items: center; gap: 0.3em; max-width: 100%; padding: 0.05em 0.55em; border-radius: 999px; background: var(--surface-2); color: var(--text); font-style: normal; font-size: 0.9em; line-height: 1.55; cursor: pointer; user-select: none; vertical-align: baseline; white-space: nowrap; }
+.nodra-choice > span { overflow: hidden; text-overflow: ellipsis; }
+.nodra-choice:not(.is-static)::after { content: ""; flex: none; width: 0.32em; height: 0.32em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-0.08em) rotate(45deg); opacity: 0.7; }
+.nodra-choice.is-empty { color: var(--muted); }
+.nodra-choice.is-static { cursor: inherit; }
+.ProseMirror-selectednode.nodra-choice, .ProseMirror-selectednode > .nodra-choice { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .nodra-choice:not(.is-static) { padding-top: 0.15em; padding-bottom: 0.15em; } }
+/* Arbeitsanzeige: nur verschieben, damit sie auch bei belegtem Hauptprozess weiterläuft */
+@keyframes nodra-busy-run { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+.nodra-busy-run { animation: nodra-busy-run 1.15s cubic-bezier(.45,.05,.55,.95) -0.45s infinite; }
+.nodra-prose :is(td, th)[data-bg^="#"] { background: color-mix(in srgb, var(--cell) 45%, var(--page)) !important; }
 .nodra-prose td.is-formula::before, .nodra-prose th.is-formula::before { content: attr(data-result); position: absolute; left: 0.75rem; right: 0.75rem; top: 0.5rem; font-variant-numeric: tabular-nums; font-weight: 500; pointer-events: none; text-align: inherit; }
 .nodra-prose td.is-formula > p, .nodra-prose th.is-formula > p { visibility: hidden; }
 .nodra-prose td.is-err::before { color: var(--danger, #dc2626); }

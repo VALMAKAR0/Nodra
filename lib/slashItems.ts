@@ -1,6 +1,6 @@
 import {
   Heading1, Heading2, Heading3, Info, ImageIcon as Image, ListChecks, List, ListCollapse, ListOrdered, Minus, Network, Paperclip, PenLine,
-  ALargeSmall, Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, FileSymlink, CalendarDays, Clock, ClipboardList, TextCursorInput, type LucideIcon,
+  ALargeSmall, Pilcrow, Quote, Ruler, Sigma, SquareCode, Table, FileSymlink, CalendarDays, Clock, ClipboardList, TextCursorInput, ChevronDownSquare, type LucideIcon,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { applyType, type TypeId } from "@/lib/blocks";
@@ -14,6 +14,7 @@ import { useUi } from "@/store/ui";
 import { isPhoneNow } from "@/lib/phoneView";
 import { TABLE_TEMPLATES, insertTemplate } from "@/components/editor/tableExtras";
 import { insertSideNote } from "@/components/editor/textExtras";
+import { insertChoice } from "@/components/editor/choiceNode";
 import { dailyContent, loadSnippets, materialTable, snippetContent } from "@/lib/snippets";
 
 export type SlashItem = {
@@ -68,6 +69,7 @@ export const slashItems: SlashItem[] = [
     id: "pagelink", title: "Link zu Seite", hint: "Andere Seite verlinken", keywords: "link verlinken seite verweis wiki", icon: FileSymlink, group: "Einfügen",
     run: (e) => e.chain().focus().insertContent("[[").run(),
   },
+  { id: "choice", title: "Auswahlliste", hint: "Dropdown im Text, z. B. Status", keywords: "auswahl auswahlliste dropdown status chip wahl", icon: ChevronDownSquare, group: "Einfügen", run: (e) => insertChoice(e) },
   { id: "image", title: "Bild", hint: "Aus Galerie oder Kamera", keywords: "bild foto image kamera galerie", icon: Image, group: "Einfügen", run: (e) => pickFiles(e, "image") },
   { id: "file", title: "Datei", hint: "Datei anhängen", keywords: "datei anhang pdf file", icon: Paperclip, group: "Einfügen", run: (e) => pickFiles(e, "file") },
   {

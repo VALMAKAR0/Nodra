@@ -1,3 +1,4 @@
+import { choiceColors, parseOptions } from "@/components/editor/choiceNode";
 import { composite, parseAnn } from "@/lib/annot";
 import { attachmentImage, drawingSvgs, escHtml as e, freehandSvg, mathMl, mindmapSvg } from "./assets";
 import type { TNode } from "./tree";
@@ -44,11 +45,17 @@ async function node(n: TNode, c: Ctx): Promise<string> {
   switch (n.type) {
     case "text":
       return marks(n);
-    case "paragraph":
-      return `<p${Number(n.attrs.indent) ? ` style="margin-left:${Number(n.attrs.indent) * 2}em"` : ""}>${await k()}</p>\n`;
+    case "paragraph": {
+      const st = [Number(n.attrs.indent) ? `margin-left:${Number(n.attrs.indent) * 2}em` : "", n.attrs.align ? `text-align:${String(n.attrs.align)}` : ""].filter(Boolean).join(";");
+      return `<p${st ? ` style="${st}"` : ""}>${await k()}</p>\n`;
+    }
+    case "choice": {
+      const col = choiceColors(parseOptions(n.attrs.options), String(n.attrs.value ?? ""));
+      return `<span data-choice data-value="${e(String(n.attrs.value ?? ""))}" data-name="${e(String(n.attrs.name ?? ""))}" data-options="${e(JSON.stringify(parseOptions(n.attrs.options)))}" style="background:${col?.bg ?? "#ececf2"};color:${col?.ink ?? "#17171c"};border-radius:999px;padding:0 .5em">${e(String(n.attrs.value ?? ""))}</span>`;
+    }
     case "heading": {
       const l = Math.min(6, Math.max(1, Number(n.attrs.level) || 1)) + 1;
-      return `<h${l}>${await k()}</h${l}>\n`;
+      return `<h${l}${n.attrs.align ? ` style="text-align:${String(n.attrs.align)}"` : ""}>${await k()}</h${l}>\n`;
     }
     case "bulletList":
       return `<ul>\n${await k()}</ul>\n`;
@@ -83,7 +90,7 @@ async function node(n: TNode, c: Ctx): Promise<string> {
       const t = n.type === "tableHeader" ? "th" : "td";
       const cs = Number(n.attrs.colspan) > 1 ? ` colspan="${n.attrs.colspan}"` : "";
       const rs = Number(n.attrs.rowspan) > 1 ? ` rowspan="${n.attrs.rowspan}"` : "";
-      const st = [n.attrs.align ? `text-align:${n.attrs.align}` : "", n.attrs.bg ? `background:${BG[String(n.attrs.bg)] ?? ""}` : ""].filter(Boolean).join(";");
+      const st = [n.attrs.align ? `text-align:${n.attrs.align}` : "", n.attrs.bg ? `background:${BG[String(n.attrs.bg)] ?? String(n.attrs.bg)}` : ""].filter(Boolean).join(";");
       return `<${t}${cs}${rs}${st ? ` style="${st}"` : ""}>${await k()}</${t}>`;
     }
     case "image": {

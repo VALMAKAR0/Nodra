@@ -1,5 +1,6 @@
 "use client";
 
+import { busy as busyWith } from "@/store/busy";
 import { useRef, useState } from "react";
 import { Download, FileText, Link2, Loader2, Send, Upload, Users } from "lucide-react";
 import { useUi } from "@/store/ui";
@@ -149,13 +150,17 @@ export function ImportDialog() {
     setBusy(true);
     const ok: ImportResult[] = [];
     const bad: string[] = [];
-    for (const f of files) {
-      try {
-        ok.push(await (asPages ? importPdfPages(f, active.id, folderId) : importFile(f, active.id, folderId)));
-      } catch (e) {
-        bad.push(e instanceof Error ? e.message : `„${f.name}“ ließ sich nicht lesen.`);
+    await busyWith("Wird importiert …", async (update) => {
+      for (const [i, f] of files.entries()) {
+        update({ label: `„${f.name}“ wird importiert`, done: i, total: files.length });
+        const onPage = (p: number, n: number) => update({ label: `„${f.name}“: Seite ${p} von ${n}`, done: p - 1, total: n });
+        try {
+          ok.push(await (asPages ? importPdfPages(f, active.id, folderId, onPage) : importFile(f, active.id, folderId)));
+        } catch (e) {
+          bad.push(e instanceof Error ? e.message : `„${f.name}“ ließ sich nicht lesen.`);
+        }
       }
-    }
+    });
     setBusy(false);
     setDone((d) => [...d, ...ok]);
     setErrs([...bad, ...ok.flatMap((r) => r.warnings)]);

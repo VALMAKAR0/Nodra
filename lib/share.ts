@@ -7,6 +7,7 @@ import { createPage } from "@/lib/actions";
 import { addAttachment } from "@/lib/attachments";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
+import { busy } from "@/store/busy";
 
 // „Teilen an Nodra“: Text, Links und Bilder aus anderen Apps werden zu einer neuen Seite,
 // Dokumente (Word, PDF, ZIP, Markdown, HTML, Text) werden wie beim Importieren zu eigenen Seiten.
@@ -67,22 +68,28 @@ const DOC_NAME = /\.(docx|pdf|zip|md|markdown|html?|txt)$/i;
 const DOC_MIME = /^(application\/(pdf|zip|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)|text\/(markdown|html|plain))$/;
 
 /** Fremde PDFs als Bilder zum Lesen und Ausfüllen, PDFs aus Nodra wieder als Zeichnung */
-async function importDocument(file: File, workspaceId: string) {
+async function importDocument(file: File, workspaceId: string, onPage?: (i: number, n: number) => void) {
   const { importFile, importPdfPages } = await import("@/lib/export/import");
   const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
-  if (pdf && !new TextDecoder("latin1").decode(await file.arrayBuffer()).includes("/NodraBook")) return importPdfPages(file, workspaceId, null);
+  if (pdf && !new TextDecoder("latin1").decode(await file.arrayBuffer()).includes("/NodraBook")) return importPdfPages(file, workspaceId, null, onPage);
   return importFile(file, workspaceId, null);
 }
 
 /** Geteilten Inhalt anlegen und öffnen */
 export async function importShared(workspaceId: string, d: Shared, files: File[]) {
+  if (!files.length) return takeShared(workspaceId, d, files, () => {});
+  return busy("Wird übernommen …", (update) => takeShared(workspaceId, d, files, update));
+}
+
+async function takeShared(workspaceId: string, d: Shared, files: File[], update: (p: { label?: string; done?: number; total?: number }) => void) {
   const notice = (e: unknown) => useEditorStore.getState().showNotice(e instanceof Error ? e.message : "Eine geteilte Datei ließ sich nicht lesen.");
   const docs = files.filter((f) => DOC_NAME.test(f.name) || DOC_MIME.test(f.type));
   const rest = files.filter((f) => !docs.includes(f));
   let last: { id: string; kind: "text" | "drawing" } | null = null;
-  for (const f of docs) {
+  for (const [i, f] of docs.entries()) {
+    update({ label: `„${f.name}“ wird importiert`, done: i, total: docs.length });
     try {
-      const r = await importDocument(f, workspaceId);
+      const r = await importDocument(f, workspaceId, (p, n) => update({ label: `„${f.name}“: Seite ${p} von ${n}`, done: p - 1, total: n }));
       last = { id: r.id, kind: r.kind ?? "text" };
       for (const w of r.warnings) useEditorStore.getState().showNotice(w);
     } catch (e) {

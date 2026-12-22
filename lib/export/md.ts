@@ -27,6 +27,7 @@ function inline(ns: TNode[], c: Ctx): string {
       s = lead + core + (core ? trail : "");
       out += s;
     } else if (n.type === "hardBreak") out += "  \n";
+    else if (n.type === "choice") out += String(n.attrs.value ?? "");
     else if (n.type === "inlineMath") out += `$${String(n.attrs.latex ?? "")}$`;
     else if (n.type === "pageLink") out += `[[${c.titleOf(String(n.attrs.id)) || String(n.attrs.title ?? "")}]]`;
     else out += inline(n.content, c);
@@ -189,5 +190,6 @@ function textWith(n: TNode, c: Ctx): string {
   if (n.type === "hardBreak") return "\n";
   if (n.type === "pageLink") return c.titleOf(String(n.attrs.id)) || String(n.attrs.title ?? "");
   if (n.type === "inlineMath") return String(n.attrs.latex ?? "");
+  if (n.type === "choice") return String(n.attrs.value ?? "");
   return n.content.map((x) => textWith(x, c)).join("");
 }

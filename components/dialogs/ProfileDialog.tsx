@@ -1,5 +1,6 @@
 "use client";
 
+import { busy } from "@/store/busy";
 import { useEffect, useRef, useState } from "react";
 import { Archive, Camera, Cloud, CloudOff, FileText, Folder, HelpCircle, ImagePlus, Laptop, Loader2, LockKeyhole, MessageSquare, MoveVertical, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -8,7 +9,7 @@ import { SyncCard } from "@/components/sync/SyncCard";
 import { ghostBtn } from "@/components/ui/styles";
 import { db } from "@/lib/db";
 import { ColorPanel, MoreColors } from "@/components/ui/ColorPicker";
-import { AVATAR_COLORS, saveProfile, setAvatarPhoto, setBannerPhoto, useProfile } from "@/lib/profile";
+import { AVATAR_COLORS, bannerStyle, saveProfile, setAvatarPhoto, setBannerPhoto, useProfile } from "@/lib/profile";
 import { useSync } from "@/lib/sync/engine";
 import { useUi } from "@/store/ui";
 import { flyClone, marked, useFlyIn } from "@/lib/motion";
@@ -93,7 +94,7 @@ export function ProfileDialog() {
     if (input) input.value = "";
     if (!f) return;
     setImgErr(null);
-    void set(f).catch((e) => setImgErr(e instanceof Error ? e.message : "Das Bild ließ sich nicht laden."));
+    void busy("Bild wird übernommen …", () => set(f)).catch((e) => setImgErr(e instanceof Error ? e.message : "Das Bild ließ sich nicht laden."));
   };
   return (
     <Dialog title="Profil" size="lg" flush onClose={close} onLeave={() => { const from = marked("avatar"); if (hero.current && from) void flyClone(hero.current, from, { reverse: true }); }}>
@@ -107,11 +108,7 @@ export function ProfileDialog() {
             style={{
               maskImage: FADE,
               WebkitMaskImage: FADE,
-              ...(profile.banner
-                ? { backgroundImage: `url(${profile.banner})`, backgroundSize: "cover", backgroundPosition: `50% ${profile.bannerY}%` }
-                : {
-                    background: `radial-gradient(70% 90% at 15% 0%, color-mix(in srgb, ${profile.color} 55%, transparent), transparent 70%), radial-gradient(60% 80% at 90% 10%, color-mix(in srgb, ${profile.color} 28%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in srgb, ${profile.color} 26%, transparent), transparent)`,
-                  }),
+              ...bannerStyle(profile),
             }}
           />
           <div className="absolute right-3 top-3 flex flex-wrap justify-end gap-2">

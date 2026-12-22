@@ -17,6 +17,8 @@ import { TrashView, ArchiveView } from "@/components/views/TrashArchive";
 import { SidePanel } from "@/components/panels/SidePanel";
 import { CommandPalette } from "@/components/dialogs/CommandPalette";
 import { SettingsDialog } from "@/components/dialogs/SettingsDialog";
+import { ChoiceHost } from "@/components/editor/ChoiceHost";
+import { BusyHost } from "@/components/BusyHost";
 import { ExportDialog, ImportDialog, ShareDialog } from "@/components/dialogs/ExportImportShare";
 import { FeaturePopoverHost } from "@/components/ui/FeaturePopoverHost";
 import { LinkDialog } from "@/components/dialogs/LinkDialog";
@@ -339,6 +341,8 @@ export function Shell() {
       {dialog === "tags" && <TagsDialog />}
       {dialog === "emptyTrash" && <EmptyTrashDialog />}
       <FeaturePopoverHost />
+      <ChoiceHost />
+      <BusyHost />
       <ToastHost />
       {intro && <Intro onClose={() => setIntro(false)} />}
     </div>

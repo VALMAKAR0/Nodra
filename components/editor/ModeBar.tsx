@@ -30,7 +30,7 @@ import { FREE_COLORS, FREE_SIZES, type FreeBg, type FreeTool } from "@/lib/free/
 import { newPageAndOpen } from "@/lib/uiActions";
 import { useWorkspaces } from "@/lib/hooks";
 import { Tour, tourDone, type TourStep } from "@/components/ui/Tour";
-import { indentSel, isolateLine, setHeadingLine } from "@/components/editor/textExtras";
+import { alignText, indentSel, isolateLine, setHeadingLine } from "@/components/editor/textExtras";
 import { IndentDecrease, IndentIncrease, ListTree, TableOfContents, TextSearch } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "@/lib/db";
@@ -159,6 +159,7 @@ function Schreiben() {
             image: e.isActive("image"),
             drawing: e.isActive("drawing"),
             imgW: Number(e.getAttributes("image").width ?? 100),
+            align: (e.getAttributes("heading").align ?? e.getAttributes("paragraph").align ?? null) as "center" | "right" | null,
             imgAlign: String(e.getAttributes("image").align ?? "center"),
             imgWrap: !!e.getAttributes("image").wrap,
             imgAnn: !!e.getAttributes("image").ann,
@@ -306,6 +307,7 @@ function Schreiben() {
         <Menu label="Art der Nummerierung" keepFocus width={170} items={olItems} className={menuCls(st?.ordered && st.olKind !== "1")} trigger={<ChevronDown size={14} />} />
         <Btn icon={IndentIncrease} label="Einrücken (Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? (isolateLine(editor, 2), run()?.sinkListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run()) : (isolateLine(editor), indentSel(editor, 1)))} />
         <Btn icon={IndentDecrease} label="Ausrücken (Umschalt+Tab)" disabled={off} onClick={() => editor && (editor.isActive("listItem") || editor.isActive("taskItem") ? (isolateLine(editor, 2), run()?.liftListItem(editor.isActive("taskItem") ? "taskItem" : "listItem").run()) : (isolateLine(editor), indentSel(editor, -1)))} />
+        <Menu label="Text ausrichten" keepFocus width={190} items={alignItems(st?.align ?? null, (a) => editor && alignText(editor, a))} className={menuCls(!!st?.align)} trigger={st?.align === "center" ? <AlignCenter size={17} /> : st?.align === "right" ? <AlignRight size={17} /> : <AlignLeft size={17} />} />
         <Btn icon={ListChecks} label="Checkliste" disabled={off} active={st?.task} onClick={() => run()?.toggleTaskList().run()} />
       </Group>
       <Group label="Einfügen">

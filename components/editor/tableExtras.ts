@@ -6,6 +6,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { colName, compareCells, evalGrid, fmtResult, isFormula, shown, stats, type CellValue } from "@/lib/tableCalc";
 import { useEditorStore } from "@/store/editor";
+import { normalizeHex } from "@/lib/color";
 
 // Tabellen: Aussehen (Streifen, Ausrichtung, Zellfarben), Rechnen (Formeln), Sortieren, Filtern, Vorlagen
 
@@ -20,9 +21,17 @@ const cellAttrs = () => ({
     renderHTML: (a: Record<string, unknown>) => (a.align ? { "data-align": String(a.align) } : {}),
   },
   bg: {
+    // einer der festen Töne oder eine eigene Farbe (#rrggbb, z. B. aus einem importierten Dokument)
     default: null as Bg | null,
-    parseHTML: (el: HTMLElement) => (el.getAttribute("data-bg") as Bg | null) ?? null,
-    renderHTML: (a: Record<string, unknown>) => (a.bg ? { "data-bg": String(a.bg) } : {}),
+    parseHTML: (el: HTMLElement) => {
+      const v = el.getAttribute("data-bg");
+      return ((v?.startsWith("#") ? normalizeHex(v) : v) as Bg | null) ?? null;
+    },
+    renderHTML: (a: Record<string, unknown>) => {
+      if (!a.bg) return {};
+      const v = String(a.bg);
+      return v.startsWith("#") ? { "data-bg": v, style: `--cell:${v}` } : { "data-bg": v };
+    },
   },
 });
 
@@ -52,6 +61,28 @@ const lineCss = (k: LineKind, d: LineDef) => {
   return `${l.w}px ${l.st} ${l.c ?? (k === "s" ? STRONG : "var(--line)")}`;
 };
 
+/** Linien aus importiertem HTML; nur Bekanntes übernehmen, die Werte landen im CSS */
+export function parseLines(v: string | null): Lines | null {
+  if (!v) return null;
+  try {
+    const src = JSON.parse(v) as Record<string, LineDef>;
+    const out: Lines = {};
+    for (const k of ["o", "h", "v", "s"] as LineKind[]) {
+      const d = src[k];
+      if (!d) continue;
+      out[k] = {
+        on: d.on !== false,
+        ...(d.w ? { w: Math.max(1, Math.min(4, Number(d.w) || 1)) } : {}),
+        ...(d.st === "dashed" || d.st === "dotted" || d.st === "solid" ? { st: d.st } : {}),
+        ...(d.c ? { c: normalizeHex(d.c) } : {}),
+      };
+    }
+    return Object.keys(out).length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 export const StyledTable = Table.extend({
   addAttributes() {
     return {
@@ -63,7 +94,11 @@ export const StyledTable = Table.extend({
       },
       headAlign: { default: null as Align | null, parseHTML: () => null, renderHTML: () => ({}) },
       bodyAlign: { default: null as Align | null, parseHTML: () => null, renderHTML: () => ({}) },
-      lines: { default: null as Lines | null, parseHTML: () => null, renderHTML: () => ({}) },
+      lines: {
+        default: null as Lines | null,
+        parseHTML: (el: HTMLElement) => parseLines(el.getAttribute("data-lines")),
+        renderHTML: (a: Record<string, unknown>) => (a.lines ? { "data-lines": JSON.stringify(a.lines) } : {}),
+      },
     };
   },
   // Neue Zeilen übernehmen die Ausrichtung der Zellen daneben (sonst fängt jede Zeile wieder linksbündig an)

@@ -1,3 +1,4 @@
+import { choiceColors, parseOptions } from "@/components/editor/choiceNode";
 import { composite, parseAnn } from "@/lib/annot";
 import { attachmentImage, drawingSvgs, formulaPng, freehandSvg, mindmapSvg, rasterUrl, svgUrl } from "./assets";
 import type { Ctx } from "./html";
@@ -36,6 +37,10 @@ async function runs(ns: TNode[], c: Ctx): Promise<C[]> {
       out.push(r);
     } else if (n.type === "hardBreak") out.push({ text: "\n" });
     else if (n.type === "pageLink") out.push({ text: c.titleOf(String(n.attrs.id)) || String(n.attrs.title ?? ""), color: ACCENT, bold: true });
+    else if (n.type === "choice") {
+      const col = choiceColors(parseOptions(n.attrs.options), String(n.attrs.value ?? ""));
+      out.push({ text: pdfSafe(String(n.attrs.value ?? "")), ...(col ? { background: col.bg, color: col.ink } : {}) });
+    }
     // pdfmake kann keine Bilder im Fließtext: Formel im Text als lesbare Schreibweise
     else if (n.type === "inlineMath") out.push({ text: latexPlain(String(n.attrs.latex ?? "")), italics: true });
     else out.push(...(await runs(n.content, c)));
@@ -69,10 +74,10 @@ async function listItems(n: TNode, c: Ctx, width: number): Promise<C[]> {
 async function block(n: TNode, c: Ctx, width: number): Promise<C | C[] | null> {
   switch (n.type) {
     case "paragraph":
-      return { text: await runs(n.content, c), margin: [0, 0, 0, 6] };
+      return { text: await runs(n.content, c), margin: [0, 0, 0, 6], ...(n.attrs.align ? { alignment: String(n.attrs.align) } : {}) };
     case "heading": {
       const l = Number(n.attrs.level) || 1;
-      return { text: await runs(n.content, c), fontSize: [0, 18, 15, 13][l] ?? 12, bold: true, margin: [0, l === 1 ? 12 : 8, 0, 6], tocItem: true, tocMargin: [(l - 1) * 14, 0, 0, 0], headlineLevel: l };
+      return { text: await runs(n.content, c), fontSize: [0, 18, 15, 13][l] ?? 12, bold: true, margin: [0, l === 1 ? 12 : 8, 0, 6], tocItem: true, tocMargin: [(l - 1) * 14, 0, 0, 0], headlineLevel: l, ...(n.attrs.align ? { alignment: String(n.attrs.align) } : {}) };
     }
     case "bulletList":
       return { ul: await listItems(n, c, width), margin: [0, 0, 0, 6] };
@@ -119,7 +124,7 @@ async function block(n: TNode, c: Ctx, width: number): Promise<C | C[] | null> {
         const row: C[] = [];
         for (const cell of r.content) {
           const cs = Number(cell.attrs.colspan) || 1;
-          const fill = cell.attrs.bg ? PDF_BG[String(cell.attrs.bg)] : undefined;
+          const fill = cell.attrs.bg ? (PDF_BG[String(cell.attrs.bg)] ?? String(cell.attrs.bg)) : undefined;
           row.push({ stack: await blocks(cell.content, c, width / Math.max(1, r.content.length)), ...(cell.type === "tableHeader" ? { bold: true, fillColor: "#f0f0f5" } : {}), ...(fill ? { fillColor: fill } : {}), ...(cell.attrs.align ? { alignment: String(cell.attrs.align) } : {}), ...(cs > 1 ? { colSpan: cs } : {}) });
           for (let i = 1; i < cs; i++) row.push({});
         }

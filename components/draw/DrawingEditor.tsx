@@ -1,5 +1,6 @@
 "use client";
 
+import { busy } from "@/store/busy";
 import { Select } from "@/components/ui/Select";
 import { MovablePanel, PartTools, Placement } from "@/components/draw/Placement";
 import { attachments, pointName } from "@/lib/draw/part";
@@ -2729,8 +2730,10 @@ function SheetTabs({ viewOnly }: { viewOnly?: boolean }) {
   const takePdf = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const { importPdf } = await import("@/lib/draw/pdfImport");
-      const r = importPdf(new Uint8Array(await f.arrayBuffer()), f.name);
+      const r = await busy("PDF wird eingelesen …", async () => {
+        const { importPdf } = await import("@/lib/draw/pdfImport");
+        return importPdf(new Uint8Array(await f.arrayBuffer()), f.name);
+      });
       st().addSheets(r.book.sheets);
       st().flash(r.mode === "nodra" ? `${r.book.sheets.length} ${r.book.sheets.length === 1 ? "Blatt" : "Blätter"} aus dem PDF eingefügt.` : "PDF als Linien eingefügt, weiterzeichnen geht wie gewohnt.", 3500, true);
     } catch (e) {

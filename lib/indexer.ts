@@ -15,6 +15,10 @@ function walk(node: Y.XmlFragment | Y.XmlElement, out: { text: string[]; links: 
         out.text.push(String(c.getAttribute("title") ?? ""));
         continue;
       }
+      if (c.nodeName === "choice") {
+        out.text.push(String(c.getAttribute("value") ?? ""));
+        continue;
+      }
       walk(c, out);
       if (BLOCKS.has(c.nodeName)) out.text.push("\n");
     }

@@ -80,6 +80,8 @@ jobs:
           git remote add origin "https://x-access-token:$GH_TOKEN@github.com/$REPO.git"
           if git fetch -q --depth 1 origin releases; then git checkout -q -B releases FETCH_HEAD; fi
           cp ../latest.json latest.json
-          git add latest.json
+          # In diesem Zweig liegt keine App: Vercel soll ihn nicht bauen, sonst schlägt jedes Release dort fehl
+          echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git add latest.json vercel.json
           git commit -qm "Nodra $VERSION"
           git push -q origin releases

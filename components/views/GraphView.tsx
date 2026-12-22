@@ -55,10 +55,15 @@ export function GraphView() {
   }, []);
 
   const fit = (g: Graph = graph, s = size) => {
-    const [x0, y0, x1, y1] = boundsOf(g);
-    const bw = Math.max(80, x1 - x0);
-    const bh = Math.max(80, y1 - y0);
-    const k = Math.min(2.2, Math.min((s.w - 60) / bw, (s.h - 60) / bh));
+    let [x0, y0, x1, y1] = boundsOf(g);
+    const zoom = () => Math.min(2.2, Math.min((s.w - 40) / Math.max(80, x1 - x0), (s.h - 60) / Math.max(80, y1 - y0)));
+    let k = zoom();
+    // die Namen unter den Punkten sollen mit ins Bild: ihre Breite hängt vom Zoom ab, also ein paar Mal nachrechnen
+    for (let i = 0; i < 4 && g.nodes.length; i++) {
+      const half = (n: Graph["nodes"][number]) => Math.max(n.r, (Math.min(24, n.title.length) * 3.4) / Math.sqrt(k));
+      [x0, y0, x1, y1] = [Math.min(...g.nodes.map((n) => n.x - half(n))), Math.min(...g.nodes.map((n) => n.y - n.r)), Math.max(...g.nodes.map((n) => n.x + half(n))), Math.max(...g.nodes.map((n) => n.y + n.r + 16 / Math.sqrt(k)))];
+      k = zoom();
+    }
     setCam({ k, x: s.w / 2 - ((x0 + x1) / 2) * k, y: s.h / 2 - ((y0 + y1) / 2) * k });
   };
   useEffect(() => {
@@ -214,6 +219,8 @@ export function GraphView() {
                   onPointerLeave={() => setHover(null)}
                   onKeyDown={(e) => e.key === "Enter" && n.page && openPage(n.page, pagesRaw?.find((p) => p.id === n.page)?.kind ?? "text")}
                 >
+                  {/* unsichtbare, fingergroße Trefferfläche: die Punkte selbst sind winzig */}
+                  <circle r={Math.max(n.r, 22 / cam.k)} fill="transparent" />
                   <circle r={n.r + (hover === i ? 2 : 0)} fill={COLOR[n.kind]} stroke="var(--bg)" strokeWidth={2 / Math.sqrt(cam.k)} />
                   {showLabel && (
                     <text y={n.r + 12 / Math.sqrt(cam.k)} textAnchor="middle" fontSize={12 / Math.sqrt(cam.k)} fill="currentColor" className="pointer-events-none select-none text-text" style={{ paintOrder: "stroke", stroke: "var(--bg)", strokeWidth: 3 / Math.sqrt(cam.k) }}>

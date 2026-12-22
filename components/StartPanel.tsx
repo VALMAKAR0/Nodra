@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { BookOpenCheck, Calculator, CalendarDays, Folder as FolderIcon, FolderPlus, Plus, MoreHorizontal, Network, PenLine, Ruler, Star, StickyNote, Waypoints } from "lucide-react";
+import { BookOpenCheck, Calculator, CalendarDays, Folder as FolderIcon, FolderInput, FolderPlus, Plus, MoreHorizontal, Network, PenLine, Ruler, Star, StickyNote, Waypoints } from "lucide-react";
+import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import type { Folder, Page } from "@/lib/db";
+import { useLongPress } from "@/lib/longpress";
 import { openDay } from "@/lib/daily";
 import { formatWhen } from "@/lib/format";
 import { newNoteAndOpen, newPageAndOpen } from "@/lib/uiActions";
@@ -93,6 +95,42 @@ function FavRow({ page }: { page: Page }) {
   );
 }
 
+/** Ordner im Bereich: antippen öffnet, ziehen verschiebt ihn in einen anderen Bereich, halten wählt aus */
+function AreaChip({ folder, count }: { folder: Folder; count: number }) {
+  const openFolder = useUi((s) => s.openFolder);
+  const picking = useUi((s) => s.picking);
+  const picked = useUi((s) => s.pickFolders.includes(folder.id));
+  const togglePick = useUi((s) => s.togglePick);
+  const { setNodeRef: dropRef, isOver } = useDroppable({ id: "f:" + folder.id });
+  const { setNodeRef: dragRef, listeners, transform, isDragging } = useDraggable({ id: "d:" + folder.id, disabled: picking });
+  const press = useLongPress(() => togglePick("folder", folder.id), { touch: false });
+  return (
+    <button
+      ref={(el) => {
+        dropRef(el);
+        dragRef(el);
+      }}
+      type="button"
+      {...press}
+      {...listeners}
+      data-grow
+      data-area-folder={folder.id}
+      data-picked={picked ? "1" : undefined}
+      onClick={() => (picking ? togglePick("folder", folder.id) : openFolder(folder.id))}
+      style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
+      className={
+        "relative inline-flex min-h-10 max-w-full touch-manipulation select-none items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm shadow-[var(--shadow-soft)] transition-colors hover:bg-surface2 " +
+        (picked || isOver ? "bg-accent-soft ring-2 ring-accent " : "") +
+        (isDragging ? "z-30 shadow-[var(--shadow)]" : "")
+      }
+    >
+      {picking ? <PickBox on={picked} /> : <FolderIcon size={14} className="shrink-0 text-muted" />}
+      <span className="truncate">{folder.name}</span>
+      <span className="text-xs text-muted">{count || ""}</span>
+    </button>
+  );
+}
+
 function AreaCard({ area, folders, count, workspaceId }: { area: Folder; folders: Folder[]; count: (id: string) => number; workspaceId: string }) {
   const openFolder = useUi((s) => s.openFolder);
   const setDialog = useUi((s) => s.setDialog);
@@ -100,9 +138,15 @@ function AreaCard({ area, folders, count, workspaceId }: { area: Folder; folders
   const color = areaColor(area);
   const sub = folders.filter((f) => f.parent_id === area.id).sort(folderCmp);
   const pages = count(area.id) - sub.length;
+  const { setNodeRef, isOver } = useDroppable({ id: "f:" + area.id });
+  const drag = useDndContext().active;
+  // der gezogene Ordner darf nicht hinter der Nachbarkarte verschwinden
+  const hosting = sub.some((f) => drag?.id === "d:" + f.id);
   return (
-    <div data-area-card={area.id} data-flip={"a" + area.id} className="nd-card relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-3xl bg-chrome p-4">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full opacity-25 blur-2xl" style={{ background: color }} />
+    <div ref={setNodeRef} data-area-card={area.id} data-flip={"a" + area.id} className={"nd-card relative flex min-w-0 flex-col gap-3 rounded-3xl bg-chrome p-4 " + (isOver ? "ring-2 ring-accent " : "") + (hosting ? "z-20" : "")}>
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+        <span className="absolute -right-8 -top-10 h-28 w-28 rounded-full opacity-25 blur-2xl" style={{ background: color }} />
+      </span>
       <div className="relative flex items-center gap-3">
         <button type="button" data-grow onClick={() => openFolder(area.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <span aria-hidden="true" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-semibold text-white" style={{ background: color }}>
@@ -120,22 +164,16 @@ function AreaCard({ area, folders, count, workspaceId }: { area: Folder; folders
       </div>
       <div className="relative flex flex-wrap gap-1.5">
         {sub.slice(0, 8).map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            data-grow
-            data-area-folder={f.id}
-            onClick={() => openFolder(f.id)}
-            className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm shadow-[var(--shadow-soft)] transition-colors hover:bg-surface2"
-          >
-            <FolderIcon size={14} className="shrink-0 text-muted" />
-            <span className="truncate">{f.name}</span>
-            <span className="text-xs text-muted">{count(f.id) || ""}</span>
-          </button>
+          <AreaChip key={f.id} folder={f} count={count(f.id)} />
         ))}
         {sub.length > 8 && (
           <button type="button" onClick={() => openFolder(area.id)} className="min-h-9 rounded-full px-3 text-sm text-muted hover:bg-surface2">
             +{sub.length - 8} weitere
+          </button>
+        )}
+        {sub.length === 0 && (
+          <button type="button" data-testid="area-fill" onClick={() => setDialog("area", "add:" + area.id)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-3.5 text-sm font-medium text-accent-contrast">
+            <FolderInput size={14} /> Ordner hineinholen
           </button>
         )}
         <button type="button" onClick={() => setDialog("folder", "new:" + area.id)} aria-label={`Ordner in ${area.name} anlegen`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted transition-colors hover:bg-surface2 hover:text-text">

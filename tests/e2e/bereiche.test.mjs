@@ -111,6 +111,109 @@ export const tests = {
     assert.equal(await page.locator("body > [aria-hidden=true][style*='position: fixed']").count(), 0, "kein Abbild bleibt stehen");
     assert.equal(await page.locator("aside [data-testid=avatar]").isVisible(), true);
   },
+  "Vorhandene Ordner kommen beim Anlegen, per Knopf und durch Ziehen in Bereiche": async (page, base) => {
+    await page.setViewportSize({ width: 1280, height: 1300 });
+    await open(page, base);
+    await seed(page);
+    // beim Anlegen ankreuzen
+    await page.getByTestId("area-add").click();
+    await page.getByRole("textbox", { name: /Name/ }).fill("Werkstatt");
+    await page.getByRole("checkbox", { name: "Kunden" }).click();
+    await page.getByTestId("area-save").click();
+    await page.getByRole("heading", { name: "Werkstatt" }).waitFor();
+    const werk = (await page.locator('aside [data-area="Werkstatt"] [data-area-row]').getAttribute("data-area-row"));
+    assert.equal((await get(page, "folders", "fo-ws")).parent_id, werk);
+    // zweiter Bereich: leer, dann über „Ordner hineinholen“
+    await page.getByTestId("area-new").click();
+    await page.getByRole("textbox", { name: /Name/ }).fill("Schule");
+    await page.getByTestId("area-save").click();
+    await page.getByRole("heading", { name: "Schule" }).waitFor();
+    const schule = (await page.locator('aside [data-area="Schule"] [data-area-row]').getAttribute("data-area-row"));
+    await page.locator("main").getByTestId("area-fill").last().click();
+    await page.getByRole("checkbox", { name: "Kunden" }).click();
+    await page.getByTestId("area-add-ok").click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.waitForTimeout(500);
+    assert.equal((await get(page, "folders", "fo-ws")).parent_id, schule);
+    // auf der Startseite: Ordner von einer Bereichskarte auf die andere ziehen
+    await page.getByTestId("nav-home").click();
+    await page.waitForTimeout(700);
+    const from = await page.locator('[data-area-folder="fo-ws"]').boundingBox();
+    const to = await page.locator(`[data-area-card="${werk}"]`).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + 30, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    assert.equal((await get(page, "folders", "fo-ws")).parent_id, werk, "Ziehen auf die Karte");
+  },
+  "Zurück-Geste und Esc beenden die Auswahl": async (page, base) => {
+    await open(page, base);
+    await seed(page);
+    const count = page.getByTestId("pick-count");
+    await longPress(page, page.locator('article[data-page-card="pg-0"]'));
+    await count.waitFor();
+    assert.equal(await page.evaluate(() => window.__nodraBack()), true);
+    await count.waitFor({ state: "detached" });
+    await page.getByTestId("pick-toggle").click();
+    await count.waitFor();
+    await page.keyboard.press("Escape");
+    await count.waitFor({ state: "detached" });
+  },
+  "Notizen: langes Halten wählt aus; eine Seite verschieben lässt sich rückgängig machen": async (page, base) => {
+    await open(page, base);
+    await seed(page);
+    const menu = page.locator('article[data-page-card="pg-0"]').getByRole("button", { name: "Seitenmenü" });
+    await page.locator('article[data-page-card="pg-0"]').hover();
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Verschieben" }).click();
+    await page.getByRole("radio", { name: "Kunden" }).click();
+    await page.getByTestId("move-confirm").click();
+    await page.getByTestId("toast-action").waitFor();
+    assert.equal((await get(page, "pages", "pg-0")).folder_id, "fo-ws");
+    await page.getByTestId("toast-action").click();
+    await page.locator('article[data-page-card="pg-0"]').waitFor();
+    assert.equal((await get(page, "pages", "pg-0")).folder_id, null);
+    await page.locator('article[data-page-card="pg-1"]').hover();
+    await page.locator('article[data-page-card="pg-1"]').getByRole("button", { name: "Seitenmenü" }).click();
+    await page.getByRole("menuitem", { name: "Als Notiz markieren" }).click();
+    await page.locator("aside").getByRole("button", { name: "Notizen", exact: true }).click();
+    const row = page.locator('[data-testid=note-row][data-page-card="pg-1"]');
+    await longPress(page, row);
+    assert.match(await page.getByTestId("pick-count").innerText(), /^1/);
+    assert.equal(await page.getByTestId("notes-view").count(), 1, "nicht geöffnet");
+  },
+  "Neuer Ordner: das Namensfeld hat den Fokus, sofort Enter verliert nichts": async (page, base) => {
+    await open(page, base);
+    await seed(page);
+    for (let i = 0; i < 6; i++) {
+      await page.getByTestId("nav-home").click();
+      await page.getByRole("button", { name: "Neuer Ordner", exact: true }).click();
+      await page.getByRole("textbox", { name: "Name des Ordners" }).fill("Schnell " + i);
+      await page.keyboard.press("Enter");
+      await page.getByRole("heading", { name: "Schnell " + i }).waitFor();
+    }
+    await page.getByRole("button", { name: "Neuer Ordner", exact: true }).click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Name des Ordners");
+  },
+  "Das Profilbild fliegt genau auf seinen Platz": async (page, base) => {
+    await open(page, base);
+    await page.getByTestId("profile-open").click();
+    await page.waitForTimeout(100);
+    // wohin das Abbild unterwegs ist
+    const aim = await page.evaluate(() => {
+      const c = document.querySelector("body > [aria-hidden=true][style*='position: fixed']");
+      return c && { x: parseFloat(c.style.left), y: parseFloat(c.style.top), w: parseFloat(c.style.width) };
+    });
+    assert.ok(aim, "Abbild fliegt");
+    await page.waitForTimeout(900);
+    const real = await page.getByTestId("profile").getByTestId("avatar").first().evaluate((e) => {
+      const r = e.parentElement.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width };
+    });
+    for (const k of ["x", "y", "w"]) assert.ok(Math.abs(aim[k] - real[k]) < 1.5, `${k}: ${aim[k]} statt ${real[k]}`);
+  },
   "Einstellungen am Handy: erst die Liste, dann der Bereich, Tags unter Ordnung": async (page, base) => {
     await page.setViewportSize({ width: 390, height: 780 });
     await open(page, base);

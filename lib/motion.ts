@@ -50,13 +50,29 @@ export function mark(key: string, el: Element | null) {
 }
 export const marked = (key: string) => marks.get(key) ?? null;
 
+/** Wo ein Element steht, wenn alle Bewegungen um es herum fertig sind (z. B. während das Fenster noch wächst) */
+function settledRect(el: Element): Rect {
+  const running: [Animation, number][] = [];
+  for (let n: Element | null = el; n; n = n.parentElement)
+    for (const a of n.getAnimations()) {
+      const end = a.effect?.getComputedTiming().endTime;
+      if (typeof end !== "number" || !Number.isFinite(end)) continue;
+      running.push([a, Number(a.currentTime ?? 0)]);
+      a.currentTime = end;
+    }
+  const r = rectOf(el);
+  for (const [a, t] of running) a.currentTime = t;
+  return r;
+}
+
 /**
  * Ein Abbild von `el` fliegt zwischen `from` und dem Platz von `el`. Das Abbild liegt über allem, so verzerrt
  * es nichts, wenn das Fenster darunter selbst gerade wächst. `reverse` fliegt von `el` zurück nach `from`.
  */
 export function flyClone(el: HTMLElement, from: Rect, opts: { reverse?: boolean } = {}): Promise<void> {
   if (calm()) return Promise.resolve();
-  const to = rectOf(el);
+  // hin: an den endgültigen Platz; zurück: von dort, wo es gerade zu sehen ist
+  const to = opts.reverse ? rectOf(el) : settledRect(el);
   if (!to.w || !from.w) return Promise.resolve();
   const clone = el.cloneNode(true) as HTMLElement;
   clone.removeAttribute("data-testid");

@@ -131,6 +131,20 @@ export function Shell() {
     setDialog(null);
     return true;
   });
+  const picking = useUi((s) => s.picking);
+  useBack(picking, () => {
+    useUi.getState().setPicking(false);
+    return true;
+  });
+  useEffect(() => {
+    if (!picking) return;
+    const esc = (e: KeyboardEvent) => {
+      // Fenster und Menüs schließen zuerst sich selbst
+      if (e.key === "Escape" && !useUi.getState().dialog && !document.querySelector("[role=menu]")) useUi.getState().setPicking(false);
+    };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [picking]);
   useBack(focus, () => {
     useUi.getState().setFocus(false);
     return true;
@@ -182,8 +196,6 @@ export function Shell() {
 
   useEffect(() => setupInsets(), []);
   useEffect(() => watchTaps(), []);
-  // Auswahl gilt nur für die Ansicht, in der sie begonnen wurde
-  useEffect(() => useUi.getState().clearPick(), [view]);
   useEffect(() => applyLook(loadLook()), []);
   useEffect(() => applyTypo(loadTypo()), []);
   useEffect(() => initErrorLog(), []);
@@ -202,6 +214,8 @@ export function Shell() {
   const activeId = (active as { id?: string } | null | undefined)?.id;
   const openedPage = useUi((s) => s.pageId);
   const openedFolder = useUi((s) => s.folderId);
+  // Auswahl gilt nur für die Ansicht und den Ordner, in denen sie begonnen wurde
+  useEffect(() => useUi.getState().clearPick(), [view, openedFolder]);
   useLayoutEffect(() => {
     const el = mainRef.current;
     if (!el) return;

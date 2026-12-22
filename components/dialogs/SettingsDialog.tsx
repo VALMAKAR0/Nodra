@@ -11,6 +11,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, Database, Download, Eye,
 import { features, versionLabel, versionOrder, type FeatureKey } from "@/lib/plannedFeatures";
 import { roadmap } from "@/lib/roadmap";
 import { useUi, type SettingsTab, type Theme } from "@/store/ui";
+import { toast } from "@/lib/toast";
 import { FONTS, LINES, SIZES, TYPO_DEFAULT, WIDTHS, loadTypo, saveTypo, type Typo } from "@/lib/typography";
 import { db } from "@/lib/db";
 import { CleanupPanel } from "@/components/dialogs/Cleanup";
@@ -230,7 +231,7 @@ function KeysTab() {
           );
         })}
       </div>
-      <button type="button" className="mt-3 rounded-md border border-line px-3 py-1.5 text-sm text-text hover:bg-surface2" onClick={() => { setMap({}); saveKeys({}); }}>
+      <button type="button" className="mt-3 rounded-md border border-line px-3 py-1.5 text-sm text-text hover:bg-surface2" onClick={() => { setMap({}); saveKeys({}); toast("Alle Tasten sind wieder wie am Anfang"); }}>
         Alle zurücksetzen
       </button>
     </>
@@ -757,7 +758,12 @@ function DatenTab() {
     void navigator.storage?.estimate?.().then((e) => setUsage({ used: e.usage ?? 0, quota: e.quota ?? 0 }));
   }, []);
 
-  const ask = async () => setPersisted(await requestPersistentStorage());
+  const ask = async () => {
+    const ok = await requestPersistentStorage();
+    setPersisted(ok);
+    // Der Browser entscheidet still: ohne Meldung sieht es aus, als wäre der Knopf kaputt
+    toast(ok ? "Dauerhafter Speicher ist aktiv" : "Der Browser hat abgelehnt. Als App installiert klappt es meistens.");
+  };
 
   return (
     <>

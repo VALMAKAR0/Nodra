@@ -12,7 +12,7 @@ export const areaColor = (f: Folder) => f.color || AREA_COLORS[0];
 
 export async function createArea(workspaceId: string, name: string, color: string) {
   const f = await createFolder(workspaceId, null, name.trim() || "Neuer Bereich");
-  await db.folders.update(f.id, { area: true, color });
+  await db.folders.update(f.id, { area: true, color, updated_at: Date.now() });
   return { ...f, area: true, color } as Folder;
 }
 
@@ -27,9 +27,9 @@ export async function folderToArea(id: string, color: string) {
   await db.folders.update(id, { area: true, color, parent_id: null, updated_at: Date.now() });
 }
 
-/** Ordner in einen Bereich legen; `null` = ohne Bereich */
-export async function putInArea(folderId: string, areaId: string | null) {
-  await placeFolder(folderId, areaId);
+/** Mehrere Ordner in einen Bereich legen (ans Ende, in der gegebenen Reihenfolge) */
+export async function putInArea(folderIds: string[], areaId: string) {
+  for (const id of folderIds) await placeFolder(id, areaId);
 }
 
 /**

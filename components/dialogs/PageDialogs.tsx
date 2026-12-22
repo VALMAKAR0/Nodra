@@ -5,14 +5,13 @@ import { ArrowDown, ArrowUp, Check, FileText, Folder as FolderIcon, FolderInput,
 import { useLiveQuery } from "dexie-react-hooks";
 import { Dialog } from "@/components/ui/Dialog";
 import { ghostBtn, iconBtn, primaryBtn } from "@/components/ui/styles";
-import {
-  createFolder, createWorkspace, deleteFolder, folderContents, moveMany, trashMany, deleteWorkspace, descendants, emptyTrash, folderTree, moveFolder, renameFolder, renamePage,
-  renameWorkspace, reorderWorkspaces,
-} from "@/lib/actions";
+import { activeWorkspaceId, createFolder, createWorkspace, deleteFolder, folderContents, moveMany, trashMany, deleteWorkspace, descendants, emptyTrash, folderTree, moveFolder, renameFolder, renamePage, renameWorkspace, reorderWorkspaces, placeFolder, movePageToFolder } from "@/lib/actions";
 import { db, type Folder } from "@/lib/db";
 import { moveAndLeave } from "@/lib/uiActions";
 import { usePage, useTrashed, useWorkspaces } from "@/lib/hooks";
 import { useUi } from "@/store/ui";
+import { areaColor, isArea } from "@/lib/areas";
+import { folderCmp } from "@/lib/order";
 import { vanish } from "@/lib/motion";
 import { toast } from "@/lib/toast";
 
@@ -33,7 +32,8 @@ export function RenameDialog() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (page) await renamePage(page.id, current);
+    // auch wenn die Seite noch lädt: was getippt wurde, zählt
+    if (target && (page || value !== null)) await renamePage(target, current);
     setDialog(null);
   };
 
@@ -65,30 +65,40 @@ export function RenameDialog() {
 }
 
 function FolderPicker({ folders, value, onChange, exclude }: { folders: Folder[]; value: string | null; onChange: (id: string | null) => void; exclude?: Set<string> }) {
-  const row = (id: string | null, name: string, depth: number) => (
+  const row = (id: string | null, name: string, depth: number, area?: Folder) => (
     <li key={id ?? "root"}>
       <button
         type="button"
         role="radio"
         aria-checked={value === id}
         onClick={() => onChange(id)}
-        style={{ paddingLeft: 12 + depth * 16 }}
-        className={"flex w-full items-center gap-2.5 py-2.5 pr-3 text-left text-sm " + (value === id ? "bg-accent-soft text-accent" : "hover:bg-surface2")}
+        style={{ paddingLeft: 12 + depth * 18 }}
+        className={"flex min-h-11 w-full items-center gap-2.5 rounded-2xl py-2 pr-3 text-left text-sm " + (value === id ? "bg-accent-soft text-accent" : "hover:bg-surface2") + (area ? " font-semibold" : "")}
       >
-        {id ? <FolderIcon size={16} className="shrink-0" /> : <Home size={16} className="shrink-0" />}
+        {area ? (
+          <span aria-hidden="true" className="mx-0.5 h-3 w-3 shrink-0 rounded-[4px]" style={{ background: areaColor(area) }} />
+        ) : id ? (
+          <FolderIcon size={16} className="shrink-0" />
+        ) : (
+          <Home size={16} className="shrink-0" />
+        )}
         <span className="flex-1 truncate">{name}</span>
         {value === id && <Check size={15} />}
       </button>
     </li>
   );
-  const walk = (parent: string | null, depth: number): React.ReactNode[] =>
-    folders
-      .filter((f) => f.parent_id === parent && !exclude?.has(f.id))
-      .flatMap((f) => [row(f.id, f.name, depth), ...walk(f.id, depth + 1)]);
+  const under = (parent: string | null) => folders.filter((f) => (f.parent_id ?? null) === parent && !exclude?.has(f.id)).sort(folderCmp);
+  const walk = (list: Folder[], depth: number): React.ReactNode[] => list.flatMap((f) => [row(f.id, f.name, depth, isArea(f) ? f : undefined), ...walk(under(f.id), depth + 1)]);
+  const top = under(null);
+  const areas = top.filter(isArea);
   return (
-    <ul role="radiogroup" aria-label="Ziel" className="scroll-thin max-h-72 overflow-y-auto rounded-xl border border-line">
-      {row(null, "Oberste Ebene", 0)}
-      {walk(null, 1)}
+    <ul role="radiogroup" aria-label="Ziel" className="scroll-thin max-h-80 space-y-0.5 overflow-y-auto">
+      {walk(areas, 0)}
+      {row(null, areas.length ? "Ohne Bereich" : "Oberste Ebene", 0)}
+      {walk(
+        top.filter((f) => !isArea(f)),
+        1,
+      )}
     </ul>
   );
 }
@@ -135,9 +145,22 @@ export function MoveDialog() {
       });
       return;
     }
-    if (isFolder) await moveFolder(id, chosen, wsId);
-    else if (page) await moveAndLeave(page.id, wsId, chosen);
     setDialog(null);
+    const to = chosen ? folders.find((f) => f.id === chosen)?.name : null;
+    const said = to ? `Nach „${to}“ verschoben` : "Verschoben";
+    if (isFolder) {
+      const was = folder?.parent_id ?? null;
+      const from = folder?.workspace_id;
+      if (chosen === was && wsId === from) return;
+      await moveFolder(id, chosen, wsId);
+      toast(said, wsId === from ? { label: "Rückgängig", run: () => void placeFolder(id, was) } : undefined);
+    } else if (page) {
+      const was = page.folder_id ?? null;
+      const from = page.workspace_id;
+      if (chosen === was && wsId === from) return;
+      await moveAndLeave(page.id, wsId, chosen);
+      toast(said, wsId === from ? { label: "Rückgängig", run: () => void movePageToFolder(page.id, was) } : undefined);
+    }
   };
 
   return (
@@ -217,13 +240,16 @@ export function FolderDialog() {
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (mode === "new" && active) {
-      const f = await createFolder(active.id, arg === "root" ? null : arg, value);
+    if (mode === "new") {
+      const ws = active?.id ?? (await activeWorkspaceId());
+      if (!ws) return;
+      const f = await createFolder(ws, arg === "root" ? null : arg, value);
       setDialog(null);
       openFolder(f.id);
       return;
     }
-    if (mode === "rename" && folder) await renameFolder(folder.id, value);
+    // auch wenn der Ordner noch lädt: was getippt wurde, zählt
+    if (mode === "rename" && name !== null) await renameFolder(arg, value);
     if (mode === "delete" && folder) {
       setDialog(null);
       await vanish([folder.id]);

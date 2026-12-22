@@ -14,6 +14,9 @@ import { pageTree, textOf, type TNode } from "@/lib/export/tree";
 import { dayId, isFilled, todayIso } from "@/lib/report";
 import { chip, ghostBtn, primaryBtn } from "@/components/ui/styles";
 import { useUi } from "@/store/ui";
+import { usePagePick } from "@/components/usePick";
+import { PickBox } from "@/components/PickBox";
+import { PickBar } from "@/components/PickBar";
 
 // „Notizen“: kurze Notizen aus den Tagesnotizen, normale Notizseiten und das Berichtsheft an einem Ort
 
@@ -66,15 +69,18 @@ function noteSub(p: Page): string {
 }
 
 function PageLine({ page, sub }: { page: Page; sub?: string }) {
-  const openPage = useUi((s) => s.openPage);
+  const pk = usePagePick(page);
   return (
     <button
       type="button"
       data-testid="note-row"
-      onClick={() => openPage(page.id, page.kind)}
-      className="flex w-full items-center gap-3 border-b border-line px-4 py-3 text-left last:border-0 hover:bg-surface2"
+      data-page-card={page.id}
+      data-picked={pk.picking && pk.picked ? "1" : undefined}
+      {...pk.press}
+      onClick={pk.onOpen}
+      className={"flex w-full select-none items-center gap-3 border-b border-line px-4 py-3 text-left last:border-0 hover:bg-surface2 " + (pk.picking && pk.picked ? "bg-accent-soft" : "")}
     >
-      <StickyNote size={17} className="shrink-0 text-accent" />
+      {pk.picking ? <PickBox on={pk.picked} /> : <StickyNote size={17} className="shrink-0 text-accent" />}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{page.title}</span>
         {(sub ?? noteSub(page)) && <span className="block truncate text-xs text-muted">{sub ?? noteSub(page)}</span>}
@@ -111,6 +117,7 @@ export function NotesView() {
   const { active } = useWorkspaces();
   const openPage = useUi((s) => s.openPage);
   const openFolder = useUi((s) => s.openFolder);
+  const picking = useUi((s) => s.picking);
   const [lines, setLines] = useState<Line[] | null>(null);
   const [allPages, setAllPages] = useState(false);
 
@@ -223,6 +230,7 @@ export function NotesView() {
             </div>
           )}
         </Section>
+        {picking && <PickBar />}
       </div>
     </div>
   );

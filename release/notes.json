@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.0.39",
+    "date": "2026-12-22",
+    "notes": [
+      "Behoben: Die Zurück-Geste (und Esc) beendet jetzt die Auswahl.",
+      "Behoben: Ordner kommen in Bereiche. Beim Anlegen kannst du sie ankreuzen, im Bereich gibt es „Ordner hineinholen“, und auf der Startseite lassen sie sich auf eine Bereichskarte ziehen. In der Verschieben-Liste sind Bereiche mit ihrer Farbe markiert.",
+      "Behoben: Das Profilbild fliegt an die richtige Stelle, statt daneben zu landen und zu springen.",
+      "Behoben: In Fenstern mit Eingabefeld steht der Cursor gleich im Feld. Wer schnell Enter drückte, verlor vorher manchmal seine Eingabe.",
+      "Langes Halten wählt jetzt auch unter „Notizen“ aus. Verschiebst du eine einzelne Seite oder einen Ordner, gibt es „Rückgängig“.",
+      "Karte: Die Punkte sind leichter zu treffen, und die Namen ragen beim Einpassen nicht mehr aus dem Bild.",
+      "„Dauerhafter Speicher anfordern“ und „Tasten zurücksetzen“ sagen jetzt, was passiert ist."
+    ]
+  },
+  {
     "version": "1.0.38",
     "date": "2026-12-22",
     "notes": [

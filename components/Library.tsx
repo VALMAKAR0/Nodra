@@ -18,7 +18,7 @@ import { promptInstall, usePwa } from "@/lib/pwa";
 import { useUi } from "@/store/ui";
 import { usePhoneView } from "@/lib/phoneView";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
-import { chip, iconBtn, primaryBtn } from "@/components/ui/styles";
+import { chip, iconBtn, ghostBtn, primaryBtn } from "@/components/ui/styles";
 import { StartPanel } from "@/components/StartPanel";
 import { PickBar } from "@/components/PickBar";
 import { PickBox } from "@/components/PickBox";
@@ -286,6 +286,7 @@ export function Library() {
     sort,
   );
   const subFolders = tag ? [] : folders.filter((f) => parentOf(f) === fid && !isArea(f));
+  const inFolder = !!fid && all.some((p) => folderOf(p) === fid);
   const countIn = (id: string) => all.filter((p) => folderOf(p) === id).length + folders.filter((f) => parentOf(f) === id).length;
   const showInstall = !installDismissed && !pwa.installed && (pwa.event !== null || pwa.ios);
 
@@ -444,13 +445,37 @@ export function Library() {
 
         {subFolders.length > 0 && (
           <section className="mt-8" data-testid="folder-grid">
-            <h2 className="mb-3 text-sm font-semibold text-muted">{atStart && folders.some(isArea) ? "Ordner ohne Bereich" : "Ordner"}</h2>
+            <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-muted">{atStart && folders.some(isArea) ? "Ordner ohne Bereich" : "Ordner"}</h2>
+              {cur && isArea(cur) && (
+                <button type="button" data-testid="area-fill" onClick={() => setDialog("area", "add:" + cur.id)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm text-muted hover:bg-surface2 hover:text-text">
+                  <FolderInput size={14} /> Ordner hinzufügen
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
               {subFolders.map((f) => active && <FolderTile key={f.id} folder={f} count={countIn(f.id)} workspaceId={active.id} />)}
             </div>
           </section>
         )}
 
+        {cur && isArea(cur) && !subFolders.length && !inFolder && (
+          <div className="mt-8 rounded-3xl bg-chrome px-6 py-10 text-center">
+            <p className="font-medium">In diesem Bereich liegt noch kein Ordner</p>
+            <p className="mt-1 text-sm text-muted">Hole vorhandene Ordner herein oder lege einen neuen an.</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" data-testid="area-fill" className={primaryBtn + " !rounded-full"} onClick={() => setDialog("area", "add:" + cur.id)}>
+                <FolderInput size={16} /> Ordner hineinholen
+              </button>
+              <button type="button" className={ghostBtn + " !rounded-full"} onClick={() => setDialog("folder", "new:" + cur.id)}>
+                <FolderPlus size={16} /> Neuer Ordner
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ein Ordner, der nur Unterordner hat, braucht keinen leeren Seitenblock */}
+        {(!fid || inFolder || (!subFolders.length && !(cur && isArea(cur)))) && (
         <section className={subFolders.length ? "mt-10" : "mt-8"}>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="mr-auto text-sm font-semibold text-muted sm:mr-2">{tag ? "Seiten" : fid ? "Seiten hier" : "Seiten ohne Ordner"}</h2>
@@ -526,6 +551,7 @@ export function Library() {
           )}
           {sort === "own" && !picking && pages.length > 1 && <p className="mt-2 text-xs text-muted">Eigene Reihenfolge: Karte gedrückt halten und an die neue Stelle ziehen. Auf einen Ordner ziehen legt sie hinein.</p>}
         </section>
+        )}
         {picking && <PickBar allHere={allHere} onPickAll={pickAll} />}
       </div>
     </div>

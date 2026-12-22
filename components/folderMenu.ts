@@ -12,6 +12,7 @@ export function useFolderMenu() {
     const page: MenuItem = { label: "Neue Seite hier", icon: FilePlus2, onSelect: () => void newPageAndOpen(workspaceId, "text", "Neue Seite", f.id) };
     if (isArea(f))
       return [
+        { label: "Vorhandene Ordner hinzufügen", icon: FolderInput, onSelect: () => setDialog("area", "add:" + f.id) },
         { label: "Neuer Ordner hier", icon: FolderPlus, onSelect: () => setDialog("folder", "new:" + f.id) },
         page,
         { label: "Name und Farbe", icon: Pencil, onSelect: () => setDialog("area", "edit:" + f.id) },

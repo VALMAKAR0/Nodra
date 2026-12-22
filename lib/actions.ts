@@ -240,6 +240,13 @@ export async function requestPersistentStorage() {
 
 // Workspaces
 
+/** Aktiver Workspace direkt aus der Datenbank, für Fenster, die schneller abgeschickt werden als sie geladen sind */
+export async function activeWorkspaceId() {
+  const list = (await db.workspaces.orderBy("order").toArray()).filter((w) => !w.deleted_at);
+  const id = (await db.meta.get("activeWorkspace"))?.value;
+  return (list.find((w) => w.id === id) ?? list[0])?.id;
+}
+
 export async function renameWorkspace(id: string, name: string) {
   await db.workspaces.update(id, { name: name.trim() || "Workspace", updated_at: now() });
 }

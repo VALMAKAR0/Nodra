@@ -81,7 +81,8 @@ export function Dialog({ title, onClose, children, footer, size = "md", flush = 
       if (e.key === "Escape") ask.current();
     };
     window.addEventListener("keydown", onKey);
-    ref.current?.focus({ preventScroll: true });
+    // Hat schon etwas im Fenster den Fokus (Eingabefeld mit autoFocus), bleibt er dort
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 

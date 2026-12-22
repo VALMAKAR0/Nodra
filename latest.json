@@ -1,9 +1,20 @@
 {
-  "version": "1.0.41",
-  "build": 93,
+  "version": "1.0.42",
+  "build": 94,
   "date": "2026-12-22",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.41/nodra-1.0.41.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.42/nodra-1.0.42.apk",
   "history": [
+    {
+      "version": "1.0.42",
+      "date": "2026-12-22",
+      "notes": [
+        "Neu: Auswahllisten (Dropdowns) im Text, auch aus Google Docs: antippen, Wert wählen, Werte und Farben bearbeiten. Selbst einfügen mit /auswahl",
+        "Word-Import viel originalgetreuer: verbundene Zellen, Zellfarben, gestrichelte und gepunktete Tabellenlinien, zentrierte Überschriften, Trennlinien und Bildgrößen bleiben erhalten",
+        "Neu: Text und Überschriften zentrieren oder rechtsbündig setzen",
+        "Neu: Beim Importieren, Teilen und Einfügen zeigt ein Ladebalken, dass Nodra arbeitet",
+        "Das Profilbanner erscheint jetzt auch unten in der Seitenleiste"
+      ]
+    },
     {
       "version": "1.0.41",
       "date": "2026-12-22",
@@ -143,16 +154,6 @@
         "Neu: Export als Word-Datei (.docx) – Überschriften, Listen, Tabellen, Formatierung, Links, Bilder, Side Notes; Zeichnungen, Freihand und Mindmaps stecken als Bild drin. Google Docs und Word öffnen die Datei direkt",
         "Neu: Knopf „Teilen / in Drive“ im Export-Dialog – in der Android-App erscheint das Teilen-Fenster mit Google Drive, im Browser wird die Datei heruntergeladen",
         "Die Dateiauswahl beim Import kennt jetzt .docx und .zip; im Dialog steht der Weg aus Google Docs als kurzer Hinweis. Die direkte Drive-Anbindung (ohne Umweg über Dateien), Widgets und Benachrichtigungen stehen auf der Roadmap"
-      ]
-    },
-    {
-      "version": "1.0.27",
-      "date": "2026-12-14",
-      "notes": [
-        "Neu: eigenes Profil – Avatar mit Initialen und Wunschfarbe, Anzeigename, Überblick (Seiten, Ordner, Anhänge) und Konto und Sync an einem Ort. Zu finden unten in der Seitenleiste, am Wolken-Symbol oben und in der Befehlspalette (Profil und Anmeldung)",
-        "Anmeldung überarbeitet: Vorteile vor dem Login (alle Geräte, Ende-zu-Ende verschlüsselt, ohne Passwort), dann die bekannten Schritte E-Mail, Code, Passphrase, Schlüssel. In den Einstellungen steht nur noch ein Verweis aufs Profil",
-        "Neu: Einleitung beim ersten Öffnen in fünf Schritten (Willkommen, Schreiben, Freihand und Zeichnen, Profil mit Name und Farbe, Aussehen inklusive Sonnenlicht). Erneut ansehen: Profil → Einführung ansehen oder die Adresse mit ?intro öffnen",
-        "Ausfüllen: Textfeld überarbeitet – der Text springt beim Schreiben und beim Übernehmen nicht mehr, es gibt nur noch einen Rahmen, der Cursor ist schlichter und der Rahmen sitzt mittig um die Schrift"
       ]
     }
   ]

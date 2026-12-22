@@ -1,9 +1,28 @@
 {
-  "version": "1.0.36",
-  "build": 88,
-  "date": "2026-12-21",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.36/nodra-1.0.36.apk",
+  "version": "1.0.38",
+  "build": 90,
+  "date": "2026-12-22",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.38/nodra-1.0.38.apk",
   "history": [
+    {
+      "version": "1.0.38",
+      "date": "2026-12-22",
+      "notes": [
+        "Neu: Bereiche. Du legst Bereiche an (zum Beispiel Berufsschule und Werkstatt) und ordnest deine Ordner hinein. Die Seitenleiste zeigt nur noch Bereiche und Ordner, keine einzelnen Seiten und keine Tags mehr, ohne Scrollbalken und ohne harte Kanten.",
+        "Neue Startseite statt „Bibliothek“: Gruß mit nächstem Termin, Schnellstart, die drei letzten Seiten, deine Bereiche, Aufgaben, Termine und Favoriten.",
+        "Lange halten wählt aus. Unten erscheint eine Leiste zum Verschieben, Löschen und für Favoriten. Beim Löschen gibt es „Rückgängig“.",
+        "Bewegung: Fenster wachsen aus der angetippten Stelle, das Profilbild fliegt an seinen Platz, Ordner und Seiten öffnen sich aus ihrer Karte, Karten rücken beim Löschen und Verschieben nach.",
+        "Einstellungen neu: farbige Kategorien, am Handy zum Reintippen, bewegte Vorschauen. Neu sind „Startseite“ und „Ordnung“ (Bereiche und Tags)."
+      ]
+    },
+    {
+      "version": "1.0.37",
+      "date": "2026-12-21",
+      "notes": [
+        "Neu: Karte – Seitenleiste → Karte zeigt deine Seiten als Netz mit Verweisen (und auf Wunsch Tags). Antippen öffnet die Seite, Ziehen verschiebt, Zoomen per Pinch oder Knöpfen.",
+        "Karte auch in der Befehlspalette (Strg K)."
+      ]
+    },
     {
       "version": "1.0.36",
       "date": "2026-12-21",
@@ -130,26 +149,6 @@
         "Im Vollbild gibt es alle Stifte aus der Bildbearbeitung: Kugelschreiber, Pinsel, Kalligrafie, Bleistift, Kreide, Marker, Radierer, Formen, Pfeile, Haken, Text, Auswählen und Drehen",
         "Papier wählbar (leer, kariert, liniert, Punkte), das Blatt wächst beim Zeichnen am unteren Rand mit oder per „Blatt verlängern“",
         "Bisherige Striche der Fläche werden beim Öffnen übernommen und bleiben danach bearbeitbar"
-      ]
-    },
-    {
-      "version": "1.0.23",
-      "date": "2026-12-14",
-      "notes": [
-        "Markiermenü öffnet erst, wenn du loslässt bzw. kurz ruhig bist – nicht mehr mitten im Ziehen der Griffe (Android-App meldet das Loslassen direkt)",
-        "Nur der markierte Teil einer Überschrift wird zu Text oder anderer Ebene – der Rest bleibt Überschrift",
-        "Markiermenü ausgebaut (über „Mehr“): Code, Aufzählung, Nummerierung, Aufgabe, Zitat, Hinweiskasten, Schriftfarbe, Markerfarbe, Als Formel, Format löschen, In Seite suchen"
-      ]
-    },
-    {
-      "version": "1.0.22",
-      "date": "2026-12-14",
-      "notes": [
-        "Markieren: Das Menü öffnet sich jetzt zuverlässig, auch nach Halten zum Markieren, nach dem Ziehen der Griffe und beim Halten auf einer leeren Stelle (Einfügen, Alles auswählen). Es ist neu gestaltet: Formatieren oben, darunter Text / H1 / H2 / H3, um den markierten Text in eine Überschrift oder zurück in normalen Text zu wandeln, unten Kopieren, Schneiden, Einfügen, Alles, KI.",
-        "Markieren: Die eigene Lupe ist wieder entfernt, damit nicht zwei Lupen zugleich erscheinen. Das Menü verschwindet beim Ziehen der Griffe und kommt danach zurück.",
-        "Tabellen: Die Einstellung für Kopfzeile und Inhalt gilt jetzt auch für vorhandene Tabellen, in denen Zellen früher einzeln ausgerichtet wurden.",
-        "Tabellen: Aufzählungspunkte stehen in zentrierten und rechtsbündigen Zellen direkt vor dem Text, rund wie links.",
-        "Überschriften: Enter hinter einer Überschrift wechselt auch mit Bildschirmtastaturen zu normalem Text."
       ]
     }
   ]

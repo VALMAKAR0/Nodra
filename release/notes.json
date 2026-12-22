@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.0.41",
+    "date": "2026-12-22",
+    "notes": [
+      "Pfeile neu: gerader Schaft mit runden Enden und gefüllter Spitze",
+      "Behoben: Pfeile saßen auf dem Tablet je nach normaler oder fetter Schrift verschieden hoch",
+      "Neu: „Teilen an Nodra“ nimmt jetzt auch Word, PDF, ZIP, Markdown und HTML an. In Google Drive oder Docs „Kopie senden“ und Nodra antippen (dafür die neue APK installieren)"
+    ]
+  },
+  {
     "version": "1.0.40",
     "date": "2026-12-22",
     "notes": [

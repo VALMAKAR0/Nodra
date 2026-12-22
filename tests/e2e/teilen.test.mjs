@@ -12,6 +12,30 @@ export const tests = {
     assert.equal(await page.evaluate(() => location.search), "", "Adressleiste wird gesäubert");
     assert.equal(await page.locator('input[value="Leimsorten"]').count(), 1, "Titel kommt vom Betreff");
   },
+  "Teilen an Nodra: ein Dokument wird importiert, ohne leere Zusatzseite": async (page, base) => {
+    await page.goto(base);
+    await page.getByRole("button", { name: "Einstellungen" }).waitFor();
+    await page.waitForTimeout(1500);
+    const count = () =>
+      page.evaluate(
+        () =>
+          new Promise((res) => {
+            const req = indexedDB.open("nodra");
+            req.onsuccess = () => {
+              const g = req.result.transaction("pages").objectStore("pages").getAll();
+              g.onsuccess = () => res(g.result.filter((p) => !p.deleted_at).length);
+            };
+          }),
+      );
+    const before = await count();
+    await page.evaluate(() => {
+      const file = new File(["# Topfscharniere\n\nKröpfung 0 bei Eckanschlag"], "Scharniere.md", { type: "text/markdown" });
+      window.dispatchEvent(new CustomEvent("nodra-share-files", { detail: { data: { subject: "Scharniere.md", text: "" }, files: [file] } }));
+    });
+    await page.waitForFunction(() => document.querySelector(".ProseMirror")?.textContent?.includes("Kröpfung 0"), null, { timeout: 8000 });
+    assert.equal(await count(), before + 1, "genau eine neue Seite");
+    assert.equal(await page.locator('input[value="Topfscharniere"]').count(), 1, "Überschrift wird Titel");
+  },
   "Verknüpfung /?quick öffnet die Tagesnotiz mit neuer Zeile": async (page, base) => {
     await page.goto(base + "?quick");
     await page.getByRole("button", { name: "Einstellungen" }).waitFor();

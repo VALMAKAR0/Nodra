@@ -18,7 +18,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 
-// „Teilen an Nodra“: nimmt Text, Links und Bilder aus anderen Apps an.
+// „Teilen an Nodra“: nimmt Text, Links, Bilder und Dokumente aus anderen Apps an.
 // Dateien werden in den Cache kopiert; die Seite holt das Ergebnis mit consume() ab.
 @CapacitorPlugin(name = "NodraShare")
 public class NodraSharePlugin extends Plugin {

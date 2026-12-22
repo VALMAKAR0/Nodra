@@ -8,7 +8,8 @@ import { addAttachment } from "@/lib/attachments";
 import { useEditorStore } from "@/store/editor";
 import { useUi } from "@/store/ui";
 
-// „Teilen an Nodra“: Text, Links und Bilder aus anderen Apps werden zu einer neuen Seite.
+// „Teilen an Nodra“: Text, Links und Bilder aus anderen Apps werden zu einer neuen Seite,
+// Dokumente (Word, PDF, ZIP, Markdown, HTML, Text) werden wie beim Importieren zu eigenen Seiten.
 // Android: Plugin NodraShare. Installierte Web-App: share_target im Manifest (Adresse mit ?title=&text=&url=).
 
 export type Shared = { text?: string; subject?: string; files?: { path: string; name: string; mime: string }[] };
@@ -57,28 +58,56 @@ async function readFile(path: string, name: string, mime: string): Promise<File>
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   void Filesystem.deleteFile({ path: "file://" + path }).catch(() => {});
-  const ext = mime.split("/")[1]?.split("+")[0] ?? "";
-  const named = name && name !== "Datei" ? name : "Foto-" + Date.now() + (ext ? "." + ext : "");
+  const ext = mime.startsWith("image/") ? mime.split("/")[1]?.split("+")[0] : "";
+  const named = name && name !== "Datei" ? name : (mime.startsWith("image/") ? "Foto-" : "Dokument-") + Date.now() + (ext ? "." + ext : "");
   return new File([bytes], named, { type: mime });
 }
 
-/** Geteilten Inhalt als neue Seite anlegen und öffnen */
-export async function importShared(workspaceId: string, d: Shared) {
-  const content = bodyOf(d);
-  for (const f of d.files ?? []) {
+const DOC_NAME = /\.(docx|pdf|zip|md|markdown|html?|txt)$/i;
+const DOC_MIME = /^(application\/(pdf|zip|vnd\.openxmlformats-officedocument\.wordprocessingml\.document)|text\/(markdown|html|plain))$/;
+
+/** Fremde PDFs als Bilder zum Lesen und Ausfüllen, PDFs aus Nodra wieder als Zeichnung */
+async function importDocument(file: File, workspaceId: string) {
+  const { importFile, importPdfPages } = await import("@/lib/export/import");
+  const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf";
+  if (pdf && !new TextDecoder("latin1").decode(await file.arrayBuffer()).includes("/NodraBook")) return importPdfPages(file, workspaceId, null);
+  return importFile(file, workspaceId, null);
+}
+
+/** Geteilten Inhalt anlegen und öffnen */
+export async function importShared(workspaceId: string, d: Shared, files: File[]) {
+  const notice = (e: unknown) => useEditorStore.getState().showNotice(e instanceof Error ? e.message : "Eine geteilte Datei ließ sich nicht lesen.");
+  const docs = files.filter((f) => DOC_NAME.test(f.name) || DOC_MIME.test(f.type));
+  const rest = files.filter((f) => !docs.includes(f));
+  let last: { id: string; kind: "text" | "drawing" } | null = null;
+  for (const f of docs) {
     try {
-      const file = await readFile(f.path, f.name, f.mime);
-      const img = f.mime.startsWith("image/");
-      const att = await addAttachment(file, img ? "image" : "file");
-      content.push(img ? { type: "image", attrs: { att: att.id, alt: file.name } } : { type: "fileAttachment", attrs: { att: att.id, name: att.name, size: att.size, mime: att.mime } });
+      const r = await importDocument(f, workspaceId);
+      last = { id: r.id, kind: r.kind ?? "text" };
+      for (const w of r.warnings) useEditorStore.getState().showNotice(w);
     } catch (e) {
-      useEditorStore.getState().showNotice(e instanceof Error ? e.message : "Eine geteilte Datei ließ sich nicht lesen.");
+      notice(e);
     }
   }
-  if (!content.length) return null;
-  const page = await createPage(workspaceId, titleOf(d), "text", null, { seedDoc: { type: "doc", content } });
-  useUi.getState().openPage(page.id, "text");
-  return page;
+  // Begleittext neben einem Dokument ist meist nur der Dateiname: dafür keine zweite Seite
+  if (!docs.length || rest.length) {
+    const content = bodyOf(d);
+    for (const file of rest) {
+      try {
+        const img = file.type.startsWith("image/");
+        const att = await addAttachment(file, img ? "image" : "file");
+        content.push(img ? { type: "image", attrs: { att: att.id, alt: file.name } } : { type: "fileAttachment", attrs: { att: att.id, name: att.name, size: att.size, mime: att.mime } });
+      } catch (e) {
+        notice(e);
+      }
+    }
+    if (content.length) {
+      const page = await createPage(workspaceId, titleOf(d), "text", null, { seedDoc: { type: "doc", content } });
+      last = { id: page.id, kind: "text" };
+    }
+  }
+  if (last) useUi.getState().openPage(last.id, last.kind);
+  return last;
 }
 
 /** Aus der Adresse einer installierten Web-App (share_target) lesen und die Adressleiste säubern */
@@ -99,7 +128,17 @@ export function useShareInbox(workspaceId: string | undefined) {
       busy = true;
       try {
         const r = await NodraShare.consume();
-        if (r.has && r.data) await importShared(workspaceId, r.data);
+        if (r.has && r.data) {
+          const files: File[] = [];
+          for (const f of r.data.files ?? []) {
+            try {
+              files.push(await readFile(f.path, f.name, f.mime));
+            } catch (e) {
+              useEditorStore.getState().showNotice(e instanceof Error ? e.message : "Eine geteilte Datei ließ sich nicht lesen.");
+            }
+          }
+          await importShared(workspaceId, r.data, files);
+        }
       } catch {
         // Plugin fehlt (Web) oder nichts zu holen
       } finally {
@@ -111,11 +150,19 @@ export function useShareInbox(workspaceId: string | undefined) {
       window.addEventListener("nodraShare", pull);
       return () => window.removeEventListener("nodraShare", pull);
     }
+    // Dateien gibt es nur in der App; im Browser spielen Tests sie so ein
+    const test = (e: Event) => {
+      const { data, files } = (e as CustomEvent<{ data: Shared; files: File[] }>).detail;
+      void importShared(workspaceId, data, files);
+    };
+    window.addEventListener("nodra-share-files", test);
+    const off = () => window.removeEventListener("nodra-share-files", test);
     const d = sharedFromUrl(window.location.search);
     if (d && !sessionStorage.getItem("nodra-shared-seen:" + window.location.search)) {
       sessionStorage.setItem("nodra-shared-seen:" + window.location.search, "1");
       window.history.replaceState(null, "", window.location.pathname);
-      void importShared(workspaceId, d);
+      void importShared(workspaceId, d, []);
     }
+    return off;
   }, [workspaceId]);
 }

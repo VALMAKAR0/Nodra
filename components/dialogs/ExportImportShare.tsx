@@ -203,7 +203,7 @@ export function ImportDialog() {
       </button>
       <input ref={pdfInput} type="file" accept=".pdf,application/pdf" hidden data-testid="import-pdf-pages-input" onChange={(e) => void run([...(e.target.files ?? [])], true).then(() => (e.target.value = ""))} />
       <p className="mt-3 text-xs text-muted" data-testid="import-drive-hint">
-        Aus Google Docs: Datei → Herunterladen → Microsoft Word (.docx) und hier auswählen. In der App zeigt die Dateiauswahl Google Drive direkt.
+        Aus Google Docs: ⋮ → Teilen und exportieren → Kopie senden → Word, dann Nodra antippen. Oder als Word-Datei speichern und hier auswählen.
       </p>
       <input ref={input} type="file" multiple accept={IMPORT_TYPES} hidden data-testid="import-input" onChange={(e) => void run([...(e.target.files ?? [])]).then(() => (e.target.value = ""))} />
       {done.length > 0 && (

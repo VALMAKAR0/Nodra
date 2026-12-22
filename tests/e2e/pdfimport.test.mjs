@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
+import { strToU8, unzlibSync, zlibSync } from "fflate";
 import { assert, newDrawing, open } from "./helpers.mjs";
 
 const count = (page) => page.locator("[data-testid=draw-canvas] g[data-ent]").count();
@@ -69,6 +70,36 @@ export const tests = {
     await page.mouse.click(b2.x + 500, b2.y + 200);
     await page.keyboard.press("Escape");
     assert.equal(await count(page), 3);
+  },
+  "PDF-Import: gepackte Daten, die auf ein Zeilenende-Byte enden, gehen nicht kaputt": async (page, base) => {
+    await newDrawing(page, base);
+    const bb = await page.locator("[data-testid=draw-canvas]").boundingBox();
+    await page.keyboard.press("l");
+    await page.mouse.click(bb.x + 300, bb.y + 300);
+    await page.mouse.click(bb.x + 600, bb.y + 300);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Exportieren" }).click();
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /PDF, maßstabsgetreu/ }).click()]);
+    const src = readFileSync(await dl.path()).toString("latin1");
+    // die eingebettete Zeichnung so auffüllen, dass ihr gepackter Block auf 0x0D endet
+    const m = /<< \/Length (\d+)( \/Filter \/FlateDecode)? \/Subtype \/NodraBook >>\nstream\n/.exec(src);
+    const start = m.index + m[0].length;
+    const raw = Buffer.from(src.slice(start, start + Number(m[1])), "latin1");
+    const text = Buffer.from(m[2] ? unzlibSync(raw) : raw).toString("utf8");
+    let z;
+    for (let i = 1; i < 5000; i++) {
+      z = zlibSync(strToU8(text + "\t".repeat(i))); // 9 je Tab: so kommt jedes Endbyte einmal dran
+      if (z[z.length - 1] === 13) break;
+    }
+    assert.equal(z[z.length - 1], 13, "Testdaten enden auf 0x0D");
+    const head = `<< /Length ${z.length} /Filter /FlateDecode /Subtype /NodraBook >>\nstream\n`;
+    const out = src.slice(0, m.index) + head + Buffer.from(z).toString("latin1") + src.slice(start + Number(m[1]));
+    await open(page, base);
+    await importFiles(page, [{ name: "Rand.pdf", mimeType: "application/pdf", buffer: Buffer.from(out, "latin1") }]);
+    await page.getByTestId("import-done").getByRole("button").first().click();
+    await page.locator("[data-testid=draw-canvas]").waitFor({ timeout: 8000 });
+    await page.waitForTimeout(500);
+    assert.equal(await count(page), 1, "die Linie als echtes Objekt");
   },
   "PDF-Import: ein PDF lässt sich als weiteres Blatt in eine offene Zeichnung einfügen": async (page, base) => {
     await newDrawing(page, base);

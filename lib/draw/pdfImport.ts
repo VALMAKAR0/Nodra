@@ -30,11 +30,15 @@ function streams(src: string): Stream[] {
   let m: RegExpExecArray | null;
   while ((m = re.exec(src))) {
     const start = m.index + m[0].length;
-    const end = src.indexOf("endstream", start);
+    // /Length gilt, wenn danach wirklich „endstream“ folgt: gepackte Daten dürfen selbst auf Zeilenende-Bytes enden
+    const len = /\/Length\s+(\d+)\b(?!\s+\d+\s+R)/.exec(m[2]!);
+    const at = len ? start + Number(len[1]) : -1;
+    const fits = at >= 0 && /^[\r\n]{0,2}endstream/.test(src.slice(at, at + 11));
+    const end = src.indexOf("endstream", fits ? at : start);
     if (end < 0) break;
-    let stop = end;
-    if (src[stop - 1] === "\n") stop--;
-    if (src[stop - 1] === "\r") stop--;
+    let stop = fits ? at : end;
+    if (!fits && src[stop - 1] === "\n") stop--;
+    if (!fits && src[stop - 1] === "\r") stop--;
     out.push({ num: Number(m[1]), dict: m[2]!, data: toBytes(src.slice(start, stop)) });
     re.lastIndex = end + 9;
   }

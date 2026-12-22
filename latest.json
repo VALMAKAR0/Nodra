@@ -1,9 +1,28 @@
 {
-  "version": "1.0.39",
-  "build": 91,
+  "version": "1.0.41",
+  "build": 93,
   "date": "2026-12-22",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.39/nodra-1.0.39.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.41/nodra-1.0.41.apk",
   "history": [
+    {
+      "version": "1.0.41",
+      "date": "2026-12-22",
+      "notes": [
+        "Pfeile neu: gerader Schaft mit runden Enden und gefüllter Spitze",
+        "Behoben: Pfeile saßen auf dem Tablet je nach normaler oder fetter Schrift verschieden hoch",
+        "Neu: „Teilen an Nodra“ nimmt jetzt auch Word, PDF, ZIP, Markdown und HTML an. In Google Drive oder Docs „Kopie senden“ und Nodra antippen (dafür die neue APK installieren)"
+      ]
+    },
+    {
+      "version": "1.0.40",
+      "date": "2026-12-22",
+      "notes": [
+        "Neu: Bild neben die Seite stellen. Bild antippen und „Daneben“ wählen (oder halten): quer steht es rechts, hochkant oben. Zoomen, Ausfüllen und weiterschreiben geht gleichzeitig",
+        "Neu: viel mehr Farben für Bereiche, Tags und das Profil. Der Regenbogen-Knopf öffnet ein Farbraster oder die stufenlose Auswahl mit Hex-Code",
+        "Behoben: Im Ausfüllen verwirft die Zurück-Geste nichts mehr. Verworfen wird nur noch über „Abbrechen“",
+        "Teilen: Von dort kommt man jetzt direkt zur Datei (PDF, Word …)"
+      ]
+    },
     {
       "version": "1.0.39",
       "date": "2026-12-22",
@@ -134,24 +153,6 @@
         "Anmeldung überarbeitet: Vorteile vor dem Login (alle Geräte, Ende-zu-Ende verschlüsselt, ohne Passwort), dann die bekannten Schritte E-Mail, Code, Passphrase, Schlüssel. In den Einstellungen steht nur noch ein Verweis aufs Profil",
         "Neu: Einleitung beim ersten Öffnen in fünf Schritten (Willkommen, Schreiben, Freihand und Zeichnen, Profil mit Name und Farbe, Aussehen inklusive Sonnenlicht). Erneut ansehen: Profil → Einführung ansehen oder die Adresse mit ?intro öffnen",
         "Ausfüllen: Textfeld überarbeitet – der Text springt beim Schreiben und beim Übernehmen nicht mehr, es gibt nur noch einen Rahmen, der Cursor ist schlichter und der Rahmen sitzt mittig um die Schrift"
-      ]
-    },
-    {
-      "version": "1.0.26",
-      "date": "2026-12-14",
-      "notes": [
-        "Neu: Sonnenlicht-Ansicht für den Dunkelmodus – hellere Flächen, deutlich hellere Linien und weiße Schrift, damit draußen nichts verschwimmt. Schnellschalter oben (Sonnen-Symbol) und in Einstellungen → Erscheinung → Helligkeit (Normal, Heller, Sonnenlicht). Die Zeichnung bleibt unverändert",
-        "Entzerren: deutlich schärfer – Fotos werden mit höherer Auflösung geladen (bis 4096 px statt 2600), eingefügte Bilder bleiben bis 3000 px groß (vorher 1920), das Entzerren rechnet bikubisch bzw. mit Mehrfach-Abtastung und schärft leicht nach, gespeichert wird mit höherer JPEG-Qualität",
-        "Zeichner: Wird eine Linie verschoben, an der andere Linien an einer Kreuzung geteilt waren, wachsen die Stücke wieder zusammen – keine Kreuzung ohne angrenzende Linie mehr"
-      ]
-    },
-    {
-      "version": "1.0.25",
-      "date": "2026-12-14",
-      "notes": [
-        "Neu: Side Notes – Text oder Überschriften-Teile werden grau, kursiv und kleiner, zum Beispiel „Stand 2026“ hinter einer Überschrift",
-        "Erstellen: Markieren und im Menü „Side Note“, Knopf in der Leiste, Strg+Umschalt+Y, ((Text)) tippen, /n Text /n oder Slash „Side Note“ (fügt „Stand“ mit Jahr ein)",
-        "Side Notes bleiben im Export (PDF, HTML, Markdown) als kleiner, grauer Text erhalten"
       ]
     }
   ]

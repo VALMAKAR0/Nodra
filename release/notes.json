@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.0.40",
+    "date": "2026-12-22",
+    "notes": [
+      "Neu: Bild neben die Seite stellen. Bild antippen und „Daneben“ wählen (oder halten): quer steht es rechts, hochkant oben. Zoomen, Ausfüllen und weiterschreiben geht gleichzeitig",
+      "Neu: viel mehr Farben für Bereiche, Tags und das Profil. Der Regenbogen-Knopf öffnet ein Farbraster oder die stufenlose Auswahl mit Hex-Code",
+      "Behoben: Im Ausfüllen verwirft die Zurück-Geste nichts mehr. Verworfen wird nur noch über „Abbrechen“",
+      "Teilen: Von dort kommt man jetzt direkt zur Datei (PDF, Word …)"
+    ]
+  },
+  {
     "version": "1.0.39",
     "date": "2026-12-22",
     "notes": [

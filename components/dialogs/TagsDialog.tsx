@@ -6,6 +6,8 @@ import { Dialog } from "@/components/ui/Dialog";
 import { SuggestInput } from "@/components/ui/SuggestInput";
 import { ghostBtn, iconBtn } from "@/components/ui/styles";
 import { tagStyle, useAllTags, useTagColors, useWorkspaces } from "@/lib/hooks";
+import { inkOn } from "@/lib/color";
+import { ColorPanel, MoreColors } from "@/components/ui/ColorPicker";
 import { TAG_COLORS, cleanTag, colorOf, createTag, deleteTag, renameTag, setTagColor, validTag } from "@/lib/tags";
 import { useUi } from "@/store/ui";
 
@@ -26,6 +28,8 @@ export function TagsDialog() {
     }
   });
   const [edit, setEdit] = useState<Edit | null>(null);
+  // offene Farbauswahl: "" = beim neuen Tag, sonst der Name des Tags
+  const [more, setMore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [neu, setNeu] = useState("");
@@ -100,11 +104,17 @@ export function TagsDialog() {
               className="flex h-6 w-6 items-center justify-center rounded-full ring-offset-2 ring-offset-surface aria-pressed:ring-2 aria-pressed:ring-text [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8"
               style={{ background: col }}
             >
-              {neuColor === col && <Check size={12} className="text-white" />}
+              {neuColor === col && <Check size={12} style={{ color: inkOn(col) }} />}
             </button>
           ))}
+          <MoreColors open={more === ""} onToggle={() => setMore(more === "" ? null : "")} value={neuColor} presets={TAG_COLORS} className="h-6 w-6 rounded-full ring-offset-2 ring-offset-surface [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8" />
           {(neuBad || neuDup) && <span className="ml-1 text-xs text-danger">{neuDup ? "Gibt es schon." : "Nur Buchstaben, Zahlen, - und _, vorne ein Buchstabe."}</span>}
         </div>
+        {more === "" && (
+          <div className="mt-2">
+            <ColorPanel value={neuColor ?? TAG_COLORS[0]!} onChange={setNeuColor} onClose={() => setMore(null)} />
+          </div>
+        )}
       </form>
       <div className="flex items-center gap-2">
         <label className="flex h-9 flex-1 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent [@media(pointer:coarse)]:h-11">
@@ -172,12 +182,14 @@ export function TagsDialog() {
                       className="flex h-7 w-7 items-center justify-center rounded-full ring-offset-2 ring-offset-surface aria-pressed:ring-2 aria-pressed:ring-text [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9"
                       style={{ background: col }}
                     >
-                      {c === col && <Check size={14} className="text-white" />}
+                      {c === col && <Check size={14} style={{ color: inkOn(col) }} />}
                     </button>
                   ))}
+                  <MoreColors open={more === t.tag} onToggle={() => setMore(more === t.tag ? null : t.tag)} value={c} presets={TAG_COLORS} className="h-7 w-7 rounded-full ring-offset-2 ring-offset-surface [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9" />
                   <button type="button" onClick={() => void setTagColor(t.tag, null).then(() => setEdit(null))} className={ghostBtn + " !h-7 !px-2.5 !py-0 text-xs [@media(pointer:coarse)]:!h-9"}>
                     Standard
                   </button>
+                  {more === t.tag && <ColorPanel value={c ?? TAG_COLORS[0]!} onChange={(col) => void setTagColor(t.tag, col)} onClose={() => setMore(null)} />}
                 </div>
               )}
 

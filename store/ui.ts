@@ -40,6 +40,9 @@ type UiState = {
   /** Zweite Seite im geteilten Bild (eigenes Fenster neben dem Text) */
   splitId: string | null;
   setSplit: (id: string | null) => void;
+  /** Bild, das neben der offenen Seite steht (statt einer zweiten Seite) */
+  beside: { att: string; ann: string | null } | null;
+  setBeside: (b: { att: string; ann: string | null } | null) => void;
   panel: Panel;
   query: string;
   settingsTab: SettingsTab;
@@ -97,7 +100,9 @@ export const useUi = create<UiState>((set) => ({
   focusTitle: false,
   focusBody: false,
   splitId: null,
-  setSplit: (splitId) => set({ splitId }),
+  setSplit: (splitId) => set({ splitId, beside: null }),
+  beside: null,
+  setBeside: (beside) => set(beside ? { beside, splitId: null } : { beside }),
   panel: null,
   query: "",
   settingsTab: "erscheinung",

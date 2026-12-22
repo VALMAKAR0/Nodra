@@ -1,5 +1,6 @@
 "use client";
 
+import { inkOn } from "@/lib/color";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpDown, BookOpenCheck, ChevronRight, StickyNote, Download, FileText, FileUp, Folder as FolderIcon, FolderPlus, Hash, LayoutGrid, List, MoreHorizontal, Network, PenLine, Plus,
@@ -380,7 +381,7 @@ export function Library() {
           <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
             {tag && <Hash size={24} className="shrink-0 text-accent" />}
             {cur && isArea(cur) && (
-              <span aria-hidden="true" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl font-display text-xl font-semibold text-white" style={{ background: areaColor(cur) }}>
+              <span aria-hidden="true" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl font-display text-xl font-semibold" style={{ background: areaColor(cur), color: inkOn(areaColor(cur)) }}>
                 {cur.name.slice(0, 1).toUpperCase()}
               </span>
             )}

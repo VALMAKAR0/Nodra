@@ -193,8 +193,6 @@ export function Annotate({ e, onClose, free }: { e: Edit; onClose: () => void; /
     setHist((h) => ({ ...h, i: Math.min(h.stack.length - 1, h.i + 1) }));
   };
 
-  const finish = () => onClose();
-  useEsc(finish);
 
   const toLocal = (ev: { clientX: number; clientY: number }): Pt => {
     const r = sheet.current!.getBoundingClientRect();
@@ -1015,6 +1013,13 @@ export function Annotate({ e, onClose, free }: { e: Edit; onClose: () => void; /
     }
     onClose();
   };
+
+  // Zurück-Geste und Esc übernehmen, was gezeichnet wurde; verworfen wird nur über „Abbrechen“
+  const finish = () => {
+    if (hist.i > 0 || typing?.s.trim() || (free && fbg !== (free.doc.bg ?? "kariert"))) save();
+    else onClose();
+  };
+  useEsc(finish);
 
   // Was gerade gezeigt wird
   const shownItems = useMemo(() => (typing && typing.i0 >= 0 ? work.filter((_, i) => i !== typing.i0) : work), [work, typing]);

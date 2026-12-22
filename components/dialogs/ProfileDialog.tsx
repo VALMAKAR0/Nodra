@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { SyncCard } from "@/components/sync/SyncCard";
 import { ghostBtn } from "@/components/ui/styles";
 import { db } from "@/lib/db";
+import { ColorPanel, MoreColors } from "@/components/ui/ColorPicker";
 import { AVATAR_COLORS, saveProfile, setAvatarPhoto, setBannerPhoto, useProfile } from "@/lib/profile";
 import { useSync } from "@/lib/sync/engine";
 import { useUi } from "@/store/ui";
@@ -67,6 +68,7 @@ export function ProfileDialog() {
   const signedIn = s.phase !== "off";
   const [counts, setCounts] = useState<{ pages: number; folders: number; files: number } | null>(null);
   const [imgErr, setImgErr] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const avatarIn = useRef<HTMLInputElement>(null);
   const bannerIn = useRef<HTMLInputElement>(null);
   // das Profilbild fliegt aus der Seitenleiste an seinen Platz und beim Schließen zurück
@@ -187,6 +189,7 @@ export function ProfileDialog() {
                   style={{ background: c }}
                 />
               ))}
+              <MoreColors open={more} onToggle={() => setMore(!more)} value={profile.color} presets={AVATAR_COLORS} className="h-6 w-6 rounded-full ring-offset-2 ring-offset-surface [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8" />
             </div>
             {profile.avatar && (
               <button type="button" data-testid="profile-photo-clear" className="text-xs text-muted underline-offset-2 hover:text-danger hover:underline" onClick={() => saveProfile({ avatar: "" })}>
@@ -194,6 +197,11 @@ export function ProfileDialog() {
               </button>
             )}
           </div>
+          {more && (
+            <div className="mt-3">
+              <ColorPanel value={profile.color} onChange={(c) => saveProfile({ color: c })} onClose={() => setMore(false)} />
+            </div>
+          )}
           {imgErr && (
             <p role="alert" className="mt-2 text-sm text-danger">
               {imgErr}

@@ -9,12 +9,13 @@ import {
   Underline, Undo2, PanelsTopLeft, Waypoints, Hand, Mic,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { ALargeSmall, AlignCenter, AlignLeft, AlignRight, CircleHelp, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, Maximize2, PencilRuler, Rows3, Trash2, WandSparkles, WrapText } from "lucide-react";
+import { ALargeSmall, AlignCenter, AlignLeft, AlignRight, CircleHelp, Columns2, Columns3, Crop, Download, FilePlus2, Heading2, Heading3, Maximize2, PencilRuler, Rows3, Trash2, WandSparkles, WrapText } from "lucide-react";
 import { useEditorState } from "@tiptap/react";
 import { PanelLeft, PanelTop } from "lucide-react";
 import { TableLinesPanel } from "@/components/editor/TableLines";
 import type { FeatureKey } from "@/lib/plannedFeatures";
 import { useUi, type Mode } from "@/store/ui";
+import { isPane } from "@/lib/pane";
 import { Planned } from "@/components/ui/Planned";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { useEditorStore } from "@/store/editor";
@@ -130,6 +131,7 @@ function Schreiben() {
   const editor = useEditorStore((s) => s.editor);
   const voice = useVoice(editor);
   const setDialog = useUi((s) => s.setDialog);
+  const besideAtt = useUi((s) => s.beside?.att);
   const st = useEditorState({
     editor,
     selector: ({ editor: e }) =>
@@ -442,6 +444,20 @@ function Schreiben() {
               window.dispatchEvent(new CustomEvent("nodra-image-annotate", { detail: { pos: sel.from, att: a.att, ann: a.ann ?? null } }));
             }}
           />
+          {!isPane() && (
+            <Btn
+              icon={Columns2}
+              text="Daneben"
+              label="Bild neben der Seite zeigen"
+              active={!!besideAtt && besideAtt === editor?.getAttributes("image").att}
+              onClick={() => {
+                const a = editor?.getAttributes("image");
+                if (!a?.att) return;
+                const ui = useUi.getState();
+                ui.setBeside(ui.beside?.att === a.att ? null : { att: a.att, ann: a.ann ?? null });
+              }}
+            />
+          )}
           <Btn
             icon={Maximize2}
             text="Vollbild"

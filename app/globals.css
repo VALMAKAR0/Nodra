@@ -816,3 +816,8 @@ main [aria-busy="true"] { background: linear-gradient(100deg, transparent 30%, c
 
 .nodra-fade-in { animation: nodra-rise 0.18s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .nodra-fade-in { animation: none; } }
+
+/* Farbton-Regler im Farbwähler: der Verlauf ist die Spur, der Griff ein weißer Ring */
+.nodra-hue{-webkit-appearance:none;appearance:none;height:.875rem;border-radius:999px;touch-action:none;cursor:pointer}
+.nodra-hue::-webkit-slider-thumb{-webkit-appearance:none;width:1.5rem;height:1.5rem;border-radius:999px;background:transparent;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5),inset 0 0 0 1px rgba(0,0,0,.5)}
+.nodra-hue::-moz-range-thumb{width:1.1rem;height:1.1rem;border-radius:999px;background:transparent;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}

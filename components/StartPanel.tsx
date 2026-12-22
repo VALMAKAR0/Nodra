@@ -1,5 +1,6 @@
 "use client";
 
+import { inkOn } from "@/lib/color";
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpenCheck, Calculator, CalendarDays, Folder as FolderIcon, FolderInput, FolderPlus, Plus, MoreHorizontal, Network, PenLine, Ruler, Star, StickyNote, Waypoints } from "lucide-react";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
@@ -149,7 +150,7 @@ function AreaCard({ area, folders, count, workspaceId }: { area: Folder; folders
       </span>
       <div className="relative flex items-center gap-3">
         <button type="button" data-grow onClick={() => openFolder(area.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <span aria-hidden="true" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-semibold text-white" style={{ background: color }}>
+          <span aria-hidden="true" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-semibold" style={{ background: color, color: inkOn(color) }}>
             {area.name.trim().slice(0, 1).toUpperCase()}
           </span>
           <span className="min-w-0 leading-tight">

@@ -1,5 +1,6 @@
 "use client";
 
+import { luminance } from "@/lib/color";
 import { folderCmp } from "@/lib/order";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Folder, type Page, type Workspace } from "@/lib/db";
@@ -117,8 +118,13 @@ export function useTagColors(): Record<string, string> {
   );
 }
 
-export const tagStyle = (c?: string): React.CSSProperties | undefined =>
-  c ? { color: c, backgroundColor: `color-mix(in srgb, ${c} 15%, transparent)`, borderColor: `color-mix(in srgb, ${c} 45%, transparent)` } : undefined;
+export const tagStyle = (c?: string): React.CSSProperties | undefined => {
+  if (!c) return undefined;
+  // sehr helle und sehr dunkle eigene Farben: Schrift zur Textfarbe hin mischen, damit sie lesbar bleibt
+  const l = luminance(c);
+  const color = l > 0.35 || l < 0.05 ? `color-mix(in srgb, ${c} 45%, var(--text))` : c;
+  return { color, backgroundColor: `color-mix(in srgb, ${c} 15%, transparent)`, borderColor: `color-mix(in srgb, ${c} 45%, transparent)` };
+};
 
 /** Notizen und Berichtshefte haben ihren eigenen Bereich („Notizen“), nicht auf der Startseite und in Ordnern */
 export const isOwnArea = (p: { kind: string; note?: boolean }) => p.kind === "report" || (p.kind === "text" && !!p.note);

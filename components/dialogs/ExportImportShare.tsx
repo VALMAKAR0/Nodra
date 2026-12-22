@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, FileText, Link2, Loader2, Upload, Users } from "lucide-react";
+import { Download, FileText, Link2, Loader2, Send, Upload, Users } from "lucide-react";
 import { useUi } from "@/store/ui";
 import { usePage, useWorkspaces } from "@/lib/hooks";
 import { saveFile, shareFile } from "@/lib/saveFile";
@@ -239,10 +239,16 @@ export function ImportDialog() {
 
 export function ShareDialog() {
   const setDialog = useUi((s) => s.setDialog);
+  const pageId = useUi((s) => (s.view === "editor" ? s.pageId : null));
   return (
     <Dialog title="Teilen" size="sm" onClose={() => setDialog(null)}>
-      <p className="rounded-lg bg-accent-soft px-3.5 py-2.5 text-sm">Teilen kommt später. Bis dahin bleiben alle Seiten bei dir.</p>
+      <p className="rounded-lg bg-accent-soft px-3.5 py-2.5 text-sm">Als Datei weitergeben geht schon. Links und gemeinsames Bearbeiten gibt es noch nicht.</p>
       <div className="mt-4 space-y-2">
+        {pageId && (
+          <button type="button" data-testid="share-file" className={ghostBtn + " w-full !justify-start"} onClick={() => setDialog("export", pageId)}>
+            <Send size={16} className="text-accent" /> Seite als Datei weitergeben (PDF, Word …)
+          </button>
+        )}
         <Planned k="share" className={ghostBtn + " w-full !justify-start"}>
           <Link2 size={16} className="text-accent" /> Link erstellen
         </Planned>

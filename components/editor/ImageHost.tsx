@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ClipboardPaste, Copy, Scissors, SquarePen, X } from "lucide-react";
+import { ClipboardPaste, Columns2, Copy, Scissors, SquarePen, X } from "lucide-react";
+import { isPane } from "@/lib/pane";
+import { useUi } from "@/store/ui";
 import { ZoomImage } from "@/components/ui/ZoomImage";
 import { useBack } from "@/lib/back";
 import { watchAttachmentUrl } from "@/lib/attachments";
@@ -55,20 +57,26 @@ function useEsc(on: () => void) {
   }, [on]);
 }
 
-function FullView({ v, onClose }: { v: View; onClose: () => void }) {
+/** Bild samt Ausgefülltem als eine Bildadresse */
+export function useAnnotated(att: string, ann: string | null): string | null {
   const [url, setUrl] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
-  useEffect(() => watchAttachmentUrl(v.att, setUrl), [v.att]);
+  useEffect(() => watchAttachmentUrl(att, setUrl), [att]);
   useEffect(() => {
     if (!url) return;
     let alive = true;
-    composite(url, parseAnn(v.ann))
+    composite(url, parseAnn(ann))
       .then((u) => alive && setShown(u))
       .catch(() => alive && setShown(url));
     return () => {
       alive = false;
     };
-  }, [url, v.ann]);
+  }, [url, ann]);
+  return shown;
+}
+
+function FullView({ v, onClose }: { v: View; onClose: () => void }) {
+  const shown = useAnnotated(v.att, v.ann);
   useEsc(onClose);
   return (
     <div role="dialog" aria-modal="true" aria-label="Bild im Vollbild" data-testid="img-viewer" className="fixed inset-0 z-[96] flex flex-col bg-black/92 pt-[var(--top-gap)]">
@@ -107,7 +115,7 @@ function ImageMenu({ m, onClose }: { m: { x: number; y: number; pos: number }; o
   };
   const w = 280;
   const left = Math.max(8, Math.min(m.x, window.innerWidth - w - 8));
-  const top = Math.max(8, Math.min(m.y, window.innerHeight - 260));
+  const top = Math.max(8, Math.min(m.y, window.innerHeight - 320));
   const row = "flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-surface2 [@media(pointer:coarse)]:py-3";
   return (
     <div className="fixed inset-0 z-[97]" data-testid="img-menu-backdrop" onPointerDown={onClose} onContextMenu={(e) => e.preventDefault()}>
@@ -126,6 +134,24 @@ function ImageMenu({ m, onClose }: { m: { x: number; y: number; pos: number }; o
             <span className="block text-xs text-muted">Mit Drehung und Zuschnitt, ohne das Ausgefüllte</span>
           </span>
         </button>
+        {!isPane() && (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="img-beside"
+            onClick={() => {
+              onClose();
+              useUi.getState().setBeside({ att: attrs.att, ann: attrs.ann ?? null });
+            }}
+            className={row}
+          >
+            <Columns2 size={17} className="mt-0.5 shrink-0 text-muted" />
+            <span>
+              <span className="block text-sm font-medium text-text">Neben der Seite zeigen</span>
+              <span className="block text-xs text-muted">Groß ansehen und dabei weiterschreiben</span>
+            </span>
+          </button>
+        )}
         {attrs.ann && (
           <button type="button" role="menuitem" data-testid="img-copy-ann" onClick={() => copy(true, false)} className={row}>
             <SquarePen size={17} className="mt-0.5 shrink-0 text-muted" />

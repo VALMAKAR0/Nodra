@@ -7,6 +7,8 @@ import { Dialog } from "@/components/ui/Dialog";
 import { ghostBtn, primaryBtn } from "@/components/ui/styles";
 import { db, type Folder } from "@/lib/db";
 import { activeWorkspaceId } from "@/lib/actions";
+import { inkOn } from "@/lib/color";
+import { ColorPanel, MoreColors } from "@/components/ui/ColorPicker";
 import { AREA_COLORS, createArea, editArea, folderToArea, isArea, putInArea, removeArea } from "@/lib/areas";
 import { folderCmp } from "@/lib/order";
 import { toast } from "@/lib/toast";
@@ -50,6 +52,7 @@ export function AreaDialog() {
   const [color, setColor] = useState<string | null>(null);
   const value = name ?? folder?.name ?? "";
   const used = folders.filter((f) => f.area).length;
+  const [more, setMore] = useState(false);
   const picked = color ?? folder?.color ?? AREA_COLORS[(used + 1) % AREA_COLORS.length]!;
   const close = () => setDialog(null);
   const [chosen, setChosen] = useState<string[]>([]);
@@ -156,7 +159,7 @@ export function AreaDialog() {
             className="h-12 w-full rounded-xl border border-line bg-bg px-3.5 text-base outline-none placeholder:text-muted focus:border-accent"
           />
         )}
-        <div className="grid grid-cols-8 gap-1.5 px-1" role="radiogroup" aria-label="Farbe des Bereichs">
+        <div className="grid grid-cols-9 gap-1 px-1 sm:gap-1.5" role="radiogroup" aria-label="Farbe des Bereichs">
           {AREA_COLORS.map((c) => (
             <button
               key={c}
@@ -169,10 +172,12 @@ export function AreaDialog() {
               className="flex aspect-square w-full max-w-10 items-center justify-center rounded-xl ring-offset-2 ring-offset-surface transition-transform aria-checked:scale-110 aria-checked:ring-2 aria-checked:ring-text"
               style={{ background: c }}
             >
-              {picked === c && <Check size={16} className="text-white" />}
+              {picked === c && <Check size={16} style={{ color: inkOn(c) }} />}
             </button>
           ))}
+          <MoreColors open={more} onToggle={() => setMore(!more)} value={picked} presets={AREA_COLORS} className="aspect-square w-full max-w-10 rounded-xl ring-offset-2 ring-offset-surface" />
         </div>
+        {more && <ColorPanel value={picked} onChange={setColor} onClose={() => setMore(false)} />}
         {mode === "new" && offer.length > 0 && (
           <div>
             <p className="mb-1.5 text-sm font-medium">Diese Ordner gleich hineinlegen</p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { normalizeHex } from "@/lib/color";
 
 // Eigenes Profil auf diesem Gerät: Anzeigename und Farbe des Avatars. Die E-Mail-Adresse kommt vom Cloud-Konto (Sync), falls angemeldet.
 
@@ -30,7 +31,7 @@ export function loadProfile(): Profile {
     const y = Number(p.bannerY);
     return {
       name: String(p.name ?? "").slice(0, 40),
-      color: AVATAR_COLORS.includes(String(p.color)) ? String(p.color) : DEFAULT.color,
+      color: normalizeHex(String(p.color)) ?? DEFAULT.color,
       avatar: img(KEY_AVATAR),
       banner: img(KEY_BANNER),
       bannerY: Number.isFinite(y) ? Math.max(0, Math.min(100, y)) : 50,

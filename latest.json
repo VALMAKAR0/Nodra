@@ -1,9 +1,22 @@
 {
-  "version": "1.0.38",
-  "build": 90,
+  "version": "1.0.39",
+  "build": 91,
   "date": "2026-12-22",
-  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.38/nodra-1.0.38.apk",
+  "apk": "https://github.com/VALMAKAR0/Nodra/releases/download/v1.0.39/nodra-1.0.39.apk",
   "history": [
+    {
+      "version": "1.0.39",
+      "date": "2026-12-22",
+      "notes": [
+        "Behoben: Die Zurück-Geste (und Esc) beendet jetzt die Auswahl.",
+        "Behoben: Ordner kommen in Bereiche. Beim Anlegen kannst du sie ankreuzen, im Bereich gibt es „Ordner hineinholen“, und auf der Startseite lassen sie sich auf eine Bereichskarte ziehen. In der Verschieben-Liste sind Bereiche mit ihrer Farbe markiert.",
+        "Behoben: Das Profilbild fliegt an die richtige Stelle, statt daneben zu landen und zu springen.",
+        "Behoben: In Fenstern mit Eingabefeld steht der Cursor gleich im Feld. Wer schnell Enter drückte, verlor vorher manchmal seine Eingabe.",
+        "Langes Halten wählt jetzt auch unter „Notizen“ aus. Verschiebst du eine einzelne Seite oder einen Ordner, gibt es „Rückgängig“.",
+        "Karte: Die Punkte sind leichter zu treffen, und die Namen ragen beim Einpassen nicht mehr aus dem Bild.",
+        "„Dauerhafter Speicher anfordern“ und „Tasten zurücksetzen“ sagen jetzt, was passiert ist."
+      ]
+    },
     {
       "version": "1.0.38",
       "date": "2026-12-22",
@@ -139,16 +152,6 @@
         "Neu: Side Notes – Text oder Überschriften-Teile werden grau, kursiv und kleiner, zum Beispiel „Stand 2026“ hinter einer Überschrift",
         "Erstellen: Markieren und im Menü „Side Note“, Knopf in der Leiste, Strg+Umschalt+Y, ((Text)) tippen, /n Text /n oder Slash „Side Note“ (fügt „Stand“ mit Jahr ein)",
         "Side Notes bleiben im Export (PDF, HTML, Markdown) als kleiner, grauer Text erhalten"
-      ]
-    },
-    {
-      "version": "1.0.24",
-      "date": "2026-12-14",
-      "notes": [
-        "Freihand-Flächen öffnen im Vollbild: Doppeltipp (Finger, Stift) oder Doppelklick, außerdem der Button „Vollbild“ an der Fläche und auf Freihand-Seiten",
-        "Im Vollbild gibt es alle Stifte aus der Bildbearbeitung: Kugelschreiber, Pinsel, Kalligrafie, Bleistift, Kreide, Marker, Radierer, Formen, Pfeile, Haken, Text, Auswählen und Drehen",
-        "Papier wählbar (leer, kariert, liniert, Punkte), das Blatt wächst beim Zeichnen am unteren Rand mit oder per „Blatt verlängern“",
-        "Bisherige Striche der Fläche werden beim Öffnen übernommen und bleiben danach bearbeitbar"
       ]
     }
   ]
